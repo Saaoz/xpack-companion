@@ -37,6 +37,15 @@ These rules protect players (many of them are young) and keep the mod acceptable
 
 Security issues: do not open a public issue, see [SECURITY.md](SECURITY.md).
 
+## Releasing (maintainers)
+
+1. Bump `mod_version` in the three `gradle.properties` (root, `forge1122/`, `forge1710/`): the workflow fails if they differ.
+2. Write `release-notes/<version>.md`: English first, then French. The same text goes on every CurseForge file.
+3. Merge to `main`, then Actions → **Publish** → Run workflow (branch `main`), and pick the release type and the jars.
+4. The `CURSEFORGE_TOKEN` secret (CurseForge author API token) lives in the `curseforge` environment of this repository (Settings → Environments).
+
+Run on a pull request that edits the workflow, it only builds and checks the jars; nothing is published.
+
 By contributing, you agree that your contributions are licensed under the [MIT license](LICENSE).
 
 ---
@@ -77,5 +86,14 @@ Elles protègent les joueurs (dont beaucoup sont jeunes) et gardent le mod accep
 3. Décris ce que tu as testé, avec quel loader et quelle version de Minecraft.
 
 Faille de sécurité : pas d'issue publique, voir [SECURITY.md](SECURITY.md).
+
+## Publier une version (mainteneurs)
+
+1. Monter `mod_version` dans les trois `gradle.properties` (racine, `forge1122/`, `forge1710/`) : le workflow échoue s'ils diffèrent.
+2. Écrire `release-notes/<version>.md` : l'anglais d'abord, puis le français. Le même texte part sur chaque fichier CurseForge.
+3. Fusionner sur `main`, puis Actions → **Publish** → Run workflow (branche `main`), en choisissant le type de version et les jars.
+4. Le secret `CURSEFORGE_TOKEN` (jeton d'API d'auteur CurseForge) se trouve dans l'environnement `curseforge` de ce dépôt (Settings → Environments).
+
+Lancé sur une PR qui modifie le workflow, il construit et vérifie les jars sans rien publier.
 
 En contribuant, tu acceptes que tes contributions soient publiées sous [licence MIT](LICENSE).
