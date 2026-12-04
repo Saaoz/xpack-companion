@@ -1,0 +1,246 @@
+# Publishes an XPack Companion release to CurseForge.
+#
+# Run it by hand: Actions -> "Publish" -> Run workflow (branch main).
+# Before that: bump mod_version in the three gradle.properties (root, forge1122, forge1710) and
+# write the release notes in release-notes/<version>.md (English first, then French).
+# Required secret: CURSEFORGE (CurseForge author API token), stored in the "curseforge" environment.
+#
+# On a pull request that edits this file, the jars are built and checked, nothing is published.
+# Modrinth will be added once the project is approved there.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_type:
+        description: "CurseForge release type"
+        type: choice
+        options: [beta, release, alpha]
+        default: beta
+      jars:
+        description: "Jars to publish (principaux = 1.21.1 and 1.20.1; anciens = Forge 1.12.2 and 1.7.10; tous = all)"
+        type: choice
+        options: [tous, principaux, anciens]
+        default: tous
+  pull_request:
+    paths:
+      - .github/workflows/publish.yml
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CURSEFORGE_ID: "1775345"
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read_prop.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read_prop
+        name: Read and check the version
+        run: |
+          read_prop() { grep -E '^mod_version=' "$1" | cut -d= -f2 | tr -d '\r '; }
+          v=$(read_prop gradle.properties)
+          for f in forge1122/gradle.properties forge1710/gradle.properties; do
+            if [ "$(read_prop "$f")" != "$v" ]; then
+              echo "::error file=$f::mod_version is $(read_prop "$f"), but $v in gradle.properties"
+              exit 1
+            fi
+          done
+          if [ ! -s "release-notes/$v.md" ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Missing release notes: release-notes/$v.md"
+              exit 1
+            fi
+            echo "::warning::release-notes/$v.md does not exist yet (required to publish)"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Version $v" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: version
+    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'anciens'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :common:test build --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars-principaux
+          if-no-files-found: error
+          path: |
+            fabric/build/libs/xpack-companion-fabric-1.21.1-${{ needs.version.outputs.version }}.jar
+            neoforge/build/libs/xpack-companion-neoforge-1.21.1-${{ needs.version.outputs.version }}.jar
+            forge/build/libs/xpack-companion-forge-1.20.1-${{ needs.version.outputs.version }}.jar
+
+  build-1122:
+    needs: version
+    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'principaux'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: forge1122
+    steps:
+      - uses: actions/checkout@v4
+      # ForgeGradle 2.3: Gradle 4.10 and Java 8.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 8
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew build --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar-1122
+          if-no-files-found: error
+          path: forge1122/build/libs/xpack-companion-forge-1.12.2-${{ needs.version.outputs.version }}.jar
+
+  build-1710:
+    needs: version
+    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'principaux'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: forge1710
+    steps:
+      - uses: actions/checkout@v4
+      # RetroFuturaGradle: Gradle runs on Java 25, the mod is compiled with the Java 8 toolchain.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew build --console=plain -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar-1710
+          if-no-files-found: error
+          path: forge1710/build/libs/xpack-companion-forge-1.7.10-${{ needs.version.outputs.version }}.jar
+
+  curseforge:
+    needs: [version, build, build-1122, build-1710]
+    # Publishes only on a manual run from main; the 1.12.2 / 1.7.10 jobs may be skipped.
+    if: >-
+      always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      && (needs.build.result == 'success' || (inputs.jars == 'anciens' && needs.build.result == 'skipped'))
+      && (needs.build-1122.result == 'success' || (inputs.jars == 'principaux' && needs.build-1122.result == 'skipped'))
+      && (needs.build-1710.result == 'success' || (inputs.jars == 'principaux' && needs.build-1710.result == 'skipped'))
+    runs-on: ubuntu-latest
+    environment: curseforge
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      # upload-artifact keeps folders (fabric/build/libs/...) when given several paths: flatten everything into dist/.
+      - run: find dist -mindepth 2 -name "*.jar" -exec mv -t dist {} + && ls -l dist
+
+      - name: Fabric 1.21.1
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.21.1-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.21.1)
+          version: ${{ env.V }}+fabric-1.21.1
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: 1.21.1
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: NeoForge 1.21.1
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-neoforge-1.21.1-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (NeoForge 1.21.1)
+          version: ${{ env.V }}+neoforge-1.21.1
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: neoforge
+          game-versions: 1.21.1
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: Forge 1.20.1
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-forge-1.20.1-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Forge 1.20.1)
+          version: ${{ env.V }}+forge-1.20.1
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: forge
+          game-versions: 1.20.1
+          java: 17
+          environment: client
+          retry-attempts: 3
+
+      - name: Forge 1.12.2
+        if: inputs.jars != 'principaux'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-forge-1.12.2-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Forge 1.12.2)
+          version: ${{ env.V }}+forge-1.12.2
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: forge
+          game-versions: 1.12.2
+          java: 8
+          environment: client
+          retry-attempts: 3
+
+      - name: Forge 1.7.10
+        if: inputs.jars != 'principaux'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-forge-1.7.10-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Forge 1.7.10)
+          version: ${{ env.V }}+forge-1.7.10
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: forge
+          game-versions: 1.7.10
+          java: 8
+          environment: client
+          retry-attempts: 3
+
+      - name: Summary
+        run: |
+          {
+            echo "Version $V sent to CurseForge (${{ inputs.version_type }})."
+            echo "CurseForge reviews the files before they become visible."
+            echo "https://authors.curseforge.com/#/projects/${CURSEFORGE_ID}/files"
+          } >> "$GITHUB_STEP_SUMMARY"

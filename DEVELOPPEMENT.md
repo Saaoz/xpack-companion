@@ -72,7 +72,7 @@ Les règles anti-triche viennent de `spec/integrity-rules.json`, le même fichie
 ./gradlew :forge:build          # jar Forge 1.20.1 seul (Windows : .\gradlew.bat :forge:build)
 ```
 
-> **Attention : `./gradlew build` ne construit pas 1.12.2 ni 1.7.10.** `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publier le mod » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun des deux dossiers.
+> **Attention : `./gradlew build` ne construit pas 1.12.2 ni 1.7.10.** `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun des deux dossiers.
 
 ### Série de tests locale
 
