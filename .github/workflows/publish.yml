@@ -3,7 +3,7 @@
 # Run it by hand: Actions -> "Publish" -> Run workflow (branch main).
 # Before that: bump mod_version in the three gradle.properties (root, forge1122, forge1710) and
 # write the release notes in release-notes/<version>.md (English first, then French).
-# Required secret: CURSEFORGE_TOKEN (CurseForge author API token), stored in the "curseforge" environment.
+# Required secret: CURSEFORGE (CurseForge author API token), stored in the "curseforge" environment.
 #
 # On a pull request that edits this file, the jars are built and checked, nothing is published.
 # Modrinth will be added once the project is approved there.
@@ -157,7 +157,7 @@ jobs:
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
           files: dist/xpack-companion-fabric-1.21.1-${{ env.V }}.jar
           name: XPack Companion ${{ env.V }} (Fabric 1.21.1)
           version: ${{ env.V }}+fabric-1.21.1
@@ -174,7 +174,7 @@ jobs:
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
           files: dist/xpack-companion-neoforge-1.21.1-${{ env.V }}.jar
           name: XPack Companion ${{ env.V }} (NeoForge 1.21.1)
           version: ${{ env.V }}+neoforge-1.21.1
@@ -191,7 +191,7 @@ jobs:
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
           files: dist/xpack-companion-forge-1.20.1-${{ env.V }}.jar
           name: XPack Companion ${{ env.V }} (Forge 1.20.1)
           version: ${{ env.V }}+forge-1.20.1
@@ -208,7 +208,7 @@ jobs:
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
           files: dist/xpack-companion-forge-1.12.2-${{ env.V }}.jar
           name: XPack Companion ${{ env.V }} (Forge 1.12.2)
           version: ${{ env.V }}+forge-1.12.2
@@ -225,7 +225,7 @@ jobs:
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
           files: dist/xpack-companion-forge-1.7.10-${{ env.V }}.jar
           name: XPack Companion ${{ env.V }} (Forge 1.7.10)
           version: ${{ env.V }}+forge-1.7.10
