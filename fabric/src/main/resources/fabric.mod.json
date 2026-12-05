@@ -14,7 +14,7 @@
   },
   "mixins": ["xpack.mixins.json", "xpack.optional.mixins.json"],
   "depends": {
-    "fabricloader": ">=${loader_version}",
+    "fabricloader": ">=0.15.11",
     "minecraft": ">=1.21 <1.21.2",
     "java": ">=21"
   }
