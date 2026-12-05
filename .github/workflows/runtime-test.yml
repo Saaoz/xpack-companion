@@ -63,6 +63,12 @@ jobs:
           test -n "$jar" || { echo "Jar ${{ matrix.jar }} introuvable"; find jars; exit 1; }
           echo "Mod : $jar"
           cp "$jar" run/mods/
+      # The action installs Mesa with apt but never refreshes the index: when the runner image
+      # is older than the Ubuntu archive, the package is a 404 and the job stops before the game.
+      # L'action installe Mesa avec apt sans rafraîchir l'index : image du runner plus vieille
+      # que l'archive Ubuntu = paquet en 404, le job s'arrête avant le jeu.
+      - name: Mettre à jour l'index apt
+        run: sudo apt-get update
       - name: Lancer le client sans écran
         uses: headlesshq/mc-runtime-test@5.0.0
         with:
