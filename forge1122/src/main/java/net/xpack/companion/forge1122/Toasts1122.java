@@ -55,8 +55,8 @@ public final class Toasts1122 {
         unlocks.add(unlock);
     }
 
-    public static void alert(String reason) {
-        alerts.add(new AlertToast(reason));
+    public static void alert(String flaggedKey, Object... args) {
+        alerts.add(new AlertToast(flaggedKey, args));
     }
 
     public static void completed(String modpackName, int achievements, long playtimeTicks) {
@@ -255,28 +255,10 @@ public final class Toasts1122 {
         }
     }
 
-    /**
-     * Alerte « monde non comptabilisé » : 20 s, raison courte puis la commande du support. Le jeu ne
-     * transmet que la phrase du chat : on retrouve sa clé pour afficher la version courte.
-     */
+    /** Alerte « monde non comptabilisé » : 20 s, raison courte (tirée de la clé) puis la commande du support. */
     private static final class AlertToast extends LayoutToast {
-        AlertToast(String reason) {
-            super(layout(reason));
-        }
-
-        private static ToastLayout.Toast layout(String reason) {
-            String key = reason;
-            Object[] args = new Object[0];
-            for (String k : new String[] {"creative", "spectator", "godmode"}) {
-                if (reason.equals(Lang.tr("xpack.flagged." + k))) key = "xpack.flagged." + k;
-            }
-            // Mod de triche : le nom du mod est dans la phrase, entre les deux morceaux du modèle.
-            String[] parts = Lang.tr("xpack.flagged.blacklist", "\u0001").split("\u0001", -1);
-            if (parts.length == 2 && reason.length() >= parts[0].length() + parts[1].length() && reason.startsWith(parts[0]) && reason.endsWith(parts[1])) {
-                key = "xpack.flagged.blacklist";
-                args = new Object[] {reason.substring(parts[0].length(), reason.length() - parts[1].length())};
-            }
-            return ToastLayout.alert(key, args, SUPPORT_COMMAND, TR, width());
+        AlertToast(String flaggedKey, Object[] args) {
+            super(ToastLayout.alert(flaggedKey, args, SUPPORT_COMMAND, TR, width()));
         }
     }
 }

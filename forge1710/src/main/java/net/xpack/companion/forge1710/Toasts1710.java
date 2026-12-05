@@ -6,8 +6,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
@@ -78,33 +76,9 @@ public final class Toasts1710 {
         unlocks.add(unlock);
     }
 
-    /** Alerte d'intégrité : {@code reason} est la phrase du chat, déjà traduite (la version courte en est retrouvée). */
-    public static void alert(String reason) {
-        alerts.add(w -> {
-            String[] key = flaggedKey(reason);
-            return new Toast(Toast.ALERT, 0, ToastLayout.alert(key[0], key.length > 1 ? new Object[] {key[1]} : new Object[0], SUPPORT_COMMAND, TR, w));
-        });
-    }
-
-    private static final String[] FLAGGED = {"creative", "spectator", "godmode", "blacklist"};
-
-    /**
-     * Retrouve la clé {@code xpack.flagged.*} (et son paramètre) d'une phrase déjà traduite, pour que
-     * {@link ToastLayout#alert} en tire la raison courte. À défaut, la phrase elle-même sert de clé :
-     * elle est alors affichée entière, coupée à la largeur du toast.
-     */
-    private static String[] flaggedKey(String reason) {
-        for (String name : FLAGGED) {
-            String key = "xpack.flagged." + name;
-            String template = Lang.tr(key);
-            if (template.equals(key)) continue;
-            String[] parts = template.split("%s", -1);
-            StringBuilder regex = new StringBuilder();
-            for (int i = 0; i < parts.length; i++) regex.append(i == 0 ? "" : "(.*)").append(Pattern.quote(parts[i]));
-            Matcher m = Pattern.compile(regex.toString(), Pattern.DOTALL).matcher(reason);
-            if (m.matches()) return m.groupCount() > 0 ? new String[] {key, m.group(1)} : new String[] {key};
-        }
-        return new String[] {reason};
+    /** Alerte d'intégrité : clé {@code xpack.flagged.*} et ses paramètres (la raison courte en est tirée). */
+    public static void alert(String flaggedKey, Object... args) {
+        alerts.add(w -> new Toast(Toast.ALERT, 0, ToastLayout.alert(flaggedKey, args, SUPPORT_COMMAND, TR, w)));
     }
 
     public static void completed(String modpackName, int achievements, long playtimeTicks) {
