@@ -164,7 +164,7 @@ jobs:
           version-type: ${{ inputs.version_type }}
           changelog-file: release-notes/${{ env.V }}.md
           loaders: fabric quilt
-          game-versions: 1.21.1
+          game-versions: 1.21 1.21.1
           java: 21
           environment: client
           retry-attempts: 3
@@ -181,7 +181,7 @@ jobs:
           version-type: ${{ inputs.version_type }}
           changelog-file: release-notes/${{ env.V }}.md
           loaders: neoforge
-          game-versions: 1.21.1
+          game-versions: 1.21 1.21.1
           java: 21
           environment: client
           retry-attempts: 3
@@ -197,7 +197,7 @@ jobs:
           version: ${{ env.V }}+forge-1.20.1
           version-type: ${{ inputs.version_type }}
           changelog-file: release-notes/${{ env.V }}.md
-          loaders: forge
+          loaders: forge neoforge
           game-versions: 1.20.1
           java: 17
           environment: client
