@@ -103,6 +103,29 @@ class FtbQuestsTest {
     }
 
     @Test
+    void textesEnClesTraduitesParLeJeu(@TempDir Path game) throws Exception {
+        // Star Technology (FTB Quest Localizer) : titres, descriptions et chapitres sont des clés « {clé} ».
+        write(FtbQuests.booksDir(game).resolve("chapters/welcome.snbt"), """
+                {
+                	id: "0B3A5D9E1C2F4A60"
+                	title: "{ftbquests.welcome.title}"
+                	quests: [
+                		{ id: "1111111111111111", title: "{ftbquests.welcome.intro.title}", description: ["{ftbquests.welcome.intro.description}", "{image:mod:textures/x.png width:100 height:100}"], tasks: [{ id: "A", type: "checkmark" }] }
+                		{ id: "2222222222222222", title: "{ftbquests.welcome.missing.title}", tasks: [{ id: "B", item: "minecraft:stone", type: "item" }] }
+                	]
+                }
+                """);
+        Map<String, String> lang = Map.of("ftbquests.welcome.title", "&6Welcome", "ftbquests.welcome.intro.title", "Creative Energy",
+                "ftbquests.welcome.intro.description", "Start here.", "block.minecraft.stone", "Stone");
+        List<XPackCore.AdvancementInfo> catalog = FtbQuests.catalog(FtbQuests.readBook(game, "en_us"), k -> lang.getOrDefault(k, k));
+        assertEquals("Creative Energy", catalog.get(0).title());
+        assertEquals("Start here.", catalog.get(0).description());
+        assertEquals("Welcome", catalog.get(0).tab());
+        // Clé inconnue : le nom de l'objet de la tâche, jamais la clé brute.
+        assertEquals("Stone", catalog.get(1).title());
+    }
+
+    @Test
     void textesDansUnSeulFichierParLangue(@TempDir Path game) throws Exception {
         book(game);
         Path q = FtbQuests.booksDir(game);
