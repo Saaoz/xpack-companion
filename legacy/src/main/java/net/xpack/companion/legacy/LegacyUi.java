@@ -73,7 +73,7 @@ public final class LegacyUi implements Ui {
     @Override
     public void integrityAlert(String translationKey, Object... args) {
         String reason = Lang.tr(translationKey, args);
-        Platform.toastAlert(reason);
+        Platform.toastAlert(translationKey, args);
         // Même message dans le chat : il reste lisible après le toast.
         say(Fmt.RED + reason + Fmt.RESET + " " + Fmt.AQUA + "/xpack support" + Fmt.RESET);
     }

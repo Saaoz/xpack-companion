@@ -87,8 +87,9 @@ public final class Platform {
         Toasts1710.milestone(modpackName, tier, achievements, total);
     }
 
-    public static void toastAlert(String reason) {
-        Toasts1710.alert(reason);
+    /** Alerte d'intégrité : clé {@code xpack.flagged.*} et ses paramètres (la raison courte en est tirée). */
+    public static void toastAlert(String flaggedKey, Object... args) {
+        Toasts1710.alert(flaggedKey, args);
     }
 
     /** Ajoute une ligne au chat, depuis le fil du jeu. */

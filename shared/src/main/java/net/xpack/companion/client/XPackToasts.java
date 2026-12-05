@@ -126,7 +126,7 @@ final class XPackToasts {
             XPackClient.alertShown();
         }
         // Succès : tout de suite, même si le toast du jeu est encore là (#210). Depuis la 1.20, la file du
-        // jeu réserve deux emplacements à notre toast de 40 px : il s'affiche dessous, sans chevauchement.
+        // jeu lui réserve un emplacement (160 × 32, #32) : il s'affiche dessous, sans chevauchement.
         if (!unlocks.isEmpty()) {
             show(toasts, XPackToast.of(List.copyOf(unlocks)), ownCorner, now);
             // Un seul son pour le toast : celui du plus rare des succès qu'il regroupe.

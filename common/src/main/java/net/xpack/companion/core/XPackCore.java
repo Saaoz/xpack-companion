@@ -1418,9 +1418,56 @@ public final class XPackCore {
         }
         String name = first != null ? first.title() : fallbackName;
         String item = first != null && !"minecraft:air".equals(first.icon()) ? first.icon() : null;
-        Ui.Unlock unlock = new Ui.Unlock(name, 5, "commun", item, 87.5, "normal");
+        // La rareté change à chaque essai (#32) : chaque cadre se vérifie en jeu.
+        int r = previews++ % PREVIEW_RARITIES.size();
+        Ui.Unlock unlock = new Ui.Unlock(name, PREVIEW_POINTS[r], PREVIEW_RARITIES.get(r), item, PREVIEW_PERCENT[r], "normal");
+        if (first != null) unlock = labelled(unlock, first);
+        Ui.Unlock shown = unlock;
         // Avec le délai des réglages : l'essai montre ce que verra le joueur.
-        later(() -> ui.toastUnlocked(unlock));
+        later(() -> ui.toastUnlocked(shown));
+    }
+
+    /** Toast d'essai : rareté, points et part des joueurs de chaque essai, à tour de rôle. */
+    private static final List<String> PREVIEW_RARITIES = J8.listOf("commun", "peu_commun", "rare", "epique", "legendaire");
+    private static final int[] PREVIEW_POINTS = {5, 10, 15, 40, 150};
+    private static final double[] PREVIEW_PERCENT = {87.5, 31, 12, 4, 0.4};
+    private int previews;
+
+    /** Le succès débloqué avec les libellés de son progrès dans le catalogue local, s'il y est. */
+    private Ui.Unlock labelled(Ui.Unlock unlock, String achievementId) {
+        AdvancementInfo a = catalog == null ? null : advancementOf(catalog, achievementId, unlock.name);
+        return a == null ? unlock : labelled(unlock, a);
+    }
+
+    private static Ui.Unlock labelled(Ui.Unlock unlock, AdvancementInfo a) {
+        return unlock.labelled(rootTab(a, unlock.quest) ? a.title() : null, a.hidden());
+    }
+
+    /**
+     * Progrès racine d'un arbre du jeu (un onglet de l'écran des progrès) : sans parent ni onglet
+     * déclaré. Les quêtes et les achievements de la 1.7.10 (rangés dans une page) n'en sont pas.
+     */
+    static boolean rootTab(AdvancementInfo a, boolean quest) {
+        return !quest && a.parent() == null && a.tab() == null;
+    }
+
+    /**
+     * Progrès du catalogue local d'un succès débloqué. L'identifiant XPack d'un progrès importé est
+     * {@code <modpack>/<progrès>} ; à défaut (succès rédigé à la main), un seul progrès de même titre.
+     */
+    static AdvancementInfo advancementOf(List<AdvancementInfo> catalog, String achievementId, String name) {
+        if (achievementId != null) {
+            int slash = achievementId.indexOf('/');
+            String advancement = slash < 0 ? achievementId : achievementId.substring(slash + 1);
+            for (AdvancementInfo a : catalog) if (a.id().equals(advancement) || a.id().equals(achievementId)) return a;
+        }
+        AdvancementInfo found = null;
+        for (AdvancementInfo a : catalog) {
+            if (name == null || !name.equals(a.title())) continue;
+            if (found != null) return null; // titre ambigu : pas de libellé plutôt qu'un faux
+            found = a;
+        }
+        return found;
     }
 
     /** {@code /xpack check} : qui, parmi les joueurs connectés, a le mod XPack (lié ou non). */
@@ -1834,10 +1881,12 @@ public final class XPackCore {
             JsonObject u = el.getAsJsonObject();
             // Objet, part des joueurs et difficulté : absents d'un ancien serveur.
             String rarity = text(u.get("rarity"));
-            Ui.Unlock unlock = new Ui.Unlock(u.get("name").getAsString(), u.get("points").getAsInt(), rarity != null ? rarity : "commun", text(u.get("item")),
+            Ui.Unlock unlocked = new Ui.Unlock(u.get("name").getAsString(), u.get("points").getAsInt(), rarity != null ? rarity : "commun", text(u.get("item")),
                     u.has("percent") && u.get("percent").isJsonPrimitive() ? u.get("percent").getAsDouble() : -1, text(u.get("difficulty")),
                     // Quête : points d'avancement (serveur du 04/11/2026 ; absent avant).
                     u.has("quest") && u.get("quest").isJsonPrimitive() && u.get("quest").getAsBoolean());
+            // Libellés du catalogue local (#32) : onglet d'un progrès racine, progrès caché. Rien n'est envoyé.
+            Ui.Unlock unlock = labelled(unlocked, text(u.get("achievementId")));
             XPackEvents.dispatch(l -> l.onAchievementUnlocked(new XPackEvents.AchievementUnlocked(unlock.name, unlock.points, unlock.rarity, unlock.item,
                     unlock.percent, unlock.difficulty, unlock.quest)));
             if (toasts) later(() -> ui.toastUnlocked(unlock));
