@@ -19,13 +19,13 @@ config = "xpack.optional.mixins.json"
 [[dependencies.xpack]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.1,21.2)"
+versionRange = "[21.0,21.2)"
 ordering = "NONE"
 side = "CLIENT"
 
 [[dependencies.xpack]]
 modId = "minecraft"
 type = "required"
-versionRange = "[${minecraft_version},1.21.2)"
+versionRange = "[1.21,1.21.2)"
 ordering = "NONE"
 side = "CLIENT"
