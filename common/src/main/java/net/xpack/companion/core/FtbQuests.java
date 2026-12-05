@@ -165,12 +165,39 @@ public final class FtbQuests {
     public static List<XPackCore.AdvancementInfo> catalog(List<Quest> quests, Function<String, String> translate) {
         List<XPackCore.AdvancementInfo> out = new ArrayList<>();
         for (Quest q : quests) {
+            // Textes en clés « {clé} » (Star Technology, FTB Quest Localizer) : traduits par le jeu ; une clé inconnue
+            // laisse place au titre de secours plutôt que d'afficher la clé.
+            String own = q.title == null ? null : resolveKeys(q.title, translate);
+            if (own != null && own.isEmpty()) own = null;
+            String description = q.description.isEmpty() ? "" : resolveKeys(q.description, translate);
+            if (description == null) description = "";
+            if (description.length() > MAX_DESCRIPTION) description = description.substring(0, MAX_DESCRIPTION - 1).trim() + "…";
+            String chapter = q.chapter == null ? null : resolveKeys(q.chapter, translate);
+            if (chapter == null || chapter.isEmpty()) chapter = q.chapter;
             // Ni titre ni objet (tâche « checkmark »…) : le début de la description, plus parlant que le type de tâche.
-            String title = q.title != null ? q.title : q.named != null ? itemName(q.named, translate) : !q.description.isEmpty() ? shortLead(q.description) : q.taskType != null ? pretty(q.taskType) : q.id;
-            out.add(new XPackCore.AdvancementInfo(q.id, q.parent, title, q.description, "task", q.icon == null ? "minecraft:air" : q.icon, q.hidden, q.chapter,
+            String title = own != null ? own : q.named != null ? itemName(q.named, translate) : !description.isEmpty() ? shortLead(description) : q.taskType != null ? pretty(q.taskType) : q.id;
+            out.add(new XPackCore.AdvancementInfo(q.id, q.parent, title, description, "task", q.icon == null ? "minecraft:air" : q.icon, q.hidden, chapter,
                     q.column, q.row));
         }
         return out;
+    }
+
+    private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("\\{([A-Za-z0-9_.-]+)\\}");
+
+    /**
+     * Remplace les clés « {clé} » par le texte du jeu, comme FTB Quests ; null si une clé est inconnue
+     * ({@code translate} la renvoie telle quelle).
+     */
+    static String resolveKeys(String s, Function<String, String> translate) {
+        java.util.regex.Matcher m = KEY.matcher(s);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String t = translate.apply(m.group(1));
+            if (t == null || t.equals(m.group(1))) return null;
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(t));
+        }
+        m.appendTail(out);
+        return clean(out.toString());
     }
 
     static String itemName(String item, Function<String, String> translate) {
@@ -279,7 +306,7 @@ public final class FtbQuests {
     /** Texte d'affichage : sans codes de couleur (« &7 », « §a »), sur une ligne. */
     static String clean(String s) {
         if (s == null) return "";
-        return s.replaceAll("(?i)[&§][0-9a-fk-or]", "").replace("\\n", " ").replace("{@pagebreak}", " ").replaceAll("\\s+", " ").trim();
+        return s.replaceAll("(?i)[&§][0-9a-fk-or]", "").replace("\\n", " ").replace("{@pagebreak}", " ").replaceAll("\\{image:[^}]*\\}", " ").replaceAll("\\s+", " ").trim();
     }
 
     /** Début d'une description, pour titre : la première phrase, 60 caractères au plus. */
