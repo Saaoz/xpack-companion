@@ -212,6 +212,15 @@ class ToastLayoutTest {
     }
 
     @Test
+    void deuxiemeLigneDuNomSousLeLogoPrendTouteLaLargeur() {
+        assertEquals(List.of("aaaa", "bbbb cccc"), ToastLayout.wrap("aaaa bbbb cccc", 30, 60, 2, FONT));
+        ToastLayout.Toast t = one(u("Supercalifragilisticexpialidociousement fantastique", "commun", 5, 50), TR_FR);
+        assertTrue(t.compact);
+        assertTrue(FONT.width(t.texts.get(1).text) > ToastLayout.NAME_WITH_LOGO, "2e ligne au-delà de 118 px : " + t.texts.get(1).text);
+        fits(t);
+    }
+
+    @Test
     void motSansEspacePlusLargeQueLaLigneCoupeALaLettre() {
         ToastLayout.Toast t = one(u("Supercalifragilisticexpialidociousement", "commun", 5, 50), TR_FR);
         assertTrue(t.compact);
@@ -291,9 +300,10 @@ class ToastLayoutTest {
         assertEquals("3", t.badge);
         assertEquals("minecraft:diamond", t.icon);
         assertEquals(ToastLayout.GREY, t.texts.get(1).rgb);
-        assertEquals(7_000, t.durationMs, "récapitulatif : 7 s");
+        assertEquals(7_000, t.durationMs, "récapitulatif : durée du plus rare (épique)");
         assertEquals(0xFF000000 | Ui.Unlock.color("epique"), t.background.get(0).argb, "cadre du plus rare");
         ToastLayout.Toast two = ToastLayout.unlock(List.of(u("A", "commun", 5, 88), u("B", "commun", 5, 88)), TR_EN, FONT);
+        assertEquals(5_000, two.durationMs, "récapitulatif de succès communs : 5 s");
         assertEquals("A | and 1 more | +10 pts", two.describe(0));
         assertNull(one(u("A", "commun", 5, 88), TR_FR).badge);
     }

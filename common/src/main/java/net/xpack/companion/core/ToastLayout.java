@@ -14,8 +14,8 @@ import java.util.List;
  * <p>Gabarit (pixels de l'interface) : 160 × 32 (un emplacement de toast du jeu), icône 16 × 16 en
  * (8, 8), 5 pastilles 3 × 2 sous l'icône (y = 27), texte de x = 30 à 154 (124 px), barre du temps de
  * 1 px en y = 30. Normal : nom en y = 7, rareté et points en y = 18. Compact (nom sur 2 lignes) :
- * y = 3, 12 et 21. Logo « X » doré 7 × 7 en (150, 3), sauf sur les alertes : la ligne du nom passe
- * alors à 118 px.
+ * y = 3, 12 et 21. Logo « X » doré 7 × 7 en (150, 3), sauf sur les alertes : la 1re ligne du nom passe
+ * alors à 118 px (la 2e ligne du gabarit compact, sous le logo, garde 124 px).
  */
 public final class ToastLayout {
 
@@ -57,9 +57,8 @@ public final class ToastLayout {
     static final int EPIC_INNER = 0x80B47CFF;
     static final int MEDAL_INNER = 0x80FFD45A;
 
-    /** Durée d'un succès selon le rang de sa rareté (commun … légendaire), puis d'un récapitulatif. */
+    /** Durée selon le rang de la rareté (commun … légendaire) ; un récapitulatif prend celle du plus rare. */
     static final long[] DURATION_MS = {5_000, 5_000, 6_000, 7_000, 7_000};
-    static final long SUMMARY_MS = 7_000;
     static final long MILESTONE_MS = 8_000;
     /** Alerte d'intégrité : 20 s, la touche du support reste active pendant ce temps. */
     public static final long ALERT_MS = 20_000;
@@ -274,7 +273,7 @@ public final class ToastLayout {
             texts.add(new Text(name, TEXT_X, NORMAL_Y[0], WHITE, -1));
             y2 = NORMAL_Y[1];
         } else {
-            List<String> rows = wrap(name, NAME_WITH_LOGO, 2, w);
+            List<String> rows = wrap(name, NAME_WITH_LOGO, LINE, 2, w); // 2e ligne sous le logo : toute la largeur (124 px)
             for (int i = 0; i < rows.size(); i++) texts.add(new Text(rows.get(i), TEXT_X, COMPACT_Y[i], WHITE, -1));
             y2 = COMPACT_Y[2];
         }
@@ -293,7 +292,7 @@ public final class ToastLayout {
         frame(bg, rank < 2 ? 0 : rank == 2 ? 1 : 2, rgb, rank == 4 ? 0xFF000000 | rgb : EPIC_INNER, rank == 4, compact);
         pips(bg, rank + 1, 5, rgb);
         logo(bg);
-        return new Toast(many ? SUMMARY_MS : DURATION_MS[rank], bg, icon(best), many ? String.valueOf(unlocks.size()) : null, texts, rgb, extras.isEmpty() ? 1 : 2, 2, compact, true);
+        return new Toast(DURATION_MS[rank], bg, icon(best), many ? String.valueOf(unlocks.size()) : null, texts, rgb, extras.isEmpty() ? 1 : 2, 2, compact, true);
     }
 
     /**
@@ -422,10 +421,16 @@ public final class ToastLayout {
      * lettre). Au-delà de {@code maxRows}, la dernière ligne reçoit tout le reste, coupé par « … ».
      */
     public static List<String> wrap(String text, int width, int maxRows, TextWidth w) {
+        return wrap(text, width, width, maxRows, w);
+    }
+
+    /** Comme {@link #wrap(String, int, int, TextWidth)}, la 1re ligne en {@code firstWidth} au plus (place du logo), les autres en {@code width}. */
+    public static List<String> wrap(String text, int firstWidth, int restWidth, int maxRows, TextWidth w) {
         List<String> rows = new ArrayList<>();
         int n = text.length();
         int i = 0;
         while (rows.size() < maxRows) {
+            int width = rows.isEmpty() ? firstWidth : restWidth;
             while (i < n && text.charAt(i) == ' ') i++;
             if (i >= n) break;
             if (rows.size() == maxRows - 1) {
