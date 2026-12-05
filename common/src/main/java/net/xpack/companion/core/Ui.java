@@ -29,12 +29,23 @@ public interface Ui {
         public final String difficulty;
         /** Quête BetterQuesting : `points` sont des points d'avancement, à part des succès (04/11/2026). */
         public final boolean quest;
+        /**
+         * Progrès racine (un onglet de l'écran des progrès) : titre de l'onglet, affiché « Onglet … »
+         * (#32) ; sinon null. Vient du catalogue local des progrès : rien n'est envoyé.
+         */
+        public final String tab;
+        /** Progrès caché du jeu : suffixe « Secret » au déblocage (catalogue local). */
+        public final boolean secret;
 
         public Unlock(String name, int points, String rarity, String item, double percent, String difficulty) {
             this(name, points, rarity, item, percent, difficulty, false);
         }
 
         public Unlock(String name, int points, String rarity, String item, double percent, String difficulty, boolean quest) {
+            this(name, points, rarity, item, percent, difficulty, quest, null, false);
+        }
+
+        public Unlock(String name, int points, String rarity, String item, double percent, String difficulty, boolean quest, String tab, boolean secret) {
             this.quest = quest;
             this.name = name;
             this.points = points;
@@ -42,6 +53,13 @@ public interface Ui {
             this.item = item;
             this.percent = percent;
             this.difficulty = difficulty;
+            this.tab = tab;
+            this.secret = secret;
+        }
+
+        /** Le même succès avec les libellés tirés du catalogue local (onglet d'un progrès racine, caché). */
+        public Unlock labelled(String tab, boolean secret) {
+            return new Unlock(name, points, rarity, item, percent, difficulty, quest, tab, secret);
         }
 
         /** Rang de la rareté, du commun (0) au légendaire (4). */
@@ -92,6 +110,9 @@ public interface Ui {
         public interface Tr {
             String tr(String key, Object... args);
         }
+
+        // Ancien toast 200 × 40 (header, names, detail, unitKey) : encore dessiné en 1.12.2 et 1.7.10,
+        // jusqu'à leur passage à ToastLayout (#35, #36). Les versions récentes utilisent ToastLayout.
 
         /** 1re ligne du toast : « SUCCÈS XPACK · RARE », ou « 3 SUCCÈS XPACK ». */
         public static String header(java.util.List<Unlock> unlocks, Tr t) {

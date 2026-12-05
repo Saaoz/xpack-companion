@@ -2,43 +2,45 @@ package net.xpack.companion.client;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.xpack.companion.core.ToastLayout;
+import net.xpack.companion.core.Ui;
 
 /**
- * Dessin commun des toasts XPack (#183, #213) : cadre fin (doré pour un moment fort), filet de couleur
- * en haut, icône d'objet dans un cadre de 20 px, barre du temps d'affichage restant en bas. Le toast
- * d'un succès ({@link XPackToast}) a fixé ce dessin ; paliers et alertes le reprennent.
+ * Dessin des toasts XPack (#32, #34). Toute la mise en page (textes, lignes, gabarit, pastilles,
+ * cadre, logo, durée) est décidée par {@link ToastLayout} dans {@code common} ; ici, on ne fait
+ * que dessiner ses rectangles, son icône et ses textes, mesurés avec la police du jeu.
  */
 final class ToastStyle {
-    static final int BORDER = 0xFF3D4B60;
-    static final int FILL = 0xF0141A23;
-    static final int WELL = 0xFF0B0F15;
-    static final int GREY = 0xA3B1C2;
+    /** Traductions du mod pour {@link ToastLayout}. */
+    static final Ui.Unlock.Tr TR = (key, args) -> Texts.tr(key, args).getString();
 
     private ToastStyle() {}
 
-    /** Fond, cadre ({@code strong} : cadre de la couleur) et filet du haut. */
-    static void frame(GuiGraphics g, int width, int height, int rgb, boolean strong) {
-        g.fill(0, 0, width, height, strong ? rgb : BORDER);
-        g.fill(1, 1, width - 1, height - 1, FILL);
-        g.fill(1, 1, width - 1, 3, rgb);
+    /** Largeur d'un texte avec la police actuelle du jeu (police Unicode comprise). */
+    static ToastLayout.TextWidth width(Font font) {
+        return font::width;
     }
 
-    /** Objet dans un cadre de 20 px à la couleur donnée, coin haut gauche en (x, y). */
-    static void icon(GuiGraphics g, int x, int y, int rgb, ItemStack stack) {
-        g.fill(x, y, x + 20, y + 20, rgb);
-        g.fill(x + 2, y + 2, x + 18, y + 18, WELL);
-        g.renderItem(stack, x + 2, y + 2);
+    /** Objet de l'icône ; la fiole d'expérience si l'objet est inconnu dans ce jeu. */
+    static ItemStack stack(String id) {
+        ItemStack stack = id == null ? null : Compat.stackOf(id);
+        return stack == null || stack.isEmpty() ? new ItemStack(Items.EXPERIENCE_BOTTLE) : stack;
     }
 
-    /** Barre du temps restant ({@code left} de 1 à 0). */
-    static void timeBar(GuiGraphics g, int width, int height, int rgb, double left) {
-        int bar = (int) Math.round((width - 2) * Math.max(0, Math.min(1, left)));
-        g.fill(1, height - 3, width - 1, height - 1, WELL);
-        g.fill(1, height - 3, 1 + bar, height - 1, rgb);
-    }
-
-    static String fit(Font font, String text, int width) {
-        return font.width(text) > width ? font.plainSubstrByWidth(text, width - font.width("…")) + "…" : text;
+    /**
+     * Dessine le toast après {@code elapsed} ms sur {@code shown} (durée réelle, option du jeu
+     * comprise) ; « caché » une fois le temps écoulé.
+     */
+    static Toast.Visibility draw(GuiGraphics g, Font font, ToastLayout.Toast layout, ItemStack icon, long elapsed, double shown) {
+        for (ToastLayout.Rect r : layout.background) g.fill(r.x0, r.y0, r.x1, r.y1, r.argb);
+        g.renderItem(icon, ToastLayout.ICON_X, ToastLayout.ICON_Y);
+        // Nombre de succès du récapitulatif : comme le nombre d'objets d'une pile, par-dessus l'icône.
+        if (layout.badge != null) g.renderItemDecorations(font, icon, ToastLayout.ICON_X, ToastLayout.ICON_Y, layout.badge);
+        for (ToastLayout.Text t : layout.texts(layout.page(elapsed, shown))) g.drawString(font, t.text, t.x, t.y, t.rgb, false);
+        for (ToastLayout.Rect r : layout.bar(1 - elapsed / shown)) g.fill(r.x0, r.y0, r.x1, r.y1, r.argb);
+        return elapsed >= shown ? Toast.Visibility.HIDE : Toast.Visibility.SHOW;
     }
 }

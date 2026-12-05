@@ -86,6 +86,7 @@ class XPackCoreTest {
 
         @Override
         public void toastUnlocked(Ui.Unlock u) {
+            unlocks.add(u);
             toasts.add(u.name + ":" + u.points + ":" + u.rarity + (u.item != null ? ":" + u.item + ":" + u.shownPercent() + ":" + u.difficulty : ""));
         }
 
@@ -100,6 +101,7 @@ class XPackCoreTest {
         }
 
         final List<String> alerts = new ArrayList<>();
+        final List<Ui.Unlock> unlocks = new ArrayList<>();
 
         @Override
         public void notify(String key, Object... args) {
@@ -571,6 +573,42 @@ class XPackCoreTest {
     }
 
     @Test
+    void libellesDuToastTiresDuCatalogueLocal() {
+        linkedAndJoined();
+        core.onAdvancementCatalog(List.of(new XPackCore.AdvancementInfo("minecraft:story/root", null, "Minecraft", "", "task", "minecraft:grass_block", false),
+                new XPackCore.AdvancementInfo("minecraft:story/cat", "minecraft:story/root", "Chat caché", "", "task", "minecraft:string", true),
+                new XPackCore.AdvancementInfo("minecraft:story/iron", "minecraft:story/root", "Fer", "", "task", "minecraft:iron_ingot", false)), "fr_fr");
+        core.onAdvancements(List.of("minecraft:story/root", "minecraft:story/cat", "minecraft:story/iron"), false, 2_000);
+        api.reply(200, "{\"accepted\":3,\"unlocked\":[{\"achievementId\":\"pack-1/minecraft:story/root\",\"name\":\"Minecraft\",\"points\":5,\"rarity\":\"commun\"},"
+                + "{\"achievementId\":\"pack-1/minecraft:story/cat\",\"name\":\"Hidden Cat\",\"points\":15,\"rarity\":\"rare\"},"
+                + "{\"achievementId\":\"main/fer\",\"name\":\"Fer\",\"points\":10,\"rarity\":\"commun\"},"
+                + "{\"achievementId\":\"main/autre\",\"name\":\"Inconnu\",\"points\":10,\"rarity\":\"commun\"}],"
+                + "\"integrity\":{\"status\":\"propre\",\"flaggedAt\":null}}");
+        core.tick();
+        assertEquals(4, ui.unlocks.size());
+        assertEquals("Minecraft", ui.unlocks.get(0).tab, "progrès racine : son onglet");
+        assertFalse(ui.unlocks.get(0).secret);
+        assertNull(ui.unlocks.get(1).tab);
+        assertTrue(ui.unlocks.get(1).secret, "progrès caché du catalogue");
+        assertNull(ui.unlocks.get(2).tab, "succès rédigé à la main : retrouvé par son titre");
+        assertFalse(ui.unlocks.get(2).secret);
+        assertNull(ui.unlocks.get(3).tab, "inconnu du catalogue : aucun libellé");
+        assertFalse(ui.unlocks.get(3).secret);
+    }
+
+    @Test
+    void racineSeulementPourUnProgresSansParentNiOnglet() {
+        assertTrue(XPackCore.rootTab(new XPackCore.AdvancementInfo("a", null, "A", "", "task", "x", false), false));
+        assertFalse(XPackCore.rootTab(new XPackCore.AdvancementInfo("a", null, "A", "", "task", "x", false), true), "quête");
+        assertFalse(XPackCore.rootTab(new XPackCore.AdvancementInfo("a", null, "A", "", "task", "x", false, "Minecraft"), false), "achievement 1.7.10 rangé dans une page");
+        assertFalse(XPackCore.rootTab(new XPackCore.AdvancementInfo("a", "p", "A", "", "task", "x", false), false));
+        List<XPackCore.AdvancementInfo> twins = List.of(new XPackCore.AdvancementInfo("a", null, "Même", "", "task", "x", false),
+                new XPackCore.AdvancementInfo("b", null, "Même", "", "task", "x", false));
+        assertNull(XPackCore.advancementOf(twins, null, "Même"), "titre ambigu : rien plutôt qu'un faux libellé");
+        assertEquals("b", XPackCore.advancementOf(twins, "pack/b", "Même").id());
+    }
+
+    @Test
     void annonceLeModpackTermineACentPourCent() {
         linkedAndJoined();
         core.onAdvancements(List.of("create:andesite_alloy"), false, 2_000);
@@ -936,7 +974,8 @@ class XPackCoreTest {
         core.onAdvancementCatalog(List.of(adv("farmersdelight:main/root", null, "task"), adv("minecraft:story/root", null, "task")), "fr_fr");
         int calls = api.calls.size();
         core.previewToast("Succès d'essai");
-        assertEquals("Titre minecraft:story/root:5:commun:minecraft:stone:88:normal", ui.toasts.get(1), "le premier succès du jeu en priorité");
+        assertEquals("Titre minecraft:story/root:10:peu_commun:minecraft:stone:31:normal", ui.toasts.get(1), "le premier succès du jeu en priorité, rareté suivante");
+        assertEquals("Titre minecraft:story/root", ui.unlocks.get(1).tab, "progrès racine : « Onglet … »");
         assertEquals(calls, api.calls.size(), "rien n'est envoyé");
     }
 
@@ -951,7 +990,7 @@ class XPackCoreTest {
         assertEquals(List.of(), ui.toasts);
         clock.millis += 1;
         core.tick();
-        assertEquals(List.of("A:5:commun", "B:5:commun"), ui.toasts, "dans l'ordre d'arrivée");
+        assertEquals(List.of("A:5:commun", "B:10:peu_commun"), ui.toasts, "dans l'ordre d'arrivée");
         config.toastDelay = 99;
         assertEquals(10_000, config.toastDelayMs(), "borné à 10 s");
         assertEquals("bottom_right", config.toastPosition("bottom_right"), "rien de choisi : celui de la version");

@@ -74,7 +74,7 @@ final class MinecraftUi implements Ui {
     public void integrityAlert(String translationKey, Object... args) {
         SmokeTest.log("alert " + translationKey);
         MutableComponent reason = Texts.tr(translationKey, args);
-        XPackToasts.alert(new IntegrityToast(reason, XPackClient.supportKeyName())); // après les toasts du jeu
+        XPackToasts.alert(new IntegrityToast(translationKey, args, XPackClient.supportKeyName())); // après les toasts du jeu
         // Même message dans le chat, avec un lien cliquable : il reste lisible après le toast.
         MutableComponent link = Texts.tr("xpack.alert.supportLink").withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/xpack support"))
