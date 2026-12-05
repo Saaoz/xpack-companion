@@ -10,7 +10,15 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 |---|---|---|
 | Fabric (sans Fabric API) | 1.21.1 | `fabric/build/libs/xpack-companion-fabric-1.21.1-<version>.jar` |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
-| Forge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) |
+| Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
+
+## Un jar, deux loaders : Forge et NeoForge 1.20.1 (#21)
+
+NeoForge 1.20.1 (47.1.x) est un dérivé de Forge 47 : mêmes paquets `net.minecraftforge`, même `mods.toml`, même `javafml`, mêmes noms SRG au lancement (les mixins et leur refmap valent donc pour les deux). Le jar Forge 1.20.1 n'a pas de version dédiée.
+
+Vérifié sans lancer le jeu : `forge_version` remplacé temporairement par Forge `1.20.1-47.1.0` (la plus ancienne 47.1.x), `./gradlew :forge:build` passe, donc aucune API apparue en 47.2 à 47.4 n'est utilisée. Les seules API Forge appelées (`ModLoadingContext`, `IExtensionPoint.DisplayTest`, `NetworkConstants`, `ConfigScreenHandler`, `ModList`, `FMLPaths`, `FMLEnvironment`, `IModInfo`) existent depuis Forge 47.0. Le `mods.toml` déclare `loaderVersion` et la dépendance `forge` en `[47,)`, et NeoForge 1.20.1 se présente comme le mod `forge` en 47.1.x : aucune borne à baisser. Le build officiel reste sur Forge 47.4.28. Si une future modification utilise une API de Forge 47.2 ou plus, refaire ce contrôle (ou prévoir un jar NeoForge 1.20.1 dédié).
+
+Non vérifié en jeu : voir `docs/PROCHAINE-VERSION-MOD.md` du dépôt XPack.
 
 ## Mixins obligatoires et facultatifs
 

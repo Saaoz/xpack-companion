@@ -12,6 +12,8 @@ authors = "XPack"
 # Client uniquement : un serveur sans le mod accepte le joueur, et inversement.
 displayTest = "IGNORE_ALL_VERSION"
 
+# Un jar, deux loaders : NeoForge 1.20.1 (47.1.x) est un dérivé de Forge 47 et déclare lui aussi le mod "forge"
+# en 47.x. La borne basse [47,) couvre donc Forge 1.20.1 et NeoForge 1.20.1 (saaoz/xpack-companion#21).
 [[dependencies.xpack]]
 modId = "forge"
 mandatory = true
