@@ -81,4 +81,26 @@ public final class Game {
     static void runServerCommand(net.minecraft.client.server.IntegratedServer server, String command) {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
     }
+    /** Son « améthyste » des succès (bloc d'améthyste, 1.17+). */
+    static SoundEvent amethystChime() {
+        return SoundEvents.AMETHYST_BLOCK_CHIME;
+    }
+
+    static net.minecraft.world.entity.player.Inventory inventory(net.minecraft.world.entity.player.Player player) {
+        return player.getInventory();
+    }
+
+    static net.minecraft.world.entity.player.Abilities abilities(net.minecraft.world.entity.player.Player player) {
+        return player.getAbilities();
+    }
+
+    /** Objet tenu au curseur dans un menu ouvert. */
+    static net.minecraft.world.item.ItemStack carried(net.minecraft.world.entity.player.Player player) {
+        return player.containerMenu.getCarried();
+    }
+
+    /** Capture d'écran dans {@code screenshots/} (test de bout en bout seulement). */
+    static void screenshot(Minecraft mc, String name, java.util.function.Consumer<Component> done) {
+        net.minecraft.client.Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), done);
+    }
 }

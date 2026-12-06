@@ -39,7 +39,7 @@ public final class StatusBadge {
                 throw new IllegalStateException(String.valueOf(status));
         }
         Minecraft mc = Minecraft.getInstance();
-        MutableComponent label = Game.literal("● ").withStyle(s -> s.withColor(color))
+        MutableComponent label = Game.literal("● ").withStyle(s -> s.withColor(net.minecraft.network.chat.TextColor.fromRgb(color)))
                 .append(Game.literal("XPack · ").withStyle(ChatFormatting.WHITE))
                 .append(Texts.tr("xpack.badge." + status.name().toLowerCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.GRAY));
         // Réponse du serveur sur le modpack (#4) : rien tant qu'il ne l'a pas donnée.

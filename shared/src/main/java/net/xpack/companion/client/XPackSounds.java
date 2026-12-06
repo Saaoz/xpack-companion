@@ -114,7 +114,7 @@ final class XPackSounds {
             default: {
                 SoundEvent chime = Game.noteChime();
                 for (int i = 0; i <= Math.min(rank, 3); i++) note(i * NOTE_GAP_TICKS, chime, semitones(ARPEGGIO[i]), volume);
-                if (rank == 4) note(4 * NOTE_GAP_TICKS, SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, volume);
+                if (rank == 4) note(4 * NOTE_GAP_TICKS, Game.amethystChime(), 1.5f, volume);
             }
         }
     }
@@ -134,14 +134,14 @@ final class XPackSounds {
         note(0, SoundEvents.EXPERIENCE_ORB_PICKUP, semitones(lift), volume * 0.9f);
         if (burst) {
             note(3, SoundEvents.EXPERIENCE_ORB_PICKUP, semitones(lift + 7), volume * 0.8f);
-            note(6, SoundEvents.AMETHYST_BLOCK_CHIME, 1.3f, volume * 0.7f);
+            note(6, Game.amethystChime(), 1.3f, volume * 0.7f);
             return;
         }
         if (rank >= 1) note(3, SoundEvents.EXPERIENCE_ORB_PICKUP, semitones(lift + 4), volume * 0.8f);
-        if (rank >= 2) note(5, SoundEvents.AMETHYST_BLOCK_CHIME, semitones(lift + 7), volume * 0.8f);
+        if (rank >= 2) note(5, Game.amethystChime(), semitones(lift + 7), volume * 0.8f);
         if (rank >= 3) {
             note(7, Game.noteChime(), semitones(lift + 12), volume);
-            note(9, SoundEvents.AMETHYST_BLOCK_CHIME, semitones(lift + 16), volume * 0.8f);
+            note(9, Game.amethystChime(), semitones(lift + 16), volume * 0.8f);
         }
         if (rank == 4) {
             note(8, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.3f, volume * 0.6f);
@@ -162,7 +162,7 @@ final class XPackSounds {
         SoundEvent chime = Game.noteChime();
         int[] run = {0, 4, 7, 12, 16, 19, 24};
         for (int i = 0; i < run.length; i++) note(10 + i * 2L, chime, semitones(run[i] - 12), volume);
-        note(10 + run.length * 2L + 2, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, volume);
+        note(10 + run.length * 2L + 2, Game.amethystChime(), 1.0f, volume);
         note(10 + run.length * 2L + 2, SoundEvents.BELL_BLOCK, 1.5f, volume * 0.4f);
     }
 

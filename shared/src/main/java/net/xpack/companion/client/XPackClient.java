@@ -154,7 +154,7 @@ public final class XPackClient {
         try {
             return InputConstants.getKey(core.config().supportKey);
         } catch (RuntimeException e) {
-            return InputConstants.Type.KEYSYM.getOrCreate(InputConstants.KEY_K);
+            return InputConstants.Type.KEYSYM.getOrCreate(org.lwjgl.glfw.GLFW.GLFW_KEY_K);
         }
     }
 
@@ -270,7 +270,7 @@ public final class XPackClient {
             core.setPlaytime(playtime);
             ticks++;
             if (ticks % STATE_INTERVAL_TICKS == 0 && mc.gameMode != null) {
-                net.minecraft.world.entity.player.Abilities abilities = mc.player.getAbilities();
+                net.minecraft.world.entity.player.Abilities abilities = Game.abilities(mc.player);
                 core.onPlayerState(new XPackCore.PlayerState(mc.gameMode.getPlayerMode().getName(), abilities.invulnerable), playtime);
                 core.onCheatsAllowed(cheatsAllowed(mc));
                 // Jouer à plusieurs (#119, #126) : les autres joueurs de la liste du client (Tab).
@@ -311,9 +311,9 @@ public final class XPackClient {
     /** Inventaire complet (armure, seconde main) et objet tenu au curseur, par identifiant d'objet. */
     private static void observeInventory(Minecraft mc, long playtime) {
         Map<String, Integer> counts = new HashMap<>();
-        net.minecraft.world.entity.player.Inventory inventory = mc.player.getInventory();
+        net.minecraft.world.entity.player.Inventory inventory = Game.inventory(mc.player);
         for (int i = 0; i < inventory.getContainerSize(); i++) count(counts, inventory.getItem(i));
-        count(counts, mc.player.containerMenu.getCarried());
+        count(counts, Game.carried(mc.player));
         boolean nearPlayer = mc.level.players().stream().anyMatch(p -> p != mc.player && p.distanceToSqr(mc.player) < 64);
         core.onInventory(counts, new ItemArrivals.Context(screenId(mc.screen), nearPlayer), playtime);
     }

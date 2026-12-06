@@ -1,0 +1,69 @@
+// Point d'entrée Forge 1.16.5. Projet Gradle à part, comme forge1122/ : ModDevGradle ne descend pas sous la 1.17,
+// et ForgeGradle 5 garde en 1.16.5 les noms de classes MCP (seuls champs et méthodes suivent Mojang), ce qui
+// interdit de réutiliser shared/. Architectury Loom applique les mappings officiels de Mojang en entier (classes
+// comprises), remappe le jar en SRG pour Forge et produit le refmap des mixins.
+// Code commun : common + shared/src/main ; ce qui change en 1.16.5 est dans shared/src/mc1165 (puis mc1182,
+// mc1192, mc1201 : voir « Portages Forge » dans DEVELOPPEMENT.md).
+plugins {
+    id "dev.architectury.loom" version "1.11-SNAPSHOT"
+}
+
+// Versions : gradle.properties de la racine (une seule mod_version pour ce jar et ceux du build principal).
+// Contrôle d'une autre version de Forge : -Pforge1165_version=1.16.5-36.0.0
+def racine = new Properties()
+file("../gradle.properties").withInputStream { racine.load(it) }
+def forgeVersion = project.findProperty("forge1165_version") ?: racine.getProperty("forge1165_version")
+def mcVersion = project.findProperty("forge1165_minecraft_version") ?: racine.getProperty("forge1165_minecraft_version")
+
+version = racine.getProperty("mod_version")
+group = racine.getProperty("mod_group")
+base {
+    archivesName = "xpack-companion-forge-${mcVersion}"
+}
+
+// Garde-fou « code partagé = Java 8 » : common/ et toutes les couches de shared/ sont compilés ici en
+// --release 8 (syntaxe et API Java 8). Un record, un var ou une API Java 9+ y font échouer ce build.
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 8
+    options.compilerArgs += ["-Xlint:-options"]
+}
+
+loom {
+    forge {
+        mixinConfigs = ["xpack.mixins.json", "xpack.optional.mixins.json"]
+    }
+    mixin {
+        defaultRefmapName = "xpack.refmap.json"
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mcVersion}"
+    mappings loom.officialMojangMappings()
+    forge "net.minecraftforge:forge:${forgeVersion}"
+}
+
+// Couches de code Minecraft, de la plus prioritaire à la moins prioritaire : un fichier d'une couche
+// remplace celui du même chemin dans les couches suivantes (shared/src/main = Minecraft 1.20 et plus).
+// mc1165 : seulement ce qui diffère de la 1.18.2.
+def partage = file("..")
+def couches = ["mc1165", "mc1182", "mc1192", "mc1201", "main"].collect { new File(partage, "shared/src/${it}/java") }
+
+sourceSets.main {
+    java.srcDirs += [new File(partage, "common/src/main/java")] + couches
+    java.exclude { e ->
+        if (e.directory) return false
+        int i = couches.findIndexOf { e.file.toPath().startsWith(it.toPath()) }
+        return i > 0 && couches.take(i).any { new File(it, e.relativePath.pathString).exists() }
+    }
+    resources.srcDirs += [new File(partage, "shared/src/main/resources")]
+}
+
+processResources {
+    from(new File(partage, "spec/integrity-rules.json")) { into("xpack") }
+    inputs.property("version", project.version)
+    filesMatching("META-INF/mods.toml") {
+        expand("version": project.version)
+    }
+}

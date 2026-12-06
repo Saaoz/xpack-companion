@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -187,7 +186,7 @@ public final class SpeedrunScreen extends XScreen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         XPackCore core = XPackClient.core();
         if (capturing >= 0 && core != null) {
-            if (keyCode != InputConstants.KEY_ESCAPE) SpeedrunClient.bindKey(core, capturing, InputConstants.getKey(keyCode, scanCode).getName());
+            if (keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) SpeedrunClient.bindKey(core, capturing, InputConstants.getKey(keyCode, scanCode).getName());
             capturing = -1;
             refreshKeyLabels(core);
             return true; // Échap annule le réglage sans fermer l'écran

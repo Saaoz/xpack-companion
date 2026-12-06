@@ -4,7 +4,6 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -46,35 +45,33 @@ public final class SettingsScreen extends XScreen {
         String uuid = Compat.userUuid(minecraft);
         int x = width / 2 - 155;
         int y = 50;
-        addRenderableWidget(CycleButton.onOffBuilder(Boolean.TRUE.equals(c.consented) && c.enabled)
-                .create(x, y, 310, 20, Texts.tr("xpack.settings.sending"), (b, v) -> {
+        addRenderableWidget(Widgets.onOff(Boolean.TRUE.equals(c.consented) && c.enabled,
+                x, y, 310, 20, Texts.tr("xpack.settings.sending"), v -> {
                     if (v) core.setConsent(true);
                     c.enabled = v;
                     core.saveConfig();
                 }));
         y += ROW;
-        addRenderableWidget(CycleButton.onOffBuilder(c.toasts).create(x, y, 100, 20, Texts.tr("xpack.settings.toasts"), (b, v) -> {
+        addRenderableWidget(Widgets.onOff(c.toasts, x, y, 100, 20, Texts.tr("xpack.settings.toasts"), v -> {
             c.toasts = v;
             core.saveConfig();
         }));
         // Toast d'essai : voir le dessin, les textes et le son d'un succès.
         addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.preview"), b -> core.previewToast(Texts.tr("xpack.toast.preview").getString()), x + 105, y, 100, 20));
-        addRenderableWidget(CycleButton.onOffBuilder(c.badge).create(x + 210, y, 100, 20, Texts.tr("xpack.settings.badge"), (b, v) -> {
+        addRenderableWidget(Widgets.onOff(c.badge, x + 210, y, 100, 20, Texts.tr("xpack.settings.badge"), v -> {
             c.badge = v;
             core.saveConfig();
         }));
 
         // Son des succès (#59) : choix du son, volume, et écoute d'une rareté à chaque clic.
         y += ROW;
-        addRenderableWidget(CycleButton.<String>builder(p -> Texts.tr("xpack.settings.sound." + p)).withValues(XPackSounds.PRESETS)
-                .withInitialValue(XPackSounds.PRESETS.contains(c.sound) ? c.sound : "carillon")
-                .create(x, y, 120, 20, Texts.tr("xpack.settings.sound"), (b, v) -> {
+        addRenderableWidget(Widgets.<String>cycle(XPackSounds.PRESETS, XPackSounds.PRESETS.contains(c.sound) ? c.sound : "carillon", p -> Texts.tr("xpack.settings.sound." + p),
+                x, y, 120, 20, Texts.tr("xpack.settings.sound"), v -> {
                     c.sound = v;
                     core.saveConfig();
                 }));
-        addRenderableWidget(CycleButton.<Integer>builder(v -> Game.literal(v + " %")).withValues(VOLUMES)
-                .withInitialValue(VOLUMES.contains(c.soundVolume) ? c.soundVolume : 80)
-                .create(x + 130, y, 85, 20, Texts.tr("xpack.settings.volume"), (b, v) -> {
+        addRenderableWidget(Widgets.<Integer>cycle(VOLUMES, VOLUMES.contains(c.soundVolume) ? c.soundVolume : 80, v -> Game.literal(v + " %"),
+                x + 130, y, 85, 20, Texts.tr("xpack.settings.volume"), v -> {
                     c.soundVolume = v;
                     core.saveConfig();
                 }));
@@ -87,15 +84,13 @@ public final class SettingsScreen extends XScreen {
 
         // Toasts de succès : coin de l'écran et délai avant l'apparition (le bouton « Essai » les montre).
         y += ROW;
-        addRenderableWidget(CycleButton.<String>builder(p -> Texts.tr("xpack.settings.position." + p)).withValues(Config.TOAST_POSITIONS)
-                .withInitialValue(c.toastPosition("top_right"))
-                .create(x, y, 150, 20, Texts.tr("xpack.settings.position"), (b, v) -> {
+        addRenderableWidget(Widgets.<String>cycle(Config.TOAST_POSITIONS, c.toastPosition("top_right"), p -> Texts.tr("xpack.settings.position." + p),
+                x, y, 150, 20, Texts.tr("xpack.settings.position"), v -> {
                     c.toastPosition = v;
                     core.saveConfig();
                 }));
-        addRenderableWidget(CycleButton.<Integer>builder(s -> Texts.tr("xpack.settings.delay.value", s)).withValues(Config.TOAST_DELAYS)
-                .withInitialValue(Config.TOAST_DELAYS.contains(c.toastDelay) ? c.toastDelay : 0)
-                .create(x + 160, y, 150, 20, Texts.tr("xpack.settings.delay"), (b, v) -> {
+        addRenderableWidget(Widgets.<Integer>cycle(Config.TOAST_DELAYS, Config.TOAST_DELAYS.contains(c.toastDelay) ? c.toastDelay : 0, s -> Texts.tr("xpack.settings.delay.value", s),
+                x + 160, y, 150, 20, Texts.tr("xpack.settings.delay"), v -> {
                     c.toastDelay = v;
                     core.saveConfig();
                 }));

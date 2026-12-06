@@ -1,9 +1,7 @@
 package net.xpack.companion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -73,7 +71,7 @@ final class SmokeTest {
     }
 
     private static void shot(Minecraft mc, String name) {
-        Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), msg -> log("screenshot " + name));
+        Game.screenshot(mc, name, msg -> log("screenshot " + name));
     }
 
     /** Appelé pour chaque liste de progrès terminés reçue du serveur (CI uniquement). */
@@ -111,10 +109,9 @@ final class SmokeTest {
                     || Widgets.x(w) + w.getWidth() > screen.width || Widgets.y(w) + w.getHeight() > screen.height) {
                 log("FAIL écran " + name + " : option « " + label + " » hors de l'écran");
             }
-            if (w instanceof CycleButton<?> && w.active) {
-                CycleButton<?> cycle = (CycleButton<?>) w;
+            if (Widgets.isCycle(w) && w.active) {
                 try {
-                    cycle.onPress();
+                    Widgets.pressCycle(w);
                 } catch (RuntimeException | LinkageError e) {
                     log("FAIL écran " + name + " : l'option « " + label + " » lève " + e);
                 }

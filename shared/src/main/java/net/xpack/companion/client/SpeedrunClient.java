@@ -82,11 +82,11 @@ final class SpeedrunClient {
             java.util.Arrays.fill(HELD, true); // une touche tenue en sortant d'un écran ne déclenche rien
             return;
         }
-        if (pressedOnce(mc, 0, key(c.speedrunToggleKey, InputConstants.KEY_NUMPAD1))) pauseResume(mc);
-        if (pressedOnce(mc, 1, key(c.speedrunSplitKey, InputConstants.KEY_NUMPAD2))) split(core);
-        if (pressedOnce(mc, 2, key(c.speedrunStopKey, InputConstants.KEY_NUMPAD3)) && !mode.endAuto()) stop(core);
-        if (pressedOnce(mc, 3, key(c.speedrunResetKey, InputConstants.KEY_NUMPAD4))) reset();
-        if (pressedOnce(mc, 4, key(c.speedrunStartKey, InputConstants.KEY_NUMPAD0)) && !mode.startAuto()) start(mc);
+        if (pressedOnce(mc, 0, key(c.speedrunToggleKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_1))) pauseResume(mc);
+        if (pressedOnce(mc, 1, key(c.speedrunSplitKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_2))) split(core);
+        if (pressedOnce(mc, 2, key(c.speedrunStopKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_3)) && !mode.endAuto()) stop(core);
+        if (pressedOnce(mc, 3, key(c.speedrunResetKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_4))) reset();
+        if (pressedOnce(mc, 4, key(c.speedrunStartKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0)) && !mode.startAuto()) start(mc);
     }
 
     // ------------------------------------------------------------------ actions (touches et écran /xpack speedrun)
