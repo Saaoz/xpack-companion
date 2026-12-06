@@ -5,7 +5,7 @@
 // Code commun : common + shared/src/main ; ce qui change en 1.16.5 est dans shared/src/mc1165 (puis mc1182,
 // mc1192, mc1201 : voir « Portages Forge » dans DEVELOPPEMENT.md).
 plugins {
-    id "dev.architectury.loom" version "1.11-SNAPSHOT"
+    id "dev.architectury.loom" version "1.11.458"
 }
 
 // Versions : gradle.properties de la racine (une seule mod_version pour ce jar et ceux du build principal).
