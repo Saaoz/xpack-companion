@@ -22,6 +22,7 @@ Le mod compagnon de **[XPack](https://xpack.saaoz.fr)** : chaque progrès que tu
 | Loader | Minecraft | Fichier |
 |---|---|---|
 | Fabric (et Quilt) | 1.21 et 1.21.1 | `xpack-companion-fabric-1.21.1-<version>.jar` |
+| Fabric (et Quilt) | 1.20 et 1.20.1 | `xpack-companion-fabric-1.20.1-<version>.jar` |
 | NeoForge | 1.21 et 1.21.1 | `xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 | `xpack-companion-forge-1.20.1-<version>.jar` (un seul jar pour les deux loaders) |
 | Forge | 1.19.2 | `xpack-companion-forge-1.19.2-<version>.jar` |
@@ -130,7 +131,7 @@ Le code du mod est ici, sous [licence MIT](LICENSE) : tu peux le lire, vérifier
 - Difficulty badge (Peaceful to Hardcore) with point multipliers, and a "Team" badge when you play with teammates (`/xpack team`).
 - Fair play without punishment: cheat commands and the cheat modes of JEI, REI, EMI or FTB Quests ask for confirmation first, and a world where you cheat simply stops counting. Nobody is banned.
 
-**Supported versions:** Fabric (and Quilt) 1.21 and 1.21.1, NeoForge 1.21 and 1.21.1 (the same 1.21.1 jar runs on both), Forge 1.20.1 (the same jar also loads on NeoForge 1.20.1), Forge 1.19.2, Forge 1.12.2, Forge 1.7.10. Download from [Releases](https://github.com/Saaoz/xpack-companion/releases) or let [xpack.saaoz.fr/mod](https://xpack.saaoz.fr/mod) pick the right file.
+**Supported versions:** Fabric (and Quilt) 1.21 and 1.21.1, Fabric (and Quilt) 1.20 and 1.20.1, NeoForge 1.21 and 1.21.1 (the same 1.21.1 jar runs on both), Forge 1.20.1 (the same jar also loads on NeoForge 1.20.1), Forge 1.19.2, Forge 1.12.2, Forge 1.7.10. Download from [Releases](https://github.com/Saaoz/xpack-companion/releases) or let [xpack.saaoz.fr/mod](https://xpack.saaoz.fr/mod) pick the right file.
 
 **Install:** drop the jar into your instance's `mods` folder, accept the consent screen at first launch, open the pause menu → ⚙ → “Link my XPack account” (or `/xpack settings`), and enter the code on [xpack.saaoz.fr/link](https://xpack.saaoz.fr/link). Create a new world to collect achievements: in singleplayer, a world started without the mod doesn't count.
 

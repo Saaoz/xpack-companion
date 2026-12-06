@@ -9,6 +9,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | Loader | Minecraft | Jar |
 |---|---|---|
 | Fabric (sans Fabric API) | 1.21.1 | `fabric/build/libs/xpack-companion-fabric-1.21.1-<version>.jar` |
+| Fabric (sans Fabric API) | 1.20 et 1.20.1 (Java 17) | `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar` |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
 | Forge | 1.19.2 (Java 17) | `forge1192/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
@@ -63,6 +64,7 @@ common/    Logique pure Java, sans Minecraft : règles, intégrité, file, API, 
 shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mixins, écrans, toasts.
            src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 (dont Compat.java : les quelques appels qui changent)
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
+fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus bas. Réutilise les sources de fabric/ et shared/src/mc1201.
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
 forge1192/ Point d'entrée Forge 1.19.2 (même outil). Son code Minecraft propre est dans shared/src/mc1192 (voir « Portages Forge »).
@@ -256,3 +258,12 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 - Textes, sons, badge du menu pause, réglages, support, `/xpack` avec complétion et suggestions : comme en 1.12.2.
 - **Pas encore fait** : écran Équipe, mode triche de JEI/FTB Quests, suivi des blocs minés (x-ray).
 - **Pas encore testé dans un vrai client 1.7.10** : le jar compile et se construit, mais aucune partie n'a été jouée.
+
+## Fabric 1.20.1 (#25)
+
+**Décision : second sous-projet `fabric1201/`**, pas un choix de version dans `fabric/`. Minecraft, mappings, Java (17 contre 21), cible des mixins et refmap diffèrent ; un interrupteur de version dans `fabric/` alourdirait le build principal et risquerait de casser le jar 1.21.1. Comme `forge/`, le projet est dans `settings.gradle` et dans `./gradlew build`.
+
+- Aucune source dupliquée : `fabric1201/build.gradle` compile `fabric/src/main/java` (entrée Fabric et Mod Menu), `common`, `shared/src/main` et `shared/src/mc1201` (les mêmes mixins et `Compat` que Forge 1.20.1). Seuls `fabric.mod.json` et les deux `*.mixins.json` (niveau Java 17, comme ceux de Forge) sont propres au projet.
+- Jar : `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar`. Mod Menu 7.2.2 (`fabric1201_modmenu_version`) ; sans Fabric API.
+- `fabric.mod.json` déclare `minecraft >=1.20 <1.20.2` (1.20 et 1.20.1 : correctif sans changement de code ni de mappings des cibles de mixin), `java >=17`.
+- Non vérifié en jeu (client 1.20 et 1.20.1, écran titre, monde, Mod Menu, toasts, bouton du menu pause) : à faire par le propriétaire.
