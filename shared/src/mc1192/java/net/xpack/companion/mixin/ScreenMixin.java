@@ -16,6 +16,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ScreenMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void xpack$badge(PoseStack pose, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        if ((Object) this instanceof PauseScreen pause && Compat.showsPauseMenu(pause)) StatusBadge.render(new Gfx(pose));
+        if ((Object) this instanceof PauseScreen && Compat.showsPauseMenu((PauseScreen) (Object) this)) StatusBadge.render(new Gfx(pose));
     }
 }

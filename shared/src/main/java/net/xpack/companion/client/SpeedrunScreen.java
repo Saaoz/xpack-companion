@@ -136,7 +136,7 @@ public final class SpeedrunScreen extends XScreen {
         // Désactivé : tout est visible mais grisé, sauf le bouton d'activation et « Terminé ».
         if (!enabled) {
             for (net.minecraft.client.gui.components.events.GuiEventListener child : children()) {
-                if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w != enableButton && w != doneButton) w.active = false;
+                if (child instanceof net.minecraft.client.gui.components.AbstractWidget && child != enableButton && child != doneButton) ((net.minecraft.client.gui.components.AbstractWidget) child).active = false;
             }
         }
     }
@@ -258,7 +258,7 @@ public final class SpeedrunScreen extends XScreen {
     private void collectSteps(XPackCore core) {
         List<String> steps = new ArrayList<>();
         for (EditBox box : stepBoxes) {
-            String v = box.getValue().strip();
+            String v = net.xpack.companion.core.J8.strip(box.getValue());
             if (!v.isEmpty()) steps.add(v);
         }
         SpeedrunClient.applySteps(core, steps, preset, pendingBest);

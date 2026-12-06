@@ -19,7 +19,7 @@ import net.xpack.companion.core.XPackCore;
 public final class SettingsScreen extends XScreen {
     /** Hauteur d'une ligne : 8 lignes au plus tiennent au-dessus du texte du bas en échelle d'interface 4 (1080p). */
     private static final int ROW = 22;
-    private static final List<Integer> VOLUMES = List.of(0, 20, 40, 60, 80, 100);
+    private static final List<Integer> VOLUMES = net.xpack.companion.core.J8.listOf(0, 20, 40, 60, 80, 100);
     private final Screen parent;
     /** État affiché : les boutons sont reconstruits quand il change (code reçu, liaison terminée…). */
     private String shownState = "";

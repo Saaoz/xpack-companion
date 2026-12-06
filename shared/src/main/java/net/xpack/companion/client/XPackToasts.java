@@ -65,7 +65,7 @@ final class XPackToasts {
         int screenWidth = g.width();
         long now = System.currentTimeMillis();
         int y = bottom ? g.height() - MARGIN : MARGIN;
-        for (Placed p : List.copyOf(placed)) {
+        for (Placed p : net.xpack.companion.core.J8.copyOf(placed)) {
             long age = now - p.shownAt;
             double slide = p.hiddenAt > 0 ? Math.max(0, 1 - (now - p.hiddenAt) / (double) SLIDE_MS) : Math.min(1, age / (double) SLIDE_MS);
             slide = 1 - (1 - slide) * (1 - slide);
@@ -127,7 +127,7 @@ final class XPackToasts {
         // Succès : tout de suite, même si le toast du jeu est encore là (#210). Depuis la 1.20, la file du
         // jeu lui réserve un emplacement (160 × 32, #32) : il s'affiche dessous, sans chevauchement.
         if (!unlocks.isEmpty()) {
-            show(toasts, XPackToast.of(List.copyOf(unlocks)), ownCorner, now);
+            show(toasts, XPackToast.of(net.xpack.companion.core.J8.copyOf(unlocks)), ownCorner, now);
             // Un seul son pour le toast : celui du plus rare des succès qu'il regroupe.
             int count = unlocks.size();
             unlocks.stream().map(u -> u.rarity).max(Comparator.comparingInt(Ui.Unlock::rank))

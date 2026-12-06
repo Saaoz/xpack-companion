@@ -46,7 +46,7 @@ public final class Game {
 
     /** Commande envoyée au serveur comme si le joueur l'avait tapée (sans « / ») : par le chat, où le mod la voit aussi (LocalPlayerMixin). */
     static void sendCommand(ClientPacketListener connection, String command) {
-        var player = Minecraft.getInstance().player;
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) player.chat("/" + command);
     }
 
@@ -68,7 +68,7 @@ public final class Game {
             }
             int index = m.group(1) != null ? Integer.parseInt(m.group(1)) - 1 : next++;
             Object arg = index >= 0 && index < args.length ? args[index] : "";
-            if (arg instanceof Component c) out.append(c.copy());
+            if (arg instanceof Component) out.append(((Component) arg).copy());
             else out.append(String.valueOf(arg));
         }
         if (last < fallback.length()) out.append(fallback.substring(last));

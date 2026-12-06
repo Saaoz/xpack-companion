@@ -13,7 +13,6 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -46,6 +45,7 @@ import net.xpack.companion.core.IntegrityRules;
 import net.xpack.companion.core.ItemArrivals;
 import net.xpack.companion.core.ModpackDetector;
 import net.xpack.companion.core.QuestRewards;
+import net.xpack.companion.core.J8;
 import net.xpack.companion.core.XPackCore;
 
 /**
@@ -64,7 +64,7 @@ public final class XPackClient {
     private static Path configDir;
     private static Path gameDir;
     private static String loader;
-    private static List<String> modIds = List.of();
+    private static List<String> modIds = java.util.Collections.emptyList();
     private static String modVersion;
     private static boolean inWorld;
     private static int ticks;
@@ -75,7 +75,7 @@ public final class XPackClient {
         configDir = configDirectory;
         gameDir = gameDirectory;
         loader = loaderName;
-        modIds = List.copyOf(loadedModIds);
+        modIds = J8.copyOf(loadedModIds);
         modVersion = version;
         Path configFile = configDir.resolve("xpack.json");
         Config config = Config.load(configFile);
@@ -179,20 +179,36 @@ public final class XPackClient {
      * commandes nécessaire, identique sur Fabric et NeoForge). Renvoie vrai si la commande est à nous.
      */
     public static boolean handleLocalCommand(String command) {
-        String c = command.strip();
+        String c = J8.strip(command);
         if (core == null || !(c.equalsIgnoreCase("xpack") || c.toLowerCase(Locale.ROOT).startsWith("xpack "))) return false;
-        String sub = c.length() > 5 ? c.substring(5).strip().toLowerCase(Locale.ROOT) : "";
+        String sub = c.length() > 5 ? J8.strip(c.substring(5)).toLowerCase(Locale.ROOT) : "";
         Minecraft mc = Minecraft.getInstance();
         switch (sub) {
-            case "diagnostic", "diag" -> runDiagnostic(mc);
-            case "check", "verifier", "vérifier" -> core.checkPresence();
-            case "team", "equipe", "équipe" -> mc.tell(() -> mc.setScreen(new TeamScreen(null)));
+            case "diagnostic": case "diag":
+                runDiagnostic(mc);
+                break;
+            case "check": case "verifier": case "vérifier":
+                core.checkPresence();
+                break;
+            case "team": case "equipe": case "équipe":
+                mc.tell(() -> mc.setScreen(new TeamScreen(null)));
+                break;
             // Différé : le chat se ferme juste après l'envoi de la commande.
-            case "support" -> mc.tell(() -> mc.setScreen(new SupportScreen(null)));
-            case "speedrun", "chrono" -> mc.tell(() -> mc.setScreen(new SpeedrunScreen(null)));
-            case "settings", "reglages", "réglages" -> mc.tell(() -> mc.setScreen(new SettingsScreen(null)));
-            case "toast", "essai", "test" -> core.previewToast(Texts.tr("xpack.toast.preview").getString());
-            default -> XPackCommands.help(); // /xpack, /xpack help, ou commande inconnue
+            case "support":
+                mc.tell(() -> mc.setScreen(new SupportScreen(null)));
+                break;
+            case "speedrun": case "chrono":
+                mc.tell(() -> mc.setScreen(new SpeedrunScreen(null)));
+                break;
+            case "settings": case "reglages": case "réglages":
+                mc.tell(() -> mc.setScreen(new SettingsScreen(null)));
+                break;
+            case "toast": case "essai": case "test":
+                core.previewToast(Texts.tr("xpack.toast.preview").getString());
+                break;
+            default:
+                XPackCommands.help(); // /xpack, /xpack help, ou commande inconnue
+                break;
         }
         return true;
     }
@@ -254,18 +270,18 @@ public final class XPackClient {
             core.setPlaytime(playtime);
             ticks++;
             if (ticks % STATE_INTERVAL_TICKS == 0 && mc.gameMode != null) {
-                var abilities = mc.player.getAbilities();
+                net.minecraft.world.entity.player.Abilities abilities = mc.player.getAbilities();
                 core.onPlayerState(new XPackCore.PlayerState(mc.gameMode.getPlayerMode().getName(), abilities.invulnerable), playtime);
                 core.onCheatsAllowed(cheatsAllowed(mc));
                 // Jouer à plusieurs (#119, #126) : les autres joueurs de la liste du client (Tab).
                 java.util.Map<String, String> others = new java.util.HashMap<>();
-                for (var info : mc.getConnection().getOnlinePlayers()) {
-                    var profile = info.getProfile();
+                for (net.minecraft.client.multiplayer.PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+                    com.mojang.authlib.GameProfile profile = info.getProfile();
                     if (!profile.getId().equals(mc.player.getUUID())) others.put(profile.getId().toString(), profile.getName());
                 }
                 core.setOtherPlayers(others);
                 // Badge de difficulté (#116) : en solo comme en multijoueur, le client connaît la difficulté.
-                var data = mc.level.getLevelData();
+                net.minecraft.client.multiplayer.ClientLevel.ClientLevelData data = mc.level.getLevelData();
                 String difficulty = data.isHardcore() ? "hardcore" : mc.level.getDifficulty().getKey();
                 core.onDifficulty(difficulty, mc.getSingleplayerServer() != null && !data.isDifficultyLocked() && !data.isHardcore(), playtime);
                 core.onResourcePacks(resourcePacks(mc), playtime);
@@ -295,7 +311,7 @@ public final class XPackClient {
     /** Inventaire complet (armure, seconde main) et objet tenu au curseur, par identifiant d'objet. */
     private static void observeInventory(Minecraft mc, long playtime) {
         Map<String, Integer> counts = new HashMap<>();
-        var inventory = mc.player.getInventory();
+        net.minecraft.world.entity.player.Inventory inventory = mc.player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) count(counts, inventory.getItem(i));
         count(counts, mc.player.containerMenu.getCarried());
         boolean nearPlayer = mc.level.players().stream().anyMatch(p -> p != mc.player && p.distanceToSqr(mc.player) < 64);
@@ -314,7 +330,8 @@ public final class XPackClient {
     static String screenId(Screen screen) {
         if (screen == null) return null;
         if (screen instanceof ChatScreen) return "chat";
-        if (screen instanceof AbstractContainerScreen<?> container) {
+        if (screen instanceof AbstractContainerScreen<?>) {
+            AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
             AbstractContainerMenu menu = container.getMenu();
             if (menu instanceof InventoryMenu) return "inventory";
             try {
@@ -340,14 +357,15 @@ public final class XPackClient {
 
     /** Packs de textures ajoutés par le joueur (dossier resourcepacks), sans ceux du jeu, des mods ou du serveur. */
     private static List<String> resourcePacks(Minecraft mc) {
-        return mc.getResourcePackRepository().getSelectedIds().stream().filter(id -> id.startsWith("file/")).map(id -> id.substring(5)).toList();
+        return J8.toList(mc.getResourcePackRepository().getSelectedIds().stream().filter(id -> id.startsWith("file/")).map(id -> id.substring(5)));
     }
 
     /** Le serveur annonce un ramassage (paquet de l'animation) : l'entité de l'objet est encore là. */
     public static void onTakeItem(int itemEntityId, int playerId, int amount) {
         Minecraft mc = Minecraft.getInstance();
         if (core == null || mc.level == null || mc.player == null || playerId != mc.player.getId()) return;
-        if (mc.level.getEntity(itemEntityId) instanceof ItemEntity item) core.onItemPickup(itemId(item.getItem()), amount);
+        net.minecraft.world.entity.Entity entity = mc.level.getEntity(itemEntityId);
+        if (entity instanceof ItemEntity) core.onItemPickup(itemId(((ItemEntity) entity).getItem()), amount);
     }
 
     private static void join(Minecraft mc) {
@@ -508,7 +526,7 @@ public final class XPackClient {
 
     private static String sha256(String s) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
+            return J8.hex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

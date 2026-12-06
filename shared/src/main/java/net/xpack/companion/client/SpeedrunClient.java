@@ -143,7 +143,7 @@ final class SpeedrunClient {
             }
             TIMER.pauseForExit();
             java.nio.file.Files.createDirectories(file.getParent());
-            java.nio.file.Files.writeString(file, TIMER.toJson().toString());
+            net.xpack.companion.core.J8.writeString(file, TIMER.toJson().toString(), java.nio.charset.StandardCharsets.UTF_8);
         } catch (java.io.IOException e) {
             net.xpack.companion.core.XLog.warn("chrono non enregistré", e);
             // Chrono non gardé : il sera simplement remis à zéro au retour.
@@ -163,7 +163,7 @@ final class SpeedrunClient {
         if (id == null) return;
         try {
             java.nio.file.Path file = worldFile(id);
-            if (!java.nio.file.Files.exists(file) || !TIMER.restore(com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject())) return;
+            if (!java.nio.file.Files.exists(file) || !TIMER.restore(net.xpack.companion.core.J8.parseJson(net.xpack.companion.core.J8.readString(file, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject())) return;
         } catch (java.io.IOException | RuntimeException e) {
             net.xpack.companion.core.XLog.warn("chrono sauvegardé illisible, remis à zéro", e);
             TIMER.reset();
@@ -297,7 +297,7 @@ final class SpeedrunClient {
 
     /** Run classée du monde (#225) : IGT en direct tant qu'elle est active, figé ensuite. Renvoie le y suivant. */
     private static int rankedLines(HudLines out, XPackCore core, int y) {
-        var run = core.rankedRun();
+        net.xpack.companion.core.RankedRun run = core.rankedRun();
         if (run == null) return y;
         int color = run.isActive() ? 0xFFAA00 : run.state == net.xpack.companion.core.RankedRun.State.FINISHED ? GREEN : RED;
         String time = SpeedrunTimer.format(core.rankedIgtTicks() * 50);
@@ -308,7 +308,7 @@ final class SpeedrunClient {
     /** Chrono, puis étapes avec l'écart au meilleur temps. */
     private static HudLines liveLines(XPackCore core) {
         HudLines out = new HudLines();
-        var font = Minecraft.getInstance().font;
+        net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
         int y = rankedLines(out, core, 0);
         if (!TIMER.isActive()) return out;
         int color = TIMER.state() == SpeedrunTimer.State.PAUSED ? GREY : WHITE;

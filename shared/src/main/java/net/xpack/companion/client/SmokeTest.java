@@ -97,7 +97,8 @@ final class SmokeTest {
         }
         int widgets = 0;
         for (GuiEventListener child : screen.children()) {
-            if (!(child instanceof AbstractWidget w) || !w.visible) continue;
+            if (!(child instanceof AbstractWidget) || !((AbstractWidget) child).visible) continue;
+            AbstractWidget w = (AbstractWidget) child;
             widgets++;
             String label = w.getMessage().getString();
             if (label.startsWith("xpack.")) {
@@ -110,7 +111,8 @@ final class SmokeTest {
                     || Widgets.x(w) + w.getWidth() > screen.width || Widgets.y(w) + w.getHeight() > screen.height) {
                 log("FAIL écran " + name + " : option « " + label + " » hors de l'écran");
             }
-            if (w instanceof CycleButton<?> cycle && w.active) {
+            if (w instanceof CycleButton<?> && w.active) {
+                CycleButton<?> cycle = (CycleButton<?>) w;
                 try {
                     cycle.onPress();
                 } catch (RuntimeException | LinkageError e) {
@@ -126,7 +128,7 @@ final class SmokeTest {
         if (ciGranted || !inWorld || mc.getSingleplayerServer() == null) return;
         if (ciWait-- > 0) return; // laisse le client finir de rejoindre le monde
         ciGranted = true;
-        var server = mc.getSingleplayerServer();
+        net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
         LOG.info("XPACK SMOKE: mod loaded, granting {}", CI_ADVANCEMENT);
         server.execute(() -> Game.runServerCommand(server, "advancement grant @a only " + CI_ADVANCEMENT));
     }
@@ -152,9 +154,10 @@ final class SmokeTest {
             return;
         }
         switch (step) {
-            case WAIT_WORLD -> {
+            case WAIT_WORLD: {
                 // Premier lancement : écran de consentement (#40), accepté comme le ferait le joueur.
-                if (mc.screen instanceof ConsentScreen consent) {
+                if (mc.screen instanceof ConsentScreen) {
+                    ConsentScreen consent = (ConsentScreen) mc.screen;
                     if (!consentSeen) {
                         consentSeen = true;
                         log("consent screen shown");
@@ -183,14 +186,17 @@ final class SmokeTest {
                     log("pas de monde SmokeWorld : audit des écrans seulement");
                     go(Step.AUDIT, 20);
                 }
+                break;
             }
-            case SEND_CHEAT -> {
+            case SEND_CHEAT: {
                 Game.sendCommand(mc.player.connection, "give @s minecraft:diamond 64");
                 go(Step.EXPECT_WARNING, 5);
+                break;
             }
-            case EXPECT_WARNING -> {
+            case EXPECT_WARNING: {
                 Screen screen = mc.screen;
-                if (screen instanceof CheatWarningScreen warning) {
+                if (screen instanceof CheatWarningScreen) {
+                    CheatWarningScreen warning = (CheatWarningScreen) screen;
                     log("warning screen shown");
                     warning.confirmForTest();
                     go(Step.GRANT, 20);
@@ -198,25 +204,29 @@ final class SmokeTest {
                     log("FAIL no warning screen (screen=" + screen + ")");
                     go(Step.QUIT, 0);
                 }
+                break;
             }
-            case GRANT -> {
+            case GRANT: {
                 log("integrity=" + XPackClient.core().integrity().status());
                 // Le monde est déjà signalé : plus d'alerte, la commande part directement.
                 Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/root");
                 Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/mine_stone");
                 go(Step.WAIT_UPLOAD, 20 * 15); // laisse passer au moins deux envois périodiques et une demande de stats
+                break;
             }
-            case WAIT_UPLOAD -> {
+            case WAIT_UPLOAD: {
                 log("status before quit=" + XPackClient.core().status());
                 mc.setScreen(new PauseScreen(true));
                 go(Step.PAUSE, 20);
+                break;
             }
-            case PAUSE -> {
+            case PAUSE: {
                 log("pause screen=" + (mc.screen instanceof PauseScreen) + " badge=" + XPackClient.core().config().badge);
                 shot(mc, "xpack-badge.png");
                 go(Step.AUDIT, 5);
+                break;
             }
-            case AUDIT -> {
+            case AUDIT: {
                 // En dernier : l'audit presse des boutons et change donc des réglages.
                 auditScreen(mc, "settings", new SettingsScreen(null));
                 auditScreen(mc, "support", new SupportScreen(null));
@@ -224,13 +234,16 @@ final class SmokeTest {
                 auditScreen(mc, "speedrun", new SpeedrunScreen(null));
                 mc.setScreen(null);
                 go(Step.QUIT, 5);
+                break;
             }
-            case QUIT -> {
+            case QUIT: {
                 log("quitting");
                 step = Step.DONE;
                 mc.stop();
+                break;
             }
-            case DONE -> {}
+            case DONE:
+                break;
         }
     }
 }

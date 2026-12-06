@@ -16,13 +16,28 @@ public final class StatusBadge {
         XPackCore core = XPackClient.core();
         if (core == null || !core.config().badge) return;
         XPackCore.Status status = core.status();
-        int color = switch (status) {
-            case COUNTED -> 0x55FF55;
-            case OFFLINE, UNLINKED -> 0xFFD24A;
-            case NOT_COUNTED -> 0xFF5555;
-            case DISABLED, PRACTICE -> 0x888888;
-            case STARTED_LATE -> 0xFF5555;
-        };
+        final int color;
+        switch (status) {
+            case COUNTED:
+                color = 0x55FF55;
+                break;
+            case OFFLINE:
+            case UNLINKED:
+                color = 0xFFD24A;
+                break;
+            case NOT_COUNTED:
+                color = 0xFF5555;
+                break;
+            case DISABLED:
+            case PRACTICE:
+                color = 0x888888;
+                break;
+            case STARTED_LATE:
+                color = 0xFF5555;
+                break;
+            default:
+                throw new IllegalStateException(String.valueOf(status));
+        }
         Minecraft mc = Minecraft.getInstance();
         MutableComponent label = Game.literal("● ").withStyle(s -> s.withColor(color))
                 .append(Game.literal("XPack · ").withStyle(ChatFormatting.WHITE))

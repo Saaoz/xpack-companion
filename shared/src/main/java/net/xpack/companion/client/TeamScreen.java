@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.xpack.companion.core.J8;
 import net.xpack.companion.core.Presence;
 import net.xpack.companion.core.Team;
 import net.xpack.companion.core.XPackCore;
@@ -26,10 +27,54 @@ public final class TeamScreen extends XScreen {
     /** Lignes de texte à dessiner (les boutons sont des widgets) : position et contenu. */
     private final List<Line> lines = new ArrayList<>();
 
-    private record Line(int x, int y, Component text) {}
+    private static final class Line {
+        private final int x;
+        private final int y;
+        private final Component text;
+
+        Line(int x, int y, Component text) {
+            this.x = x;
+            this.y = y;
+            this.text = text;
+        }
+
+        int x() {
+            return x;
+        }
+
+        int y() {
+            return y;
+        }
+
+        Component text() {
+            return text;
+        }
+    }
 
     /** Une ligne de la liste : invitation reçue, titre de section, joueur avec ou sans le mod. */
-    private record Row(Team.Invite invite, Component heading, Team.Candidate player) {}
+    private static final class Row {
+        private final Team.Invite invite;
+        private final Component heading;
+        private final Team.Candidate player;
+
+        Row(Team.Invite invite, Component heading, Team.Candidate player) {
+            this.invite = invite;
+            this.heading = heading;
+            this.player = player;
+        }
+
+        Team.Invite invite() {
+            return invite;
+        }
+
+        Component heading() {
+            return heading;
+        }
+
+        Team.Candidate player() {
+            return player;
+        }
+    }
 
     public TeamScreen(Screen parent) {
         super(Texts.tr("xpack.team.title"));
@@ -66,8 +111,8 @@ public final class TeamScreen extends XScreen {
         List<Row> rows = new ArrayList<>();
         if (team != null) team.invites().forEach(i -> rows.add(new Row(i, null, null)));
         List<Team.Candidate> players = core.teamCandidates();
-        List<Team.Candidate> linked = players.stream().filter(p -> p.status() == Presence.Status.LINKED).toList();
-        List<Team.Candidate> others = players.stream().filter(p -> p.status() != Presence.Status.LINKED).toList();
+        List<Team.Candidate> linked = J8.toList(players.stream().filter(p -> p.status() == Presence.Status.LINKED));
+        List<Team.Candidate> others = J8.toList(players.stream().filter(p -> p.status() != Presence.Status.LINKED));
         if (players.isEmpty()) rows.add(new Row(null, Texts.tr("xpack.team.alone"), null));
         if (!linked.isEmpty()) rows.add(new Row(null, Texts.tr("xpack.team.withMod"), null));
         linked.forEach(p -> rows.add(new Row(null, null, p)));

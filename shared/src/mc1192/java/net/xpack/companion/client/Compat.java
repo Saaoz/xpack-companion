@@ -54,7 +54,7 @@ public final class Compat {
         IntegratedServer server = mc.getSingleplayerServer();
         Iterable<Advancement> all = server != null
                 ? server.getAdvancements().getAllAdvancements()
-                : mc.getConnection() != null ? mc.getConnection().getAdvancements().getAdvancements().getAllAdvancements() : List.of();
+                : mc.getConnection() != null ? mc.getConnection().getAdvancements().getAdvancements().getAllAdvancements() : java.util.Collections.<Advancement>emptyList();
         List<XPackCore.AdvancementInfo> out = new ArrayList<>();
         for (Advancement a : all) {
             DisplayInfo d = a.getDisplay();

@@ -33,7 +33,7 @@ public final class Texts {
             Map<String, String> out = new HashMap<>();
             try (InputStream in = Texts.class.getResourceAsStream("/assets/xpack/lang/" + l + ".json")) {
                 if (in != null) {
-                    JsonObject json = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                    JsonObject json = net.xpack.companion.core.J8.parseJson(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
                     json.entrySet().forEach(e -> out.put(e.getKey(), e.getValue().getAsString()));
                 }
             } catch (Exception ignored) {

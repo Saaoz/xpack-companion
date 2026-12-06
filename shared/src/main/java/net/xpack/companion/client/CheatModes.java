@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 
 /**
  * Modes triche des mods (#49), lus par réflexion : aucune dépendance, et chaque lecture ne se fait
@@ -34,20 +35,26 @@ final class CheatModes {
     static void disable(String mode) {
         try {
             switch (mode) {
-                case "jei" -> {
+                case "jei": {
                     Method get = Class.forName(JEI).getMethod("getClientToggleState");
                     get.getReturnType().getMethod("setCheatItemsEnabled", boolean.class).invoke(get.invoke(null), false);
+                    break;
                 }
-                case "rei" -> {
+                case "rei": {
                     Method get = Class.forName(REI).getMethod("getInstance");
                     get.getReturnType().getMethod("setCheating", boolean.class).invoke(get.invoke(null), false);
+                    break;
                 }
-                case "emi" -> Class.forName(EMI).getField("cheatMode").setBoolean(null, false);
-                case "ftbquests" -> {
-                    var connection = Minecraft.getInstance().getConnection();
+                case "emi":
+                    Class.forName(EMI).getField("cheatMode").setBoolean(null, false);
+                    break;
+                case "ftbquests": {
+                    ClientPacketListener connection = Minecraft.getInstance().getConnection();
                     if (connection != null) Game.sendCommand(connection, "ftbquests editing_mode false");
+                    break;
                 }
-                default -> {}
+                default:
+                    break;
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             // Signature inconnue : le joueur le désactive lui-même, la question revient sinon.
