@@ -1,0 +1,64 @@
+// Point d'entrée Forge 1.18.2 (Java 17). Même outil que Forge 1.20.1 (ModDevGradle « legacyforge »,
+// remappage SRG et refmap des mixins). Code commun : common + shared/src/main ; ce qui change en
+// 1.18.2 est dans shared/src/mc1182 (puis mc1192 : voir « Portages Forge » dans DEVELOPPEMENT.md).
+apply plugin: "net.neoforged.moddev.legacyforge"
+
+base {
+    archivesName = "xpack-companion-forge-${forge1182_minecraft_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+
+repositories {
+    // Processeur d'annotations Mixin (génère le refmap).
+    maven { url = "https://repo.spongepowered.org/repository/maven-public/" }
+}
+
+legacyForge {
+    version = forge1182_version
+    mods {
+        xpack {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+mixin {
+    add sourceSets.main, "xpack.refmap.json"
+    config "xpack.mixins.json"
+    config "xpack.optional.mixins.json"
+}
+
+dependencies {
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+}
+
+// Couches de code Minecraft, de la plus prioritaire à la moins prioritaire : un fichier d'une couche
+// remplace celui du même chemin dans les couches suivantes (shared/src/main = Minecraft 1.20 et plus).
+// mc1201 fournit ce que la 1.19.2 a encore en commun avec la 1.20.1 (ClientAdvancementsMixin, PauseScreenAccessor).
+// mc1182 : seulement ce qui diffère de la 1.19.2 (Game, Widgets, XScreen, LocalPlayerMixin).
+def couches = ["mc1182", "mc1192", "mc1201", "main"].collect { file("${rootDir}/shared/src/${it}/java") }
+
+sourceSets.main {
+    java.srcDirs += ["${rootDir}/common/src/main/java"] + couches
+    java.exclude { e ->
+        if (e.directory) return false
+        int i = couches.findIndexOf { e.file.toPath().startsWith(it.toPath()) }
+        return i > 0 && couches.take(i).any { new File(it, e.relativePath.pathString).exists() }
+    }
+    resources.srcDirs += ["${rootDir}/shared/src/main/resources"]
+}
+
+processResources {
+    from("${rootDir}/spec/integrity-rules.json") { into("xpack") }
+    inputs.property("version", project.version)
+    filesMatching("META-INF/mods.toml") {
+        expand("version": project.version)
+    }
+}
+
+jar {
+    manifest.attributes("MixinConfigs": "xpack.mixins.json,xpack.optional.mixins.json")
+}

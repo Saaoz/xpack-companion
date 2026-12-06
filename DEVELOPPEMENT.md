@@ -13,6 +13,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
 | Forge | 1.19.2 (Java 17) | `forge1192/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
+| Forge | 1.18.2 et 1.18.1 (Java 17) | `forge1182/build/libs/xpack-companion-forge-1.18.2-<version>.jar` (remappé) ; voir « Portages Forge » |
 
 ## Un jar, deux loaders : Forge et NeoForge 1.20.1 (#21)
 
@@ -68,6 +69,7 @@ fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus ba
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
 forge1192/ Point d'entrée Forge 1.19.2 (même outil). Son code Minecraft propre est dans shared/src/mc1192 (voir « Portages Forge »).
+forge1182/ Point d'entrée Forge 1.18.1 et 1.18.2 (même outil). Code Minecraft propre : shared/src/mc1182.
 legacy/    Code commun des ports 1.12.2 et 1.7.10 (Java 8, package net.xpack.companion.legacy) : écrans, textes, affichage, suggestions du chat.
            Compilé par chacun des deux projets (srcDir dans leur build.gradle). Ce qui dépend de l'API du jeu passe par deux classes
            qui existent sous le même nom dans chaque port : `Platform` (pont vers Client/Sounds/Toasts) et `LegacyGuiScreen` (base des écrans).
@@ -83,6 +85,7 @@ Les règles anti-triche viennent de `spec/integrity-rules.json`, le même fichie
 ./gradlew build                 # jars Fabric et NeoForge (1.21.1) et Forge (1.20.1)
 ./gradlew :forge:build          # jar Forge 1.20.1 seul (Windows : .\gradlew.bat :forge:build)
 ./gradlew :forge1192:build      # jar Forge 1.19.2 seul (aussi construit par ./gradlew build)
+./gradlew :forge1182:build      # jar Forge 1.18.2 (et 1.18.1) seul
 ```
 
 > **Attention : `./gradlew build` ne construit pas 1.12.2 ni 1.7.10.** `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun des deux dossiers.
@@ -214,6 +217,13 @@ Chaque nouveau portage part du précédent : 1.19.2 (fait, #24) → 1.18.2 (#23)
 - `mods.toml` : `loaderVersion` et `forge` en `[43,)`, Minecraft `[1.19.2,1.19.3)`. Le build officiel est sur Forge 43.5.2 ; vérifié sans lancer le jeu qu'il compile aussi contre la toute première, 43.0.0 (`./gradlew :forge1192:compileJava -Pforge1192_version=1.19.2-43.0.0`). 1.19 et 1.19.1 ne sont pas couvertes (signature des commandes différente, très peu de modpacks).
 
 **Pour la 1.18.2 (#23)** : copier `forge1192/` en `forge1182/` (paquet, `archivesName`, versions Forge 40.x dans `gradle.properties`, `pack_format` 8, `mods.toml` en `[40,)` et la plage Minecraft retenue), couches `["mc1182", "mc1192", "mc1201", "main"]`, ajouter le projet à `settings.gradle`, aux matrices de `portages-forge.yml`, à `test-local.sh` et aux `-x`. Puis compiler et traiter chaque erreur par une charnière. À prévoir : `Component.literal/translatable/empty` n'existent pas encore (`TextComponent`, `TranslatableComponent`) : passer les appels de `main` par des méthodes de `Game` ; pas de signature des messages (commande envoyée par le chat, `LocalPlayer.chat("/…")`, mixin à adapter) ; vérifier si 1.18.1 peut partager le jar (même contrôle de compilation que ci-dessus).
+
+**Ce qui a changé pour la 1.18.2** (fait, #23 ; `forge1182/` + `shared/src/mc1182`, qui ne contient que ce qui diffère de la 1.19.2), utile pour la 1.16.5 :
+- **Un jar pour 1.18.1 et 1.18.2** : `mods.toml` en `[39,)` pour Forge et `[1.18.1,1.18.3)` pour Minecraft. Vérifié sans lancer le jeu : `./gradlew :forge1182:compileJava -Pforge1182_version=<v> -Pforge1182_minecraft_version=<mc>` passe avec `1.18.1-39.0.0`, `1.18.1-39.1.2`, `1.18.2-40.0.0` et `1.18.2-40.3.12` (build officiel). Le contrôle a fait trouver une API absente de la 1.18.1 : `com.mojang.logging.LogUtils` (SmokeTest utilise maintenant `LogManager` de Log4j, présent partout). Même contrôle à refaire après toute modification de `shared/`.
+- **Textes** : pas de `Component.literal` / `empty` / `translatable`. Tout `shared/src/main` passe par `Game.literal`, `Game.empty()` et `Game.translatableKey` (1.20+ : les mêmes appels qu'avant ; 1.18.2 : `TextComponent` / `TranslatableComponent`). Ne plus écrire `Component.literal(…)` dans `main`.
+- **Commandes** : ni signature ni `commandSigned` : le chat, F3+F4, F3+N et les liens cliquables passent tous par `LocalPlayer.chat(String)`, avec le « / ». `LocalPlayerMixin` (obligatoire) retire le « / », traite `/xpack …`, applique l'alerte anti-triche, et renvoie la commande confirmée par `chat("/…")`. Un message sans « / » n'est pas touché. `Game.sendCommand` envoie par la même voie ; `Game.runServerCommand` (serveur intégré, test seulement) remplace `performPrefixedCommand` par `performCommand`.
+- **Widgets** : pas de `MultiLineEditBox` (1.19) : `Widgets.multiLine` (nouvelle charnière) donne en 1.18.2 un champ sur une ligne (limite de 2000 caractères conservée, pas de texte d'aide). `XScreen.rebuildWidgets()` est défini par la couche (absent de `Screen` avant la 1.19). Forge : `ConfigGuiHandler.ConfigGuiFactory` à la place de `ConfigScreenHandler`.
+- Le reste (dessin par `PoseStack`, `new Button`, `Registry.ITEM`, `Matrix4f`, toasts) est identique à la 1.19.2 et hérité de `mc1192` (Compat, Gfx, ItemIcons, XToast, trois mixins) ; `pack_format` 8.
 
 ## Portage 1.12.2 (Forge) — en cours (#173)
 
