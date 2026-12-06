@@ -1,0 +1,12 @@
+// Projet Gradle à part (Forge 1.16.5) : Architectury Loom n'entre pas dans le build racine (Fabric Loom et
+// ModDevGradle y sont déjà). Voir « Portages Forge » dans DEVELOPPEMENT.md.
+pluginManagement {
+    repositories {
+        maven { url = "https://maven.architectury.dev/" }
+        maven { url = "https://maven.fabricmc.net/" }
+        maven { url = "https://maven.minecraftforge.net/" }
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = "xpack-companion-forge1165"

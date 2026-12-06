@@ -1,8 +1,6 @@
 package net.xpack.companion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.world.item.ItemStack;
 import net.xpack.companion.core.ToastLayout;
@@ -13,7 +11,7 @@ import net.xpack.companion.core.ToastLayout;
  * page : {@link ToastLayout#milestone} et {@link ToastLayout#completed}. Affiché après le toast
  * des succès du même lot ({@link XPackToasts}).
  */
-final class CompletionToast implements Toast {
+final class CompletionToast extends XToast {
     private final int tier;
     private final ToastLayout.Toast layout;
     private final ItemStack icon;
@@ -47,7 +45,7 @@ final class CompletionToast implements Toast {
     }
 
     @Override
-    public Visibility render(GuiGraphics g, ToastComponent toasts, long timeSinceLastVisible) {
+    public Visibility render(Gfx g, ToastComponent toasts, long timeSinceLastVisible) {
         return ToastStyle.draw(g, toasts.getMinecraft().font, layout, icon, timeSinceLastVisible, Compat.toastTime(toasts, layout.durationMs));
     }
 }

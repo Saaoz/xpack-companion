@@ -1,0 +1,81 @@
+package net.xpack.companion.client;
+
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Boutons et champs, version 1.18.2 : pas encore de {@code Button.builder} ni de {@code Tooltip}
+ * (la bulle d'aide est dessinée par le bouton, sur l'écran ouvert). Voir le {@code Widgets} de shared/src/main.
+ */
+public final class Widgets {
+    private static final int TOOLTIP_WIDTH = 200;
+
+    private Widgets() {}
+
+    public static Button button(Component message, Button.OnPress onPress, int x, int y, int width, int height) {
+        return new Button(x, y, width, height, message, onPress);
+    }
+
+    /** Bouton avec une bulle d'aide au survol ({@code tooltip} null : pas de bulle). */
+    public static Button button(Component message, Button.OnPress onPress, int x, int y, int width, int height, Component tooltip) {
+        if (tooltip == null) return button(message, onPress, x, y, width, height);
+        return new Button(x, y, width, height, message, onPress, (b, pose, mouseX, mouseY) -> {
+            Minecraft mc = Minecraft.getInstance();
+            Screen screen = mc.screen;
+            if (screen != null) screen.renderTooltip(pose, mc.font.split(tooltip, TOOLTIP_WIDTH), mouseX, mouseY);
+        });
+    }
+
+    /** 1.18.2 : pas de texte d'aide dans un champ vide ({@code EditBox.setHint} date de la 1.19.3). */
+    static void hint(EditBox box, Component hint) {}
+
+    static int x(AbstractWidget w) {
+        return w.x;
+    }
+
+    static int y(AbstractWidget w) {
+        return w.y;
+    }
+
+    /** Zone de saisie du message au support. Pas de {@code MultiLineEditBox} en 1.18.2 (il date de la 1.19) :
+     * un champ sur une ligne, sans texte d'aide.
+     */
+    static AbstractWidget multiLine(Font font, int x, int y, int width, int height, Component placeholder, int limit,
+                                    String value, Consumer<String> onChange) {
+        EditBox box = new EditBox(font, x, y, width, 20, placeholder);
+        box.setMaxLength(limit);
+        box.setValue(value);
+        box.setResponder(onChange);
+        return box;
+    }
+    /** Bouton oui/non, « libellé : ON/OFF » ; chaque clic inverse la valeur et appelle {@code onChange}. */
+    static AbstractWidget onOff(boolean initial, int x, int y, int width, int height, Component label, Consumer<Boolean> onChange) {
+        return CycleButton.onOffBuilder(initial).create(x, y, width, height, label, (b, v) -> onChange.accept(v));
+    }
+
+    /** Bouton à valeurs, « libellé : valeur » ; chaque clic passe à la suivante (Maj : la précédente). */
+    static <T> AbstractWidget cycle(List<T> values, T initial, Function<T, Component> display, int x, int y, int width, int height,
+                                    Component label, Consumer<T> onChange) {
+        return CycleButton.builder(display).withValues(values).withInitialValue(initial)
+                .create(x, y, width, height, label, (b, v) -> onChange.accept(v));
+    }
+
+    /** Vrai pour un bouton créé par {@link #onOff} ou {@link #cycle} (test des écrans, SmokeTest). */
+    static boolean isCycle(AbstractWidget w) {
+        return w instanceof CycleButton;
+    }
+
+    /** Presse un bouton à valeurs comme un clic (SmokeTest). */
+    static void pressCycle(AbstractWidget w) {
+        ((CycleButton<?>) w).onPress();
+    }
+}

@@ -1,6 +1,5 @@
 package net.xpack.companion.client;
 
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -12,7 +11,7 @@ import net.xpack.companion.core.XPackCore;
  * Place et taille de l'affichage du chrono (#221), ouvert depuis {@code /xpack speedrun}. Un exemple de
  * chrono est dessiné à l'endroit choisi, avec le même code que le vrai : ce qu'on voit ici est ce qu'on aura en jeu.
  */
-public final class SpeedrunHudScreen extends Screen {
+public final class SpeedrunHudScreen extends XScreen {
     private final Screen parent;
     private Button anchorButton;
     private Button scaleButton;
@@ -28,33 +27,33 @@ public final class SpeedrunHudScreen extends Screen {
     protected void init() {
         XPackCore core = XPackClient.core();
         if (core == null) {
-            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 - 100, height / 2, 200, 20).build());
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height / 2, 200, 20));
             return;
         }
         Config c = core.config();
         int x = width / 2 - 100;
         int y = height / 2 - 44;
-        anchorButton = addRenderableWidget(Button.builder(anchorLabel(c), b -> {
+        anchorButton = addRenderableWidget(Widgets.button(anchorLabel(c), b -> {
             c.speedrunHudAnchor = SpeedrunHud.anchor(c).next().id;
             save(core);
-        }).bounds(x, y, 200, 20).build());
-        scaleButton = addRenderableWidget(Button.builder(scaleLabel(c), b -> {
+        }, x, y, 200, 20));
+        scaleButton = addRenderableWidget(Widgets.button(scaleLabel(c), b -> {
             c.speedrunHudScale = SpeedrunHud.nextScale(SpeedrunHud.scale(c));
             save(core);
-        }).bounds(x, y + 24, 200, 20).build());
-        offsetXButton = addRenderableWidget(Button.builder(offsetXLabel(c), b -> {
+        }, x, y + 24, 200, 20));
+        offsetXButton = addRenderableWidget(Widgets.button(offsetXLabel(c), b -> {
             c.speedrunHudOffsetX = SpeedrunHud.nextOffset(SpeedrunHud.offsetX(c));
             save(core);
-        }).bounds(x, y + 48, 200, 20).build());
-        offsetYButton = addRenderableWidget(Button.builder(offsetYLabel(c), b -> {
+        }, x, y + 48, 200, 20));
+        offsetYButton = addRenderableWidget(Widgets.button(offsetYLabel(c), b -> {
             c.speedrunHudOffsetY = SpeedrunHud.nextOffset(SpeedrunHud.offsetY(c));
             save(core);
-        }).bounds(x, y + 72, 200, 20).build());
-        addRenderableWidget(Button.builder(Texts.tr("xpack.speedrun.hud.reset"), b -> {
+        }, x, y + 72, 200, 20));
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.speedrun.hud.reset"), b -> {
             SpeedrunHud.reset(c);
             save(core);
-        }).bounds(x, height - 52, 98, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(x + 102, height - 52, 98, 20).build());
+        }, x, height - 52, 98, 20));
+        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 102, height - 52, 98, 20));
     }
 
     private void save(XPackCore core) {
@@ -83,13 +82,13 @@ public final class SpeedrunHudScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Compat.background(this, g, mouseX, mouseY, partialTick);
+    public void render(Gfx g, int mouseX, int mouseY, float partialTick) {
+        background(g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawCenteredString(font, title, width / 2, 14, 0xFFFFFF);
+        g.centered(font, title, width / 2, 14, 0xFFFFFF);
         XPackCore core = XPackClient.core();
         if (core == null) return;
-        g.drawCenteredString(font, Texts.tr("xpack.speedrun.hud.hint"), width / 2, height / 2 - 62, 0xAAAAAA);
+        g.centered(font, Texts.tr("xpack.speedrun.hud.hint"), width / 2, height / 2 - 62, 0xAAAAAA);
         SpeedrunClient.renderPreview(g, core);
     }
 

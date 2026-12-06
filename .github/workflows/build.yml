@@ -21,7 +21,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :common:test build --console=plain
+      # Portages Forge du build racine (forge1192, forge1182…) : construits par portages-forge.yml, pas ici.
+      - run: ./gradlew :common:test build -x :forge1192:build -x :forge1182:build --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: jars-1.21.1-1.20.1

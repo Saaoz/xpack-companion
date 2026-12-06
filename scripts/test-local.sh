@@ -65,7 +65,7 @@ if [ "$RAPIDE" = 1 ]; then
     # l'exécution (ils finissent par un point) et les propriétés système, qui n'en sont pas.
     grep -rhoE '"xpack\.[a-zA-Z0-9_.]+"' --include=*.java \
         "$RACINE/common/src/main" "$RACINE/shared/src" "$RACINE/legacy/src" \
-        "$RACINE/fabric/src" "$RACINE/neoforge/src" "$RACINE/forge/src" \
+        "$RACINE/fabric/src" "$RACINE/neoforge/src" "$RACINE/forge/src" "$RACINE/forge1192/src" "$RACINE/forge1182/src" "$RACINE/forge1165/src" \
         "$RACINE/forge1122/src/main" "$RACINE/forge1710/src/main" 2>/dev/null \
         | tr -d '"' | grep -vE '\.$' \
         | grep -vxE 'xpack\.(smoke|smoke\.ci|credentials|json)' \
@@ -99,15 +99,23 @@ if [ "$RAPIDE" = 1 ]; then
         tail -25 "$SORTIE/tests.log"
     fi
 
-    titre "Compilation 1.21.1 / 1.20.1"
-    if (cd "$RACINE" && ./gradlew :fabric:compileJava :neoforge:compileJava :forge:compileJava --offline -q >"$SORTIE/compil.log" 2>&1); then
-        ok "fabric, neoforge, forge"
+    titre "Compilation 1.21.1 / 1.20.1 / 1.19.2 / 1.18.2"
+    if (cd "$RACINE" && ./gradlew :fabric:compileJava :neoforge:compileJava :forge:compileJava :forge1192:compileJava :forge1182:compileJava --offline -q >"$SORTIE/compil.log" 2>&1); then
+        ok "fabric, neoforge, forge, forge1192, forge1182"
     else
         echec "compilation — voir $SORTIE/compil.log"
         tail -25 "$SORTIE/compil.log"
     fi
 
     titre "Compilation des portages anciens"
+    # Forge 1.16.5 : projet à part (Architectury Loom, Gradle 8), compilé en --release 8 avec le JDK courant.
+    # C'est aussi le garde-fou « code partagé = Java 8 » : du Java 9+ dans common/ ou shared/ le fait échouer.
+    if (cd "$RACINE/forge1165" && ./gradlew compileJava --offline -q >"$SORTIE/compil-1165.log" 2>&1); then
+        ok "forge 1.16.5 (--release 8)"
+    else
+        echec "forge 1.16.5 — voir $SORTIE/compil-1165.log"
+        tail -15 "$SORTIE/compil-1165.log"
+    fi
     jdk8="$(trouve_jdk 8)"
     if [ -n "$jdk8" ]; then
         if (cd "$RACINE/forge1122" && JAVA_HOME="$jdk8" ./gradlew compileJava --offline -q >"$SORTIE/compil-1122.log" 2>&1); then

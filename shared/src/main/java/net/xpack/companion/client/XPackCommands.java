@@ -15,7 +15,7 @@ import net.minecraft.network.chat.HoverEvent;
  */
 public final class XPackCommands {
     /** Sous-commandes, dans l'ordre de l'aide. Leur description est la clé {@code xpack.command.<nom>}. */
-    static final List<String> SUBCOMMANDS = List.of("settings", "toast", "team", "check", "diagnostic", "support", "speedrun", "help");
+    static final List<String> SUBCOMMANDS = net.xpack.companion.core.J8.listOf("settings", "toast", "team", "check", "diagnostic", "support", "speedrun", "help");
 
     private XPackCommands() {}
 
@@ -31,10 +31,10 @@ public final class XPackCommands {
         MinecraftUi.say(Texts.tr("xpack.command.help.title"));
         for (String sub : SUBCOMMANDS) {
             String command = "/xpack " + sub;
-            Component line = Component.literal("  " + command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
+            Component line = Game.literal("  " + command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
                             .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))
                             .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Texts.tr("xpack.command.click"))))
-                    .append(Component.literal(" — ").withStyle(ChatFormatting.DARK_GRAY))
+                    .append(Game.literal(" — ").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Texts.tr("xpack.command." + sub).withStyle(ChatFormatting.GRAY));
             MinecraftUi.line(line);
         }

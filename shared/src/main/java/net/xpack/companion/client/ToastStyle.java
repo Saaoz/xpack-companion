@@ -1,7 +1,6 @@
 package net.xpack.companion.client;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -34,12 +33,12 @@ final class ToastStyle {
      * Dessine le toast après {@code elapsed} ms sur {@code shown} (durée réelle, option du jeu
      * comprise) ; « caché » une fois le temps écoulé.
      */
-    static Toast.Visibility draw(GuiGraphics g, Font font, ToastLayout.Toast layout, ItemStack icon, long elapsed, double shown) {
+    static Toast.Visibility draw(Gfx g, Font font, ToastLayout.Toast layout, ItemStack icon, long elapsed, double shown) {
         for (ToastLayout.Rect r : layout.background) g.fill(r.x0, r.y0, r.x1, r.y1, r.argb);
-        g.renderItem(icon, ToastLayout.ICON_X, ToastLayout.ICON_Y);
+        g.item(icon, ToastLayout.ICON_X, ToastLayout.ICON_Y);
         // Nombre de succès du récapitulatif : comme le nombre d'objets d'une pile, par-dessus l'icône.
-        if (layout.badge != null) g.renderItemDecorations(font, icon, ToastLayout.ICON_X, ToastLayout.ICON_Y, layout.badge);
-        for (ToastLayout.Text t : layout.texts(layout.page(elapsed, shown))) g.drawString(font, t.text, t.x, t.y, t.rgb, false);
+        if (layout.badge != null) g.itemDecorations(font, icon, ToastLayout.ICON_X, ToastLayout.ICON_Y, layout.badge);
+        for (ToastLayout.Text t : layout.texts(layout.page(elapsed, shown))) g.text(font, t.text, t.x, t.y, t.rgb, false);
         for (ToastLayout.Rect r : layout.bar(1 - elapsed / shown)) g.fill(r.x0, r.y0, r.x1, r.y1, r.argb);
         return elapsed >= shown ? Toast.Visibility.HIDE : Toast.Visibility.SHOW;
     }
