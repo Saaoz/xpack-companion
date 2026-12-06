@@ -28,6 +28,7 @@ These rules protect players (many of them are young) and keep the mod acceptable
 - **Client-side only**: servers and modpacks must never need the mod.
 - **Both languages**: every player-facing text goes into both `shared/src/main/resources/assets/xpack/lang/en_us.json` and `fr_fr.json`.
 - A wrong name in a required mixin crashes the game at startup: say on which loaders you tested in game.
+- **Shared code is Java 8**: `common/`, `shared/src/main` and every `shared/src/mcXXXX` layer are also compiled for Minecraft 1.16.5 (Java 8). No `record`, `var`, `switch` with `->`, `instanceof` with a variable, text blocks, `List.of`, `Stream.toList`, `String.strip`… Use the helpers in `common/…/core/J8.java` (`J8.listOf`, `J8.toList`, `J8.strip`…). The Forge 1.16.5 build fails if Java 9+ code slips in.
 
 ## Pull requests
 
@@ -78,6 +79,7 @@ Elles protègent les joueurs (dont beaucoup sont jeunes) et gardent le mod accep
 - **Client uniquement** : ni les serveurs ni les modpacks ne doivent avoir besoin du mod.
 - **Les deux langues** : chaque texte affiché aux joueurs va dans `shared/src/main/resources/assets/xpack/lang/fr_fr.json` et `en_us.json`.
 - Un mixin obligatoire au nom faux fait planter le jeu au démarrage : indique sur quels loaders tu as testé en jeu.
+- **Code partagé = Java 8** : `common/`, `shared/src/main` et chaque couche `shared/src/mcXXXX` sont aussi compilés pour Minecraft 1.16.5 (Java 8). Pas de `record`, de `var`, de `switch` avec `->`, d’`instanceof` avec variable, de bloc de texte, de `List.of`, de `Stream.toList`, de `String.strip`… : utiliser les équivalents de `common/…/core/J8.java` (`J8.listOf`, `J8.toList`, `J8.strip`…). Le build Forge 1.16.5 échoue si du Java 9+ s’y glisse.
 
 ## Pull requests
 
