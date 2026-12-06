@@ -2,10 +2,7 @@ package net.xpack.companion.client;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineLabel;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.protocol.game.ServerboundChangeDifficultyPacket;
 import net.minecraft.world.Difficulty;
 
@@ -15,7 +12,7 @@ import net.minecraft.world.Difficulty;
  * En solo, « Remettre » rétablit la difficulté d'avant ; sinon le joueur accepte, ou est seulement
  * informé (multijoueur : la difficulté vient du serveur). Montré une seule fois par monde.
  */
-public final class DifficultyWarningScreen extends Screen {
+public final class DifficultyWarningScreen extends XScreen {
     private final String from;
     private final String to;
     private final boolean canRevert;
@@ -34,13 +31,13 @@ public final class DifficultyWarningScreen extends Screen {
         body = MultiLineLabel.create(font, Texts.tr(key, name(from), name(to)), Math.min(width - 50, 360));
         int y = height / 2 + 30;
         if (canRevert) {
-            addRenderableWidget(Button.builder(Texts.tr("xpack.difficulty_warning.revert", name(from)), b -> {
+            addRenderableWidget(Widgets.button(Texts.tr("xpack.difficulty_warning.revert", name(from)), b -> {
                 revert();
                 onClose();
-            }).bounds(width / 2 - 155, y, 150, 20).build());
-            addRenderableWidget(Button.builder(Texts.tr("xpack.difficulty_warning.accept"), b -> onClose()).bounds(width / 2 + 5, y, 150, 20).build());
+            }, width / 2 - 155, y, 150, 20));
+            addRenderableWidget(Widgets.button(Texts.tr("xpack.difficulty_warning.accept"), b -> onClose(), width / 2 + 5, y, 150, 20));
         } else {
-            addRenderableWidget(Button.builder(Texts.tr("xpack.difficulty_warning.ok"), b -> onClose()).bounds(width / 2 - 75, y, 150, 20).build());
+            addRenderableWidget(Widgets.button(Texts.tr("xpack.difficulty_warning.ok"), b -> onClose(), width / 2 - 75, y, 150, 20));
         }
     }
 
@@ -56,12 +53,12 @@ public final class DifficultyWarningScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Compat.background(this, g, mouseX, mouseY, partialTick);
+    public void render(Gfx g, int mouseX, int mouseY, float partialTick) {
+        background(g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
         int top = height / 2 - 60;
-        g.drawCenteredString(font, title, width / 2, top, 0xFFFFFF);
-        body.renderCentered(g, width / 2, top + 20);
+        g.centered(font, title, width / 2, top, 0xFFFFFF);
+        g.label(body, width / 2, top + 20);
     }
 
     @Override

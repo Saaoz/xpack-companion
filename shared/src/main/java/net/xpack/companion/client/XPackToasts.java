@@ -6,7 +6,6 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.toasts.AdvancementToast;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
@@ -38,12 +37,12 @@ final class XPackToasts {
 
     /** Un de nos toasts dessiné par nous, hors de la file du jeu. */
     private static final class Placed {
-        final Toast toast;
+        final XToast toast;
         final long shownAt;
         /** Quand le toast a répondu « caché » : début du glissement de sortie (0 : encore affiché). */
         long hiddenAt;
 
-        Placed(Toast toast, long shownAt) {
+        Placed(XToast toast, long shownAt) {
             this.toast = toast;
             this.shownAt = shownAt;
         }
@@ -51,21 +50,21 @@ final class XPackToasts {
 
     private static final List<Placed> placed = new ArrayList<>();
 
-    private static void show(ToastComponent toasts, Toast toast, boolean ownCorner, long now) {
+    private static void show(ToastComponent toasts, XToast toast, boolean ownCorner, long now) {
         if (ownCorner) placed.add(new Placed(toast, now));
         else toasts.addToast(toast);
     }
 
     /** Pile dans le coin choisi, après les toasts du jeu : depuis le bord haut ou bas, entrée et sortie par le côté. */
-    static void render(GuiGraphics g, ToastComponent toasts) {
+    static void render(Gfx g, ToastComponent toasts) {
         // Interface masquée (F1) : comme les toasts du jeu.
         if (placed.isEmpty() || Minecraft.getInstance().options.hideGui) return;
         String corner = corner();
         boolean left = corner.endsWith("_left");
         boolean bottom = corner.startsWith("bottom");
-        int screenWidth = g.guiWidth();
+        int screenWidth = g.width();
         long now = System.currentTimeMillis();
-        int y = bottom ? g.guiHeight() - MARGIN : MARGIN;
+        int y = bottom ? g.height() - MARGIN : MARGIN;
         for (Placed p : List.copyOf(placed)) {
             long age = now - p.shownAt;
             double slide = p.hiddenAt > 0 ? Math.max(0, 1 - (now - p.hiddenAt) / (double) SLIDE_MS) : Math.min(1, age / (double) SLIDE_MS);
@@ -74,10 +73,10 @@ final class XPackToasts {
             int hidden = (int) ((1 - slide) * (width + MARGIN));
             int x = left ? MARGIN - hidden : screenWidth - MARGIN - width + hidden;
             if (bottom) y -= p.toast.height();
-            g.pose().pushPose();
-            g.pose().translate(x, y, 800);
+            g.push();
+            g.translate(x, y, 800);
             if (p.toast.render(g, toasts, age) == Toast.Visibility.HIDE && p.hiddenAt == 0) p.hiddenAt = now;
-            g.pose().popPose();
+            g.pop();
             y = bottom ? y - GAP : y + p.toast.height() + GAP;
         }
     }

@@ -1,0 +1,63 @@
+package net.xpack.companion.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.stats.StatType;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+
+/**
+ * Appels du jeu hors interface qui ne s'écrivent pas pareil selon la version : registres,
+ * commandes, textes. Ici, Minecraft 1.20 et plus ; les versions plus anciennes ont leur propre
+ * {@code Game} (même chemin dans {@code shared/src/mcXXXX}).
+ */
+public final class Game {
+    private Game() {}
+
+    static ResourceLocation itemId(Item item) {
+        return BuiltInRegistries.ITEM.getKey(item);
+    }
+
+    static ResourceLocation blockId(Block block) {
+        return BuiltInRegistries.BLOCK.getKey(block);
+    }
+
+    /** Peut lever {@code UnsupportedOperationException} pour un menu sans type enregistré. */
+    static ResourceLocation menuId(MenuType<?> type) {
+        return BuiltInRegistries.MENU.getKey(type);
+    }
+
+    static ResourceLocation statTypeId(StatType<?> type) {
+        return BuiltInRegistries.STAT_TYPE.getKey(type);
+    }
+
+    /** Commande envoyée au serveur comme si le joueur l'avait tapée (sans « / »). */
+    static void sendCommand(ClientPacketListener connection, String command) {
+        connection.sendCommand(command);
+    }
+
+    /** Texte traduit, avec {@code fallback} si la langue du jeu n'a pas la clé. */
+    static MutableComponent translatable(String key, String fallback, Object... args) {
+        return Component.translatableWithFallback(key, fallback, args);
+    }
+
+    /** Partie solo (serveur intégré), ouverte ou non au réseau local. */
+    public static boolean isSingleplayer(Minecraft mc) {
+        return mc.isSingleplayer();
+    }
+
+    static SoundEvent noteBell() {
+        return SoundEvents.NOTE_BLOCK_BELL.value();
+    }
+
+    static SoundEvent noteChime() {
+        return SoundEvents.NOTE_BLOCK_CHIME.value();
+    }
+}

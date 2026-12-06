@@ -24,7 +24,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.stats.Stat;
@@ -141,7 +140,7 @@ public final class XPackClient {
     }
 
     /** Appelé après le dessin des toasts du jeu (mixin) : les nôtres, s'ils sont dans un autre coin. */
-    public static void renderPlacedToasts(net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.gui.components.toasts.ToastComponent toasts) {
+    public static void renderPlacedToasts(Gfx graphics, net.minecraft.client.gui.components.toasts.ToastComponent toasts) {
         placedToastsRender = true;
         XPackToasts.render(graphics, toasts);
         SpeedrunClient.render(graphics, core); // chrono du speedrun libre (#219), par-dessus le jeu et les menus
@@ -308,7 +307,7 @@ public final class XPackClient {
     }
 
     private static String itemId(ItemStack stack) {
-        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        return Game.itemId(stack.getItem()).toString();
     }
 
     /** Écran ouvert à l'arrivée d'un objet : type de menu (coffre, four…), chat, ou nom de l'écran (quêtes d'un mod). */
@@ -319,7 +318,7 @@ public final class XPackClient {
             AbstractContainerMenu menu = container.getMenu();
             if (menu instanceof InventoryMenu) return "inventory";
             try {
-                ResourceLocation type = BuiltInRegistries.MENU.getKey(menu.getType());
+                ResourceLocation type = Game.menuId(menu.getType());
                 if (type != null) return type.toString();
             } catch (UnsupportedOperationException e) {
                 // Menu sans type enregistré (inventaire créatif…) : on garde le nom de l'écran.
@@ -334,7 +333,7 @@ public final class XPackClient {
     public static void onBlockBroken(BlockPos pos) {
         Minecraft mc = Minecraft.getInstance();
         if (core == null || mc.level == null || mc.player == null) return;
-        String block = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(pos).getBlock()).toString();
+        String block = Game.blockId(mc.level.getBlockState(pos).getBlock()).toString();
         ItemStack tool = mc.player.getMainHandItem();
         core.onBlockBroken(block, tool.isEmpty() ? null : itemId(tool));
     }
@@ -495,7 +494,7 @@ public final class XPackClient {
     /** Même format que le site et le serveur : {@code minecraft:mined/minecraft:diamond_ore}. */
     static <T> String statKey(Stat<T> stat) {
         StatType<T> type = stat.getType();
-        ResourceLocation typeId = BuiltInRegistries.STAT_TYPE.getKey(type);
+        ResourceLocation typeId = Game.statTypeId(type);
         ResourceLocation valueId = type.getRegistry().getKey(stat.getValue());
         return typeId == null || valueId == null ? null : typeId + "/" + valueId;
     }

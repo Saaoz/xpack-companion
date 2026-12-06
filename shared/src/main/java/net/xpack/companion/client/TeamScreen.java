@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,7 +17,7 @@ import net.xpack.companion.core.XPackCore;
  * serveur, en deux listes : avec le mod XPack lié (on peut les inviter, ils acceptent dans leur jeu)
  * et sans le mod (rappel : installe XPack pour faire partie de l'équipe). Sans équipe, tout compte en solo.
  */
-public final class TeamScreen extends Screen {
+public final class TeamScreen extends XScreen {
     private static final int ROW = 22;
     private final Screen parent;
     /** État affiché : l'écran est reconstruit quand le serveur répond. */
@@ -49,9 +48,9 @@ public final class TeamScreen extends Screen {
             boolean unlinked = core != null && core.inWorld() && !core.isLinkedHere();
             lines.add(new Line(width / 2, height / 2 - 20, Texts.tr(unlinked ? "xpack.team.unlinked" : "xpack.team.unavailable")));
             if (unlinked) {
-                addRenderableWidget(Button.builder(Texts.tr("xpack.settings.open"), b -> minecraft.setScreen(new SettingsScreen(this))).bounds(width / 2 - 100, height / 2, 200, 20).build());
+                addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.open"), b -> minecraft.setScreen(new SettingsScreen(this)), width / 2 - 100, height / 2, 200, 20));
             }
-            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 - 100, bottom, 200, 20).build());
+            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 - 100, bottom, 200, 20));
             return;
         }
         shownState = state(core);
@@ -83,15 +82,15 @@ public final class TeamScreen extends Screen {
         for (Row r : rows.subList(page * perPage, Math.min(rows.size(), (page + 1) * perPage))) {
             if (r.invite() != null) {
                 lines.add(new Line(x, y + 6, Texts.tr("xpack.team.inviteFrom", r.invite().from()).withStyle(ChatFormatting.YELLOW)));
-                addRenderableWidget(Button.builder(Texts.tr("xpack.team.accept"), b -> core.answerTeamInvite(r.invite().id(), true)).bounds(x + 170, y, 68, 20).build());
-                addRenderableWidget(Button.builder(Texts.tr("xpack.team.decline"), b -> core.answerTeamInvite(r.invite().id(), false)).bounds(x + 242, y, 68, 20).build());
+                addRenderableWidget(Widgets.button(Texts.tr("xpack.team.accept"), b -> core.answerTeamInvite(r.invite().id(), true), x + 170, y, 68, 20));
+                addRenderableWidget(Widgets.button(Texts.tr("xpack.team.decline"), b -> core.answerTeamInvite(r.invite().id(), false), x + 242, y, 68, 20));
             } else if (r.heading() != null) {
                 lines.add(new Line(x, y + 8, r.heading().copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)));
             } else if (r.player().status() == Presence.Status.LINKED) {
                 Team.Candidate p = r.player();
                 lines.add(new Line(x, y + 6, Component.literal(p.name()).withStyle(ChatFormatting.GREEN)));
                 String label = p.teammate() ? "xpack.team.teammate" : p.invited() ? "xpack.team.invitedLabel" : "xpack.team.invite";
-                Button invite = Button.builder(Texts.tr(label), b -> core.inviteToTeam(p.uuidHash())).bounds(x + 190, y, 120, 20).build();
+                Button invite = Widgets.button(Texts.tr(label), b -> core.inviteToTeam(p.uuidHash()), x + 190, y, 120, 20);
                 invite.active = !p.teammate() && !p.invited();
                 addRenderableWidget(invite);
             } else {
@@ -102,15 +101,15 @@ public final class TeamScreen extends Screen {
             y += ROW;
         }
         if (pages > 1) {
-            Button prev = Button.builder(Component.literal("<"), b -> {
+            Button prev = Widgets.button(Component.literal("<"), b -> {
                 page--;
                 rebuildWidgets();
-            }).bounds(x, bottom - 26, 20, 20).build();
+            }, x, bottom - 26, 20, 20);
             prev.active = page > 0;
-            Button next = Button.builder(Component.literal(">"), b -> {
+            Button next = Widgets.button(Component.literal(">"), b -> {
                 page++;
                 rebuildWidgets();
-            }).bounds(x + 290, bottom - 26, 20, 20).build();
+            }, x + 290, bottom - 26, 20, 20);
             next.active = page < pages - 1;
             addRenderableWidget(prev);
             addRenderableWidget(next);
@@ -118,14 +117,14 @@ public final class TeamScreen extends Screen {
         }
 
         if (team != null && team.inTeam()) {
-            addRenderableWidget(Button.builder(Texts.tr("xpack.team.leave").withStyle(ChatFormatting.RED), b ->
+            addRenderableWidget(Widgets.button(Texts.tr("xpack.team.leave").withStyle(ChatFormatting.RED), b ->
                     minecraft.setScreen(new ConfirmScreen(ok -> {
                         if (ok) core.leaveTeam();
                         minecraft.setScreen(this);
-                    }, Texts.tr("xpack.team.leaveConfirmTitle"), Texts.tr("xpack.team.leaveConfirm")))).bounds(x, bottom, 150, 20).build());
-            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(x + 160, bottom, 150, 20).build());
+                    }, Texts.tr("xpack.team.leaveConfirmTitle"), Texts.tr("xpack.team.leaveConfirm"))), x, bottom, 150, 20));
+            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), x + 160, bottom, 150, 20));
         } else {
-            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 - 100, bottom, 200, 20).build());
+            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 - 100, bottom, 200, 20));
         }
     }
 
@@ -140,19 +139,19 @@ public final class TeamScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Compat.background(this, g, mouseX, mouseY, partialTick);
+    public void render(Gfx g, int mouseX, int mouseY, float partialTick) {
+        background(g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawCenteredString(font, title, width / 2, 18, 0xFFFFFF);
+        g.centered(font, title, width / 2, 18, 0xFFFFFF);
         for (Line l : lines) {
-            if (l.x() == width / 2) g.drawCenteredString(font, l.text(), l.x(), l.y(), 0xFFFFFF);
-            else g.drawString(font, l.text(), l.x(), l.y(), 0xFFFFFF);
+            if (l.x() == width / 2) g.centered(font, l.text(), l.x(), l.y(), 0xFFFFFF);
+            else g.text(font, l.text(), l.x(), l.y(), 0xFFFFFF);
         }
         XPackCore core = XPackClient.core();
         if (core != null && core.teamError() != null) {
-            g.drawCenteredString(font, Texts.tr(core.teamError()).withStyle(ChatFormatting.RED), width / 2, height - 38, 0xFF5555);
+            g.centered(font, Texts.tr(core.teamError()).withStyle(ChatFormatting.RED), width / 2, height - 38, 0xFF5555);
         } else if (core != null && core.teamsAvailable()) {
-            g.drawCenteredString(font, Texts.tr("xpack.team.footer").withStyle(ChatFormatting.DARK_GRAY), width / 2, height - 38, 0x777777);
+            g.centered(font, Texts.tr("xpack.team.footer").withStyle(ChatFormatting.DARK_GRAY), width / 2, height - 38, 0x777777);
         }
     }
 

@@ -45,7 +45,7 @@ final class CheatModes {
                 case "emi" -> Class.forName(EMI).getField("cheatMode").setBoolean(null, false);
                 case "ftbquests" -> {
                     var connection = Minecraft.getInstance().getConnection();
-                    if (connection != null) connection.sendCommand("ftbquests editing_mode false");
+                    if (connection != null) Game.sendCommand(connection, "ftbquests editing_mode false");
                 }
                 default -> {}
             }

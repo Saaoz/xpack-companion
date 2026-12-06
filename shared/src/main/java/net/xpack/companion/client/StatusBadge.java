@@ -2,7 +2,6 @@ package net.xpack.companion.client;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.xpack.companion.core.XPackCore;
@@ -13,7 +12,7 @@ public final class StatusBadge {
 
     private StatusBadge() {}
 
-    public static void render(GuiGraphics g) {
+    public static void render(Gfx g) {
         XPackCore core = XPackClient.core();
         if (core == null || !core.config().badge) return;
         XPackCore.Status status = core.status();
@@ -35,7 +34,7 @@ public final class StatusBadge {
                     .append(Texts.tr(recognized ? "xpack.badge.modpack_recognized" : "xpack.badge.modpack_unrecognized").withStyle(recognized ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
         }
         // À droite du bouton ⚙ (PauseScreenMixin).
-        g.drawString(mc.font, label, 28, 10, 0xFFFFFF);
+        g.text(mc.font, label, 28, 10, 0xFFFFFF);
         if (!logged) {
             logged = true;
             SmokeTest.log("badge rendered status=" + status);

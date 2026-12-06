@@ -25,7 +25,7 @@ public final class Texts {
         if (Language.getInstance().has(key)) return Component.translatable(key, args);
         String lang = Minecraft.getInstance().options == null ? "en_us" : Minecraft.getInstance().options.languageCode;
         String text = bundled(lang).getOrDefault(key, bundled("en_us").get(key));
-        return text == null ? Component.translatable(key, args) : Component.translatableWithFallback(key, text, args);
+        return text == null ? Component.translatable(key, args) : Game.translatable(key, text, args);
     }
 
     private static Map<String, String> bundled(String lang) {

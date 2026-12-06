@@ -2,8 +2,6 @@ package net.xpack.companion.client;
 
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.world.item.ItemStack;
 import net.xpack.companion.core.ToastLayout;
@@ -14,7 +12,7 @@ import net.xpack.companion.core.Ui;
  * après lui ({@link XPackToasts}). Plusieurs succès obtenus ensemble = un seul récapitulatif.
  * 160 × 32 (un emplacement de toast du jeu) ; mise en page : {@link ToastLayout#unlock}.
  */
-final class XPackToast implements Toast {
+final class XPackToast extends XToast {
     private final ToastLayout.Toast layout;
     private final ItemStack icon;
 
@@ -38,7 +36,7 @@ final class XPackToast implements Toast {
     }
 
     @Override
-    public Visibility render(GuiGraphics g, ToastComponent toasts, long timeSinceLastVisible) {
+    public Visibility render(Gfx g, ToastComponent toasts, long timeSinceLastVisible) {
         return ToastStyle.draw(g, toasts.getMinecraft().font, layout, icon, timeSinceLastVisible, Compat.toastTime(toasts, layout.durationMs));
     }
 }

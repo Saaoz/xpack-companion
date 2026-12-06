@@ -71,7 +71,7 @@ final class XPackSounds {
                 playGourmand(volumePercent, rarity, combo, false);
             }
             case "cloche" -> {
-                SoundEvent bell = SoundEvents.NOTE_BLOCK_BELL.value();
+                SoundEvent bell = Game.noteBell();
                 for (int i = 0; i <= Math.min(rank, 3); i++) note(i * NOTE_GAP_TICKS * 2, bell, semitones(ARPEGGIO[i] - 5), volume);
                 if (rank == 4) note(8 * NOTE_GAP_TICKS, SoundEvents.BELL_BLOCK, 1.2f, volume * 0.5f);
             }
@@ -80,7 +80,7 @@ final class XPackSounds {
                 else note(0, SoundEvents.PLAYER_LEVELUP, 1.1f + rank * 0.15f, volume * 0.6f);
             }
             default -> {
-                SoundEvent chime = SoundEvents.NOTE_BLOCK_CHIME.value();
+                SoundEvent chime = Game.noteChime();
                 for (int i = 0; i <= Math.min(rank, 3); i++) note(i * NOTE_GAP_TICKS, chime, semitones(ARPEGGIO[i]), volume);
                 if (rank == 4) note(4 * NOTE_GAP_TICKS, SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, volume);
             }
@@ -108,7 +108,7 @@ final class XPackSounds {
         if (rank >= 1) note(3, SoundEvents.EXPERIENCE_ORB_PICKUP, semitones(lift + 4), volume * 0.8f);
         if (rank >= 2) note(5, SoundEvents.AMETHYST_BLOCK_CHIME, semitones(lift + 7), volume * 0.8f);
         if (rank >= 3) {
-            note(7, SoundEvents.NOTE_BLOCK_CHIME.value(), semitones(lift + 12), volume);
+            note(7, Game.noteChime(), semitones(lift + 12), volume);
             note(9, SoundEvents.AMETHYST_BLOCK_CHIME, semitones(lift + 16), volume * 0.8f);
         }
         if (rank == 4) {
@@ -127,7 +127,7 @@ final class XPackSounds {
         float volume = Math.min(c.soundVolume, 100) / 100f;
         pending.clear();
         note(0, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, volume * 0.8f);
-        SoundEvent chime = SoundEvents.NOTE_BLOCK_CHIME.value();
+        SoundEvent chime = Game.noteChime();
         int[] run = {0, 4, 7, 12, 16, 19, 24};
         for (int i = 0; i < run.length; i++) note(10 + i * 2L, chime, semitones(run[i] - 12), volume);
         note(10 + run.length * 2L + 2, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, volume);

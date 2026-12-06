@@ -1,10 +1,7 @@
 package net.xpack.companion.client;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineLabel;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -12,7 +9,7 @@ import net.minecraft.network.chat.Component;
  * l'Espace créateurs du site. « Annuler » ne fait rien ; « Continuer » signale le monde puis
  * envoie la commande.
  */
-public final class CheatWarningScreen extends Screen {
+public final class CheatWarningScreen extends XScreen {
     private final String command;
     private final Runnable onContinue;
     private MultiLineLabel body = MultiLineLabel.EMPTY;
@@ -27,21 +24,21 @@ public final class CheatWarningScreen extends Screen {
     protected void init() {
         body = MultiLineLabel.create(font, Texts.tr("xpack.warning.body"), Math.min(width - 50, 360));
         int y = height / 2 + 30;
-        addRenderableWidget(Button.builder(Texts.tr("xpack.warning.cancel"), b -> onClose()).bounds(width / 2 - 155, y, 150, 20).build());
-        addRenderableWidget(Button.builder(Texts.tr("xpack.warning.continue").withStyle(ChatFormatting.RED), b -> {
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.warning.cancel"), b -> onClose(), width / 2 - 155, y, 150, 20));
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.warning.continue").withStyle(ChatFormatting.RED), b -> {
             onClose();
             onContinue.run();
-        }).bounds(width / 2 + 5, y, 150, 20).build());
+        }, width / 2 + 5, y, 150, 20));
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Compat.background(this, g, mouseX, mouseY, partialTick);
+    public void render(Gfx g, int mouseX, int mouseY, float partialTick) {
+        background(g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
         int top = height / 2 - 60;
-        g.drawCenteredString(font, title, width / 2, top, 0xFFFFFF);
-        body.renderCentered(g, width / 2, top + 20);
-        g.drawCenteredString(font, Component.literal(command).withStyle(ChatFormatting.GRAY), width / 2, height / 2 + 12, 0xAAAAAA);
+        g.centered(font, title, width / 2, top, 0xFFFFFF);
+        g.label(body, width / 2, top + 20);
+        g.centered(font, Component.literal(command).withStyle(ChatFormatting.GRAY), width / 2, height / 2 + 12, 0xAAAAAA);
     }
 
     /** Clic simulé sur « Continuer » (scénario de test {@link SmokeTest}). */

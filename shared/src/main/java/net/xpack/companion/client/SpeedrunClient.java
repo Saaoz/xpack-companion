@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.xpack.companion.core.Config;
 import net.xpack.companion.core.SpeedrunCategories;
@@ -355,28 +354,28 @@ final class SpeedrunClient {
     }
 
     /** Dessine les lignes dans leur cadre, selon le coin, la taille et le décalage de la configuration. */
-    private static void draw(GuiGraphics g, Config config, HudLines hud) {
+    private static void draw(Gfx g, Config config, HudLines hud) {
         if (hud.lines.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         int scale = SpeedrunHud.scale(config);
         int[] at = SpeedrunHud.origin(SpeedrunHud.anchor(config), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(),
                 hud.width, hud.height, scale, SpeedrunHud.offsetX(config), SpeedrunHud.offsetY(config));
         float s = scale / 100f;
-        g.pose().pushPose();
-        g.pose().translate(at[0], at[1], 0);
-        g.pose().scale(s, s, 1f);
-        for (HudLine l : hud.lines) g.drawString(mc.font, l.text, l.x, l.y, l.color);
-        g.pose().popPose();
+        g.push();
+        g.translate(at[0], at[1], 0);
+        g.scale(s, s, 1f);
+        for (HudLine l : hud.lines) g.text(mc.font, l.text, l.x, l.y, l.color);
+        g.pop();
     }
 
-    static void render(GuiGraphics g, XPackCore core) {
+    static void render(Gfx g, XPackCore core) {
         if (core == null || !core.config().speedrunEnabled || !core.config().speedrunHud) return;
         if (Minecraft.getInstance().options.hideGui) return;
         draw(g, core.config(), liveLines(core));
     }
 
     /** Aperçu de l'affichage pour l'écran de placement : visible même chronomètre arrêté ou HUD coupé. */
-    static void renderPreview(GuiGraphics g, XPackCore core) {
+    static void renderPreview(Gfx g, XPackCore core) {
         draw(g, core.config(), sampleLines());
     }
 

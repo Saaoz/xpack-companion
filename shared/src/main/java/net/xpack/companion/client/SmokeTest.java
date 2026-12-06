@@ -106,8 +106,8 @@ final class SmokeTest {
             if (w.getWidth() <= 0 || w.getHeight() <= 0) {
                 log("FAIL écran " + name + " : option « " + label + " » de taille nulle");
             }
-            if (w.getX() < 0 || w.getY() < 0
-                    || w.getX() + w.getWidth() > screen.width || w.getY() + w.getHeight() > screen.height) {
+            if (Widgets.x(w) < 0 || Widgets.y(w) < 0
+                    || Widgets.x(w) + w.getWidth() > screen.width || Widgets.y(w) + w.getHeight() > screen.height) {
                 log("FAIL écran " + name + " : option « " + label + " » hors de l'écran");
             }
             if (w instanceof CycleButton<?> cycle && w.active) {
@@ -186,7 +186,7 @@ final class SmokeTest {
                 }
             }
             case SEND_CHEAT -> {
-                mc.player.connection.sendCommand("give @s minecraft:diamond 64");
+                Game.sendCommand(mc.player.connection, "give @s minecraft:diamond 64");
                 go(Step.EXPECT_WARNING, 5);
             }
             case EXPECT_WARNING -> {
@@ -203,8 +203,8 @@ final class SmokeTest {
             case GRANT -> {
                 log("integrity=" + XPackClient.core().integrity().status());
                 // Le monde est déjà signalé : plus d'alerte, la commande part directement.
-                mc.player.connection.sendCommand("advancement grant @s only minecraft:story/root");
-                mc.player.connection.sendCommand("advancement grant @s only minecraft:story/mine_stone");
+                Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/root");
+                Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/mine_stone");
                 go(Step.WAIT_UPLOAD, 20 * 15); // laisse passer au moins deux envois périodiques et une demande de stats
             }
             case WAIT_UPLOAD -> {
