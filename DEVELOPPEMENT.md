@@ -11,6 +11,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | Fabric (sans Fabric API) | 1.21.1 | `fabric/build/libs/xpack-companion-fabric-1.21.1-<version>.jar` |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
+| Forge | 1.19.2 (Java 17) | `forge1192/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
 
 ## Un jar, deux loaders : Forge et NeoForge 1.20.1 (#21)
 
@@ -64,6 +65,7 @@ shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mix
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
+forge1192/ Point d'entrée Forge 1.19.2 (même outil). Son code Minecraft propre est dans shared/src/mc1192 (voir « Portages Forge »).
 legacy/    Code commun des ports 1.12.2 et 1.7.10 (Java 8, package net.xpack.companion.legacy) : écrans, textes, affichage, suggestions du chat.
            Compilé par chacun des deux projets (srcDir dans leur build.gradle). Ce qui dépend de l'API du jeu passe par deux classes
            qui existent sous le même nom dans chaque port : `Platform` (pont vers Client/Sounds/Toasts) et `LegacyGuiScreen` (base des écrans).
@@ -78,6 +80,7 @@ Les règles anti-triche viennent de `spec/integrity-rules.json`, le même fichie
 ./gradlew :common:test          # tests unitaires du cœur
 ./gradlew build                 # jars Fabric et NeoForge (1.21.1) et Forge (1.20.1)
 ./gradlew :forge:build          # jar Forge 1.20.1 seul (Windows : .\gradlew.bat :forge:build)
+./gradlew :forge1192:build      # jar Forge 1.19.2 seul (aussi construit par ./gradlew build)
 ```
 
 > **Attention : `./gradlew build` ne construit pas 1.12.2 ni 1.7.10.** `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun des deux dossiers.
@@ -179,6 +182,36 @@ Le jeton de liaison **n'est pas** dans `config/xpack.json`. Le dossier `config/`
 Un jeton laissé dans `config/xpack.json` par une ancienne version est déplacé automatiquement au démarrage.
 
 L'état multijoueur (identifiant de monde et événements en attente, un `<empreinte>.json` par serveur) est rangé dans le dossier `servers/` **à côté** de `credentials.json`, pas dans `config/xpack/servers/` (qui voyageait avec les exports). Les anciens fichiers sont déplacés une fois au démarrage (`ServerStore`). `/xpack diagnostic` ne copie des fichiers JSON du lanceur que des listes de champs (`ModpackDetector.WHITELIST` + `Diagnostics.EXTRA_KEYS`).
+
+## Portages Forge : 1.19.2, puis 1.18.2, 1.16.5 et 1.21.1 (décision du 06/12/2026, #22)
+
+Chaque nouveau portage part du précédent : 1.19.2 (fait, #24) → 1.18.2 (#23) → 1.16.5 (#22). Forge 1.21.1 viendra après.
+
+**Une version = un sous-projet Gradle** nommé `forgeXXXX` (`forge1192`, `forge1182`, `forge1165`…), pas de montage multi-versions (préprocesseur, Stonecutter…) : chaque jar se construit et se lit comme les autres.
+- Il ne contient que ce qui est propre au loader : `build.gradle`, `XPackForge` et `XPackForgeClient` (paquet `net.xpack.companion.forgeXXXX`), `META-INF/mods.toml`, `pack.mcmeta`, `xpack.mixins.json` et `xpack.optional.mixins.json`. Ses versions sont dans le `gradle.properties` racine (`forgeXXXX_minecraft_version`, `forgeXXXX_version`).
+- **Dans le build racine** (`include` dans `settings.gradle`) quand ModDevGradle « legacyforge » le permet, c'est-à-dire Forge 1.17 à 1.20.1 : 1.19.2 et 1.18.2. Java 17, `options.release = 17`.
+- **Projet à part** (comme `forge1122/`, avec son wrapper) quand l'outil n'entre pas dans le build racine : 1.16.5 (ModDevGradle ne descend pas sous la 1.17 ; ForgeGradle ou un équivalent, Java 8). Pour Forge 1.21.1, essayer d'abord le build racine ; projet à part si le plugin entre en conflit avec ModDevGradle.
+- Réutilisé tel quel : `common/` (Java 8), tout `shared/src/main` (écrans, toasts, sons, commandes, anti-triche, speedrun, mixins), `shared/src/main/resources` (langues), `spec/integrity-rules.json`. Aucune donnée nouvelle n'est envoyée : le code qui envoie est le même.
+
+**Couches de code Minecraft.** `shared/src/main` est écrit pour Minecraft 1.20 et plus. Ce qui change d'une version à l'autre passe par quelques classes « charnières » : `Gfx` (dessin), `XScreen` (base des écrans), `XToast` (base des toasts), `Widgets` (boutons, bulles d'aide, champs), `Game` (registres, commande envoyée, sons, texte de secours), `Compat`, `ItemIcons` (rendu des icônes hors écran) et les mixins.
+- Un portage plus ancien a son dossier `shared/src/mcXXXX/java` dont chaque fichier **remplace** celui du même chemin dans les couches suivantes. C'est la liste `couches` de son `build.gradle` : 1.19.2 = `["mc1192", "mc1201", "main"]` (`mc1201` apporte ce que la 1.19.2 partage avec la 1.20.1) ; 1.18.2 = `["mc1182", "mc1192", "mc1201", "main"]` ; 1.16.5 = `["mc1165", "mc1182", "mc1192", "mc1201", "main"]`. On ne met donc dans `mc1182` que ce qui diffère de la 1.19.2.
+- Règle : ne remplacer que les charnières, `Compat` et les mixins. Si un écran ou une classe de `shared/src/main` ne compile pas sur une version, ajouter une méthode à une charnière (version 1.20+ dans `main`, même comportement qu'avant) et l'appeler, plutôt que copier le fichier : un écran copié, c'est chaque correction à faire deux fois.
+- Les mixins propres à une version (cible ou signature différente) vont dans `mcXXXX/…/mixin/` sous le même nom ; un mixin en plus est ajouté au `xpack.mixins.json` du sous-projet (ex. `LocalPlayerMixin` en 1.19.2, obligatoire comme les commandes de `ClientPacketListenerMixin` en 1.20.1).
+- Un changement de `shared/src/main` se vérifie avec `./gradlew build`, qui construit aussi les portages du build racine.
+
+**Java 8 (1.16.5).** `shared/src/main` et les couches `mc1201`, `mc1192`, `mc1182` sont aujourd'hui en Java 17 (`record`, `switch` en flèche, `instanceof` avec variable, `var`, `List.of`, `.toList()`, `HexFormat`, `String.strip`…). Décision : les passer **une fois** en Java 8, comme `common/` (équivalents dans `J8`), sans changer le comportement, plutôt que dupliquer du code ou dépendre d'un outil de rétroportage (Jabel ne gère ni les `record` ni les API). Le projet `forge1165` compile alors `common` + les couches en `release 8`, et son build en CI empêche d'y réintroduire du Java 9+.
+
+**CI.** `.github/workflows/portages-forge.yml`, à part de « Build » et « Runtime test » (qui excluent `-x :forgeXXXX:build`), seulement si `common/`, `shared/`, `spec/`, un dossier `forgeXXXX/` ou les fichiers Gradle changent : construction du jar, puis le même scénario sans écran que « Runtime test » (MC-Runtime-Test, `XPACK SMOKE OK`). Ajouter une version : une ligne dans chaque matrice, son dossier dans les chemins, et `-x :forgeXXXX:build` dans `build.yml` et `runtime-test.yml` (un projet à part : un job avec `working-directory`, comme 1.12.2). `scripts/test-local.sh` compile aussi les portages du build racine. La publication (workflow « Publish », `CONTRIBUTING.md`) n'inclut pas encore ces jars : à ajouter quand le propriétaire les aura testés en jeu.
+
+**Ce qui a changé pour la 1.19.2** (contenu de `shared/src/mc1192`), utile pour les suivantes :
+- dessin par `PoseStack` et `GuiComponent` (pas de `GuiGraphics`) ; les déplacements des toasts et du chrono passent par la pile model-view (`RenderSystem.getModelViewStack()`), comme les toasts du jeu ; `ItemRenderer.renderAndDecorateFakeItem` pour les objets ;
+- `new Button(x, y, l, h, texte, action[, OnTooltip])` (pas de `Button.builder` ni de `Tooltip`) ; pas d'`EditBox.setHint` (les cases d'étapes du speedrun n'ont pas de texte d'aide) ; `AbstractWidget.x` / `.y` publics ;
+- `Registry.ITEM` (pas `BuiltInRegistries`), `SoundEvents.NOTE_BLOCK_*` sans `.value()`, pas de `Component.translatableWithFallback` ni de `ConfirmLinkScreen.confirmLinkNow`, `Minecraft.hasSingleplayerServer()` ;
+- commandes : `LocalPlayer.commandSigned(String, Component)` (chat) et `commandUnsigned(String)` (F3+F4, liens cliquables) au lieu de `ClientPacketListener.sendCommand` / `sendUnsignedCommand` ;
+- icônes : `com.mojang.math.Matrix4f`, repère de l'interface à -2000 (comme `GameRenderer`).
+- `mods.toml` : `loaderVersion` et `forge` en `[43,)`, Minecraft `[1.19.2,1.19.3)`. Le build officiel est sur Forge 43.5.2 ; vérifié sans lancer le jeu qu'il compile aussi contre la toute première, 43.0.0 (`./gradlew :forge1192:compileJava -Pforge1192_version=1.19.2-43.0.0`). 1.19 et 1.19.1 ne sont pas couvertes (signature des commandes différente, très peu de modpacks).
+
+**Pour la 1.18.2 (#23)** : copier `forge1192/` en `forge1182/` (paquet, `archivesName`, versions Forge 40.x dans `gradle.properties`, `pack_format` 8, `mods.toml` en `[40,)` et la plage Minecraft retenue), couches `["mc1182", "mc1192", "mc1201", "main"]`, ajouter le projet à `settings.gradle`, aux matrices de `portages-forge.yml`, à `test-local.sh` et aux `-x`. Puis compiler et traiter chaque erreur par une charnière. À prévoir : `Component.literal/translatable/empty` n'existent pas encore (`TextComponent`, `TranslatableComponent`) : passer les appels de `main` par des méthodes de `Game` ; pas de signature des messages (commande envoyée par le chat, `LocalPlayer.chat("/…")`, mixin à adapter) ; vérifier si 1.18.1 peut partager le jar (même contrôle de compilation que ci-dessus).
 
 ## Portage 1.12.2 (Forge) — en cours (#173)
 

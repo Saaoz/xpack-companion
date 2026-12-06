@@ -1,0 +1,91 @@
+package net.xpack.companion.client;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.stats.StatType;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+
+/**
+ * Appels du jeu hors interface, version 1.19.2 : registres dans {@code Registry} (pas encore
+ * {@code BuiltInRegistries}), commandes envoyées par le joueur (pas encore
+ * {@code ClientPacketListener.sendCommand}). Voir le {@code Game} de shared/src/main.
+ */
+public final class Game {
+    /** {@code %s}, {@code %1$s}, {@code %d} et {@code %%}, comme les fichiers de langue du jeu. */
+    private static final Pattern FORMAT = Pattern.compile("%(?:(\\d+)\\$)?([sd%])");
+
+    private Game() {}
+
+    static ResourceLocation itemId(Item item) {
+        return Registry.ITEM.getKey(item);
+    }
+
+    static ResourceLocation blockId(Block block) {
+        return Registry.BLOCK.getKey(block);
+    }
+
+    static ResourceLocation menuId(MenuType<?> type) {
+        return Registry.MENU.getKey(type);
+    }
+
+    static ResourceLocation statTypeId(StatType<?> type) {
+        return Registry.STAT_TYPE.getKey(type);
+    }
+
+    /**
+     * Commande envoyée au serveur comme si le joueur l'avait tapée (sans « / »). En 1.19.2 elle part du
+     * joueur ({@code LocalPlayer.commandSigned}), où le mod la voit aussi (LocalPlayerMixin).
+     */
+    static void sendCommand(ClientPacketListener connection, String command) {
+        var player = Minecraft.getInstance().player;
+        if (player != null) player.commandSigned(command, null);
+    }
+
+    /**
+     * Texte traduit, avec {@code fallback} si la langue du jeu n'a pas la clé. Pas de
+     * {@code translatableWithFallback} en 1.19.2 : le texte de secours est mis en forme ici.
+     */
+    static MutableComponent translatable(String key, String fallback, Object... args) {
+        MutableComponent out = Component.empty();
+        Matcher m = FORMAT.matcher(fallback);
+        int last = 0;
+        int next = 0;
+        while (m.find()) {
+            if (m.start() > last) out.append(fallback.substring(last, m.start()));
+            last = m.end();
+            if ("%".equals(m.group(2))) {
+                out.append("%");
+                continue;
+            }
+            int index = m.group(1) != null ? Integer.parseInt(m.group(1)) - 1 : next++;
+            Object arg = index >= 0 && index < args.length ? args[index] : "";
+            if (arg instanceof Component c) out.append(c.copy());
+            else out.append(String.valueOf(arg));
+        }
+        if (last < fallback.length()) out.append(fallback.substring(last));
+        return out;
+    }
+
+    /** Partie solo (serveur intégré), ouverte ou non au réseau local. */
+    public static boolean isSingleplayer(Minecraft mc) {
+        return mc.hasSingleplayerServer();
+    }
+
+    static SoundEvent noteBell() {
+        return SoundEvents.NOTE_BLOCK_BELL;
+    }
+
+    static SoundEvent noteChime() {
+        return SoundEvents.NOTE_BLOCK_CHIME;
+    }
+}
