@@ -83,6 +83,22 @@ class RankedCoreTest {
     }
 
     @Test
+    void couperLOptionAbandonneLaRunSansRienEnvoyer() {
+        api.reply(201, SESSION);
+        core.onJoinWorld(world("world"));
+        core.setPlaytime(3);
+        flush();
+        int sent = sentTypes().size();
+        assertTrue(core.abandonRankedRun());
+        assertNull(core.rankedRun());
+        assertFalse(core.abandonRankedRun(), "plus rien à abandonner");
+        core.setPlaytime(4);
+        flush();
+        assertNull(core.rankedRun(), "le monde ne redémarre pas de run");
+        assertFalse(sentTypes().subList(sent, sentTypes().size()).stream().anyMatch(t -> t.startsWith("speedrun_")));
+    }
+
+    @Test
     void pasDeRunSiLeMondeEstDejaBienEntameOuEnMultijoueur() {
         api.reply(201, SESSION);
         core.onJoinWorld(world("world"));

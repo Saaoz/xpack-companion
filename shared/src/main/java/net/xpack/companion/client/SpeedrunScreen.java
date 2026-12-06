@@ -63,6 +63,8 @@ public final class SpeedrunScreen extends XScreen {
             collectSteps(core);
             core.config().speedrunEnabled = !core.config().speedrunEnabled;
             core.saveConfig();
+            // Option coupée en pleine run : le chrono s'arrête et la run est abandonnée (sinon le RTA continuait).
+            if (!core.config().speedrunEnabled) SpeedrunClient.abandon(core);
             rebuildWidgets();
         }, left, 24, 150, 16, Texts.tr("xpack.speedrun.enable.hint")));
         // Départ et fin : le menu décide quelles touches sont utiles. La run n'est classée qu'en tout automatique.

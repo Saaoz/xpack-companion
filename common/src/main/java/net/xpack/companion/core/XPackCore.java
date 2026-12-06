@@ -1766,6 +1766,19 @@ public final class XPackCore {
         return ranked;
     }
 
+    /**
+     * Le joueur coupe l'option speedrun pendant une run classée (choix du propriétaire, 07/12/2026) :
+     * la run est abandonnée. Rien n'est envoyé ; le serveur garde un départ sans fin, comme pour un
+     * monde quitté en cours de run. Ce monde ne pourra plus en démarrer une (une seule chance par monde).
+     */
+    public boolean abandonRankedRun() {
+        if (ranked == null) return false;
+        ranked = null;
+        rankedMayStart = false;
+        if (world != null) saveWorld();
+        return true;
+    }
+
     public long rankedIgtTicks() {
         return ranked == null ? 0 : ranked.igtTicks(currentPlaytime);
     }

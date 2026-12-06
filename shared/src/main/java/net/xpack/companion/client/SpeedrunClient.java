@@ -197,6 +197,14 @@ final class SpeedrunClient {
         MinecraftUi.say(Texts.tr("xpack.speedrun.reset"));
     }
 
+    /** Option speedrun coupée : chrono libre remis à zéro et run classée abandonnée, avec un seul message. */
+    static void abandon(net.xpack.companion.core.XPackCore core) {
+        boolean timer = TIMER.isActive();
+        if (timer) TIMER.reset();
+        boolean ranked = core.abandonRankedRun();
+        if (timer || ranked) MinecraftUi.say(Texts.tr("xpack.speedrun.abandoned"));
+    }
+
     /** Nom de la touche réglée pour une action (0 pause, 1 étape, 2 fin, 3 remise à zéro, 4 départ), lisible. */
     static String keyName(Config c, int slot) {
         return key(keyOf(c, slot), -1).getDisplayName().getString();
