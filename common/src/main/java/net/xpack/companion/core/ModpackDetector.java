@@ -39,7 +39,7 @@ public final class ModpackDetector {
         Map<String, List<String>> m = new LinkedHashMap<>();
         m.put("modrinth.index.json", Arrays.asList("name", "versionId"));
         m.put("profile.json", Arrays.asList("metadata.name", "metadata.linked_data.project_id", "metadata.linked_data.version_id"));
-        m.put("minecraftinstance.json", Arrays.asList("name", "installedModpack.addonID", "installedModpack.installedFile.id", "installedModpack.installedFile.displayName"));
+        m.put("minecraftinstance.json", Arrays.asList("name", "installedModpack.name", "installedModpack.addonID", "installedModpack.installedFile.id", "installedModpack.installedFile.displayName"));
         m.put("manifest.json", Arrays.asList("manifestType", "projectID", "name", "version"));
         // Prism / MultiMC : fichier INI, seules ces clés sont lues (les autres lignes sont sautées).
         m.put("instance.cfg", Arrays.asList("ManagedPackType", "ManagedPackID", "ManagedPackName", "ManagedPackVersionID", "ManagedPackVersionName"));
@@ -195,7 +195,10 @@ public final class ModpackDetector {
         return collect(dir, "minecraftinstance.json").flatMap(f -> {
             String projectId = f.get("installedModpack.addonID");
             if (projectId == null && f.get("installedModpack.installedFile.id") == null) return Optional.empty();
-            return Optional.of(new ModpackInfo("curseforge", projectId, f.get("installedModpack.installedFile.id"), f.get("name"), f.get("installedModpack.installedFile.displayName")));
+            // Nom du modpack installé, pas celui de l'instance : l'app CurseForge ajoute « (1) » à une
+            // seconde installation et le joueur peut renommer son instance comme il veut (07/12/2026).
+            String name = f.get("installedModpack.name") != null ? f.get("installedModpack.name") : f.get("name");
+            return Optional.of(new ModpackInfo("curseforge", projectId, f.get("installedModpack.installedFile.id"), name, f.get("installedModpack.installedFile.displayName")));
         });
     }
 
