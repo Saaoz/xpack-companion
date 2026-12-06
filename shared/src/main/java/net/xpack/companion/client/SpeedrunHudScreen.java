@@ -27,7 +27,7 @@ public final class SpeedrunHudScreen extends XScreen {
     protected void init() {
         XPackCore core = XPackClient.core();
         if (core == null) {
-            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 - 100, height / 2, 200, 20));
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height / 2, 200, 20));
             return;
         }
         Config c = core.config();
@@ -53,7 +53,7 @@ public final class SpeedrunHudScreen extends XScreen {
             SpeedrunHud.reset(c);
             save(core);
         }, x, height - 52, 98, 20));
-        addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), x + 102, height - 52, 98, 20));
+        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 102, height - 52, 98, 20));
     }
 
     private void save(XPackCore core) {

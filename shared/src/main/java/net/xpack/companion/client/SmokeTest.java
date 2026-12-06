@@ -1,6 +1,5 @@
 package net.xpack.companion.client;
 
-import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -8,7 +7,8 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import org.slf4j.Logger;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Scénario de bout en bout exécuté dans le vrai client, uniquement avec {@code -Dxpack.smoke=true}
@@ -34,7 +34,7 @@ final class SmokeTest {
     static final boolean CI = Boolean.getBoolean("xpack.smoke.ci");
     static final String CI_OK = "XPACK SMOKE OK";
     private static final String CI_ADVANCEMENT = "minecraft:story/root";
-    private static final Logger LOG = LogUtils.getLogger();
+    private static final Logger LOG = LogManager.getLogger(SmokeTest.class);
 
     private static int ciWait = 20;
     private static boolean ciGranted;
@@ -128,8 +128,7 @@ final class SmokeTest {
         ciGranted = true;
         var server = mc.getSingleplayerServer();
         LOG.info("XPACK SMOKE: mod loaded, granting {}", CI_ADVANCEMENT);
-        server.execute(() -> server.getCommands().performPrefixedCommand(
-                server.createCommandSourceStack().withSuppressedOutput(), "advancement grant @a only " + CI_ADVANCEMENT));
+        server.execute(() -> Game.runServerCommand(server, "advancement grant @a only " + CI_ADVANCEMENT));
     }
 
     /** Passe à l'étape suivante et relance le chien de garde. */

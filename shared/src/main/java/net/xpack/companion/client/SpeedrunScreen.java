@@ -52,7 +52,7 @@ public final class SpeedrunScreen extends XScreen {
     protected void init() {
         XPackCore core = XPackClient.core();
         if (core == null) {
-            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 - 100, height / 2, 200, 20));
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height / 2, 200, 20));
             return;
         }
         SpeedrunClient.load(core);
@@ -75,10 +75,10 @@ public final class SpeedrunScreen extends XScreen {
             rebuildWidgets();
         }, left, 72, 100, 20, Texts.tr("xpack.speedrun.mode.hint." + mode.id)));
         boolean hud = core.config().speedrunHud;
-        addRenderableWidget(Widgets.button(Component.literal("HUD").withStyle(hud ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED), b -> {
+        addRenderableWidget(Widgets.button(Game.literal("HUD").withStyle(hud ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED), b -> {
             core.config().speedrunHud = !core.config().speedrunHud;
             core.saveConfig();
-            b.setMessage(Component.literal("HUD").withStyle(core.config().speedrunHud ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED));
+            b.setMessage(Game.literal("HUD").withStyle(core.config().speedrunHud ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED));
         }, left + 104, 72, 46, 20, Texts.tr("xpack.speedrun.hud")));
 
         toggleButton = addRenderableWidget(Widgets.button(toggleLabel(timer), b -> {
@@ -131,7 +131,7 @@ public final class SpeedrunScreen extends XScreen {
             collectSteps(core); // les étapes saisies sont gardées avant de changer d'écran
             minecraft.setScreen(new SpeedrunHudScreen(this));
         }, width / 2 - 100, height - 28, 98, 20));
-        doneButton = addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 + 2, height - 28, 98, 20));
+        doneButton = addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 + 2, height - 28, 98, 20));
         if (enabled) SpeedrunClient.fetchPackCategories(core, null); // catégories du modpack (#222), lecture seule
         // Désactivé : tout est visible mais grisé, sauf le bouton d'activation et « Terminé ».
         if (!enabled) {
@@ -175,7 +175,7 @@ public final class SpeedrunScreen extends XScreen {
     }
 
     private Component keyLabel(XPackCore core, int slot) {
-        Component key = capturing == slot ? Texts.tr("xpack.speedrun.key.press") : Component.literal(SpeedrunClient.keyName(core.config(), slot));
+        Component key = capturing == slot ? Texts.tr("xpack.speedrun.key.press") : Game.literal(SpeedrunClient.keyName(core.config(), slot));
         return Texts.tr(KEY_LABELS[slot], key);
     }
 

@@ -301,7 +301,7 @@ final class SpeedrunClient {
         if (run == null) return y;
         int color = run.isActive() ? 0xFFAA00 : run.state == net.xpack.companion.core.RankedRun.State.FINISHED ? GREEN : RED;
         String time = SpeedrunTimer.format(core.rankedIgtTicks() * 50);
-        out.add(Component.literal(Texts.tr("xpack.speedrun.ranked.hud").getString() + "  IGT " + time), 0, y, color);
+        out.add(Game.literal(Texts.tr("xpack.speedrun.ranked.hud").getString() + "  IGT " + time), 0, y, color);
         return y + LINE + 4;
     }
 
@@ -312,8 +312,8 @@ final class SpeedrunClient {
         int y = rankedLines(out, core, 0);
         if (!TIMER.isActive()) return out;
         int color = TIMER.state() == SpeedrunTimer.State.PAUSED ? GREY : WHITE;
-        out.add(Component.literal("IGT " + SpeedrunTimer.format(TIMER.igtMs())), 0, y, color);
-        out.add(Component.literal("RTA " + SpeedrunTimer.format(TIMER.rtaMs())), 0, y + LINE, GREY);
+        out.add(Game.literal("IGT " + SpeedrunTimer.format(TIMER.igtMs())), 0, y, color);
+        out.add(Game.literal("RTA " + SpeedrunTimer.format(TIMER.rtaMs())), 0, y + LINE, GREY);
         y += LINE * 2 + 2;
         if (TIMER.state() == SpeedrunTimer.State.PAUSED) {
             out.add(Texts.tr("xpack.speedrun.pausedHud").withStyle(ChatFormatting.YELLOW), 0, y, WHITE);
@@ -329,27 +329,27 @@ final class SpeedrunClient {
             SpeedrunTimer.Split s = splits.get(i);
             String line = s.name + "  " + SpeedrunTimer.format(s.igtTicks * 50);
             Long delta = TIMER.deltaTicks(i);
-            out.add(Component.literal(line), 0, y, GREY);
+            out.add(Game.literal(line), 0, y, GREY);
             if (delta != null) {
                 String d = (delta <= 0 ? "-" : "+") + SpeedrunTimer.format(Math.abs(delta) * 50).replaceFirst("^00:", "");
-                out.add(Component.literal(d), font.width(line) + 6, y, delta <= 0 ? GREEN : RED);
+                out.add(Game.literal(d), font.width(line) + 6, y, delta <= 0 ? GREEN : RED);
             }
             y += LINE;
         }
         String next = TIMER.nextStep();
-        if (next != null && TIMER.state() != SpeedrunTimer.State.FINISHED) out.add(Component.literal("> " + next), 0, y, WHITE);
+        if (next != null && TIMER.state() != SpeedrunTimer.State.FINISHED) out.add(Game.literal("> " + next), 0, y, WHITE);
         return out;
     }
 
     /** Exemple fixe pour l'écran de placement (#221) : le même dessin que le vrai chrono. */
     private static HudLines sampleLines() {
         HudLines out = new HudLines();
-        out.add(Component.literal("IGT 00:12:34.500"), 0, 0, WHITE);
-        out.add(Component.literal("RTA 00:12:40.100"), 0, LINE, GREY);
+        out.add(Game.literal("IGT 00:12:34.500"), 0, 0, WHITE);
+        out.add(Game.literal("RTA 00:12:40.100"), 0, LINE, GREY);
         int y = LINE * 2 + 2;
-        out.add(Component.literal("Nether  00:05:10.000"), 0, y, GREY);
-        out.add(Component.literal("-0:03"), Minecraft.getInstance().font.width("Nether  00:05:10.000") + 6, y, GREEN);
-        out.add(Component.literal("> " + Texts.tr("xpack.speedrun.step.end").getString()), 0, y + LINE, WHITE);
+        out.add(Game.literal("Nether  00:05:10.000"), 0, y, GREY);
+        out.add(Game.literal("-0:03"), Minecraft.getInstance().font.width("Nether  00:05:10.000") + 6, y, GREEN);
+        out.add(Game.literal("> " + Texts.tr("xpack.speedrun.step.end").getString()), 0, y + LINE, WHITE);
         return out;
     }
 

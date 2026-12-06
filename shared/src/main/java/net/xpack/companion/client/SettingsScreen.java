@@ -37,7 +37,7 @@ public final class SettingsScreen extends XScreen {
     protected void init() {
         XPackCore core = XPackClient.core();
         if (core == null) {
-            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 - 100, height / 2, 200, 20));
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height / 2, 200, 20));
             return;
         }
         shownState = state(core);
@@ -72,7 +72,7 @@ public final class SettingsScreen extends XScreen {
                     c.sound = v;
                     core.saveConfig();
                 }));
-        addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal(v + " %")).withValues(VOLUMES)
+        addRenderableWidget(CycleButton.<Integer>builder(v -> Game.literal(v + " %")).withValues(VOLUMES)
                 .withInitialValue(VOLUMES.contains(c.soundVolume) ? c.soundVolume : 80)
                 .create(x + 130, y, 85, 20, Texts.tr("xpack.settings.volume"), (b, v) -> {
                     c.soundVolume = v;
@@ -126,7 +126,7 @@ public final class SettingsScreen extends XScreen {
             y += ROW;
             codeY = y + 6;
             y += ROW;
-            addRenderableWidget(Widgets.button(Component.translatable("gui.cancel"), b -> {
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.cancel"), b -> {
                 core.cancelLinking();
                 rebuildWidgets();
             }, x, y, 310, 20));
@@ -155,7 +155,7 @@ public final class SettingsScreen extends XScreen {
             addRenderableWidget(support);
         }
         addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> minecraft.setScreen(new SpeedrunScreen(this)), width / 2 - 155, height - 28, 150, 20));
-        addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 + 5, height - 28, 150, 20));
+        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 + 5, height - 28, 150, 20));
     }
 
     /** Prochaine rareté jouée par « Écouter » : on passe de commun à légendaire, clic après clic. */

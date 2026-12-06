@@ -22,10 +22,10 @@ public final class Texts {
     private Texts() {}
 
     public static MutableComponent tr(String key, Object... args) {
-        if (Language.getInstance().has(key)) return Component.translatable(key, args);
+        if (Language.getInstance().has(key)) return Game.translatableKey(key, args);
         String lang = Minecraft.getInstance().options == null ? "en_us" : Minecraft.getInstance().options.languageCode;
         String text = bundled(lang).getOrDefault(key, bundled("en_us").get(key));
-        return text == null ? Component.translatable(key, args) : Game.translatable(key, text, args);
+        return text == null ? Game.translatableKey(key, args) : Game.translatable(key, text, args);
     }
 
     private static Map<String, String> bundled(String lang) {

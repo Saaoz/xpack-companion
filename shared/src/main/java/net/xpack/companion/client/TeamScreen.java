@@ -50,7 +50,7 @@ public final class TeamScreen extends XScreen {
             if (unlinked) {
                 addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.open"), b -> minecraft.setScreen(new SettingsScreen(this)), width / 2 - 100, height / 2, 200, 20));
             }
-            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 - 100, bottom, 200, 20));
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, bottom, 200, 20));
             return;
         }
         shownState = state(core);
@@ -88,7 +88,7 @@ public final class TeamScreen extends XScreen {
                 lines.add(new Line(x, y + 8, r.heading().copy().withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD)));
             } else if (r.player().status() == Presence.Status.LINKED) {
                 Team.Candidate p = r.player();
-                lines.add(new Line(x, y + 6, Component.literal(p.name()).withStyle(ChatFormatting.GREEN)));
+                lines.add(new Line(x, y + 6, Game.literal(p.name()).withStyle(ChatFormatting.GREEN)));
                 String label = p.teammate() ? "xpack.team.teammate" : p.invited() ? "xpack.team.invitedLabel" : "xpack.team.invite";
                 Button invite = Widgets.button(Texts.tr(label), b -> core.inviteToTeam(p.uuidHash()), x + 190, y, 120, 20);
                 invite.active = !p.teammate() && !p.invited();
@@ -96,24 +96,24 @@ public final class TeamScreen extends XScreen {
             } else {
                 Team.Candidate p = r.player();
                 String hint = p.status() == Presence.Status.INSTALLED ? "xpack.team.hintUnlinked" : "xpack.team.hintInstall";
-                lines.add(new Line(x, y + 6, Component.literal(p.name() + " — ").withStyle(ChatFormatting.GRAY).append(Texts.tr(hint).withStyle(ChatFormatting.DARK_GRAY))));
+                lines.add(new Line(x, y + 6, Game.literal(p.name() + " — ").withStyle(ChatFormatting.GRAY).append(Texts.tr(hint).withStyle(ChatFormatting.DARK_GRAY))));
             }
             y += ROW;
         }
         if (pages > 1) {
-            Button prev = Widgets.button(Component.literal("<"), b -> {
+            Button prev = Widgets.button(Game.literal("<"), b -> {
                 page--;
                 rebuildWidgets();
             }, x, bottom - 26, 20, 20);
             prev.active = page > 0;
-            Button next = Widgets.button(Component.literal(">"), b -> {
+            Button next = Widgets.button(Game.literal(">"), b -> {
                 page++;
                 rebuildWidgets();
             }, x + 290, bottom - 26, 20, 20);
             next.active = page < pages - 1;
             addRenderableWidget(prev);
             addRenderableWidget(next);
-            lines.add(new Line(width / 2, bottom - 20, Component.literal((page + 1) + " / " + pages).withStyle(ChatFormatting.GRAY)));
+            lines.add(new Line(width / 2, bottom - 20, Game.literal((page + 1) + " / " + pages).withStyle(ChatFormatting.GRAY)));
         }
 
         if (team != null && team.inTeam()) {
@@ -122,9 +122,9 @@ public final class TeamScreen extends XScreen {
                         if (ok) core.leaveTeam();
                         minecraft.setScreen(this);
                     }, Texts.tr("xpack.team.leaveConfirmTitle"), Texts.tr("xpack.team.leaveConfirm"))), x, bottom, 150, 20));
-            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), x + 160, bottom, 150, 20));
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, bottom, 150, 20));
         } else {
-            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), width / 2 - 100, bottom, 200, 20));
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, bottom, 200, 20));
         }
     }
 

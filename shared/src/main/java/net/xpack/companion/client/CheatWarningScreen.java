@@ -38,7 +38,7 @@ public final class CheatWarningScreen extends XScreen {
         int top = height / 2 - 60;
         g.centered(font, title, width / 2, top, 0xFFFFFF);
         g.label(body, width / 2, top + 20);
-        g.centered(font, Component.literal(command).withStyle(ChatFormatting.GRAY), width / 2, height / 2 + 12, 0xAAAAAA);
+        g.centered(font, Game.literal(command).withStyle(ChatFormatting.GRAY), width / 2, height / 2 + 12, 0xAAAAAA);
     }
 
     /** Clic simulé sur « Continuer » (scénario de test {@link SmokeTest}). */

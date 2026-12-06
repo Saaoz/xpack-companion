@@ -10,7 +10,7 @@ import net.xpack.companion.core.Ui;
 
 /** Affichage en jeu : écran d'alerte, toasts et messages système. */
 final class MinecraftUi implements Ui {
-    private static final Component PREFIX = Component.literal("[XPack] ").withStyle(ChatFormatting.GREEN);
+    private static final Component PREFIX = Game.literal("[XPack] ").withStyle(ChatFormatting.GREEN);
 
     @Override
     public void showCheatWarning(String command, Runnable onContinue) {
@@ -97,7 +97,7 @@ final class MinecraftUi implements Ui {
                 case INSTALLED -> net.minecraft.ChatFormatting.YELLOW;
                 case UNKNOWN -> net.minecraft.ChatFormatting.RED;
             };
-            line(Component.literal("  " + p.name() + " — ").append(Texts.tr(key)).withStyle(color));
+            line(Game.literal("  " + p.name() + " — ").append(Texts.tr(key)).withStyle(color));
         }
         if (players.stream().anyMatch(p -> p.status() != net.xpack.companion.core.Presence.Status.LINKED)) say(Texts.tr("xpack.check.hint"));
     }
@@ -113,7 +113,7 @@ final class MinecraftUi implements Ui {
     }
 
     static void say(Component message) {
-        line(Component.empty().append(PREFIX).append(message));
+        line(Game.empty().append(PREFIX).append(message));
     }
 
     /** Ligne de chat sans préfixe (suite d'un message, ex. une commande de l'aide). */

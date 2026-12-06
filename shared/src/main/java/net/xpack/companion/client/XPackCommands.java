@@ -31,10 +31,10 @@ public final class XPackCommands {
         MinecraftUi.say(Texts.tr("xpack.command.help.title"));
         for (String sub : SUBCOMMANDS) {
             String command = "/xpack " + sub;
-            Component line = Component.literal("  " + command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
+            Component line = Game.literal("  " + command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
                             .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))
                             .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Texts.tr("xpack.command.click"))))
-                    .append(Component.literal(" — ").withStyle(ChatFormatting.DARK_GRAY))
+                    .append(Game.literal(" — ").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Texts.tr("xpack.command." + sub).withStyle(ChatFormatting.GRAY));
             MinecraftUi.line(line);
         }

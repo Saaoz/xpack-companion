@@ -1,5 +1,8 @@
 package net.xpack.companion.client;
 
+import java.util.function.Consumer;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -36,5 +39,15 @@ public final class Widgets {
 
     static int y(AbstractWidget w) {
         return w.getY();
+    }
+
+    /** Zone de saisie de plusieurs lignes (message au support), avec texte d'aide quand elle est vide. */
+    static AbstractWidget multiLine(Font font, int x, int y, int width, int height, Component placeholder, int limit,
+                                    String value, Consumer<String> onChange) {
+        MultiLineEditBox box = new MultiLineEditBox(font, x, y, width, height, placeholder, Game.empty());
+        box.setCharacterLimit(limit);
+        box.setValue(value);
+        box.setValueListener(onChange);
+        return box;
     }
 }

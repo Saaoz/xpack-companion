@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.MultiLineEditBox;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.xpack.companion.core.XPackCore;
@@ -19,7 +19,7 @@ import net.xpack.companion.core.XPackCore;
 public final class SupportScreen extends XScreen {
     private static final int MAX_MESSAGE = 2000;
     private final Screen parent;
-    private MultiLineEditBox message;
+    private AbstractWidget message;
     private String draft = "";
     /** null : pas encore envoyé ; sinon clé du résultat affiché. */
     private String result;
@@ -36,14 +36,11 @@ public final class SupportScreen extends XScreen {
         int x = width / 2 - 155;
         if (core == null || !core.canContactSupport()) {
             addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.open"), b -> minecraft.setScreen(new SettingsScreen(this)), x, height / 2 + 10, 150, 20));
-            addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), x + 160, height / 2 + 10, 150, 20));
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, height / 2 + 10, 150, 20));
             return;
         }
         int boxY = 40 + summary(core).size() * 10 + 8;
-        message = new MultiLineEditBox(font, x, boxY, 310, 60, Texts.tr("xpack.support.placeholder"), Component.empty());
-        message.setCharacterLimit(MAX_MESSAGE);
-        message.setValue(draft);
-        message.setValueListener(v -> draft = v);
+        message = Widgets.multiLine(font, x, boxY, 310, 60, Texts.tr("xpack.support.placeholder"), MAX_MESSAGE, draft, v -> draft = v);
         addRenderableWidget(message);
         Button send = Widgets.button(Texts.tr(sending ? "xpack.support.sending" : "xpack.support.send"), b -> {
             sending = true;
@@ -56,7 +53,7 @@ public final class SupportScreen extends XScreen {
         }, x, boxY + 68, 150, 20);
         send.active = !sending && !"xpack.support.sent".equals(result);
         addRenderableWidget(send);
-        addRenderableWidget(Widgets.button(Component.translatable("gui.done"), b -> onClose(), x + 160, boxY + 68, 150, 20));
+        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, boxY + 68, 150, 20));
     }
 
     /** Ce qui sera envoyé, en clair. */
@@ -67,7 +64,7 @@ public final class SupportScreen extends XScreen {
         for (JsonElement d : r.getAsJsonArray("detections")) {
             JsonObject o = d.getAsJsonObject();
             String detail = o.has("detail") ? " (" + o.get("detail").getAsString() + ")" : "";
-            lines.add(Component.literal("• " + o.get("reason").getAsString() + detail).withStyle(ChatFormatting.WHITE));
+            lines.add(Game.literal("• " + o.get("reason").getAsString() + detail).withStyle(ChatFormatting.WHITE));
         }
         JsonObject m = r.has("modpack") ? r.getAsJsonObject("modpack") : new JsonObject();
         String pack = m.has("name") ? m.get("name").getAsString() : m.has("source") ? m.get("source").getAsString() : "?";

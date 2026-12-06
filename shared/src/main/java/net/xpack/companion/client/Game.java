@@ -60,4 +60,25 @@ public final class Game {
     static SoundEvent noteChime() {
         return SoundEvents.NOTE_BLOCK_CHIME.value();
     }
+
+    /** Texte brut. Les versions avant la 1.19 n'ont pas {@code Component.literal} : elles ont leur propre {@code Game}. */
+    public static MutableComponent literal(String text) {
+        return Component.literal(text);
+    }
+
+    /** Texte vide. */
+    public static MutableComponent empty() {
+        return Component.empty();
+    }
+
+    /** Texte traduit sans texte de secours ({@code Component.translatable}). */
+    public static MutableComponent translatableKey(String key, Object... args) {
+        return Component.translatable(key, args);
+    }
+
+
+    /** Commande exécutée par le serveur intégré, sans afficher sa sortie (test de bout en bout seulement). */
+    static void runServerCommand(net.minecraft.client.server.IntegratedServer server, String command) {
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+    }
 }
