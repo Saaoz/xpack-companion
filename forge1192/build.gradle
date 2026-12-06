@@ -53,6 +53,8 @@ sourceSets.main {
 
 processResources {
     from("${rootDir}/spec/integrity-rules.json") { into("xpack") }
+    // Forge 1.16–1.19 : le logo de la liste des mods doit être un fichier à la racine du jar (un chemin fait planter l'écran).
+    from("${rootDir}/shared/src/main/resources/assets/xpack/icon.png") { rename { "xpack_logo.png" } }
     inputs.property("version", project.version)
     filesMatching("META-INF/mods.toml") {
         expand("version": project.version)

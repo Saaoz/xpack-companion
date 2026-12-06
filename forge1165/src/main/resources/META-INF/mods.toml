@@ -6,7 +6,7 @@ license = "MIT"
 modId = "xpack"
 version = "${version}"
 displayName = "XPack Companion"
-logoFile = "assets/xpack/icon.png"
+logoFile = "xpack_logo.png"
 description = "Suit tes succès de modpacks sur XPack. Mod client optionnel : aucun modpack n'a besoin de le déclarer."
 authors = "XPack"
 # Client uniquement : un serveur sans le mod accepte le joueur, et inversement (déclaré dans XPackForge :
