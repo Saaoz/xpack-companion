@@ -52,3 +52,5 @@ processResources {
 jar {
     manifest.attributes("MixinConfigs": "xpack.mixins.json,xpack.optional.mixins.json")
 }
+
+apply from: "${rootDir}/gradle/build-info.gradle"

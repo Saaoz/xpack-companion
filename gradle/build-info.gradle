@@ -1,0 +1,41 @@
+// Commit git écrit dans chaque jar (#43) : /xpack diagnostic l'affiche, pour comparer un jar au commit
+// qu'on demande de tester. Appliqué par chaque loader : apply from: ".../gradle/build-info.gradle".
+// Compatible Gradle 4 (forge1122) à 8. Sans git (archive, git absent) ou hors dépôt : « inconnu », sans échec.
+def racineDepot = buildscript.sourceFile.parentFile.parentFile
+
+def gitSortie = { List<String> args ->
+    try {
+        def p = new ProcessBuilder(["git"] + args).directory(racineDepot).redirectErrorStream(true).start()
+        def texte = p.inputStream.getText("UTF-8").trim()
+        return p.waitFor() == 0 ? texte : null
+    } catch (Exception e) {
+        return null
+    }
+}
+
+def calculeCommit = {
+    // Un dossier simplement posé dans un autre dépôt (archive décompressée) ne doit pas prendre son commit.
+    def prefixe = gitSortie(["rev-parse", "--show-prefix"])
+    def sha = gitSortie(["rev-parse", "--short=8", "HEAD"])
+    if (prefixe == null || prefixe != "" || sha == null || sha.isEmpty()) return "inconnu"
+    def modifs = gitSortie(["status", "--porcelain"])
+    return (modifs != null && !modifs.isEmpty()) ? sha + "-dirty" : sha
+}
+
+ext.xpackCommit = calculeCommit()
+def dossierInfo = new File(project.buildDir, "generated/xpack-build-info")
+
+task genererInfoBuild {
+    inputs.property("commit", xpackCommit)
+    outputs.dir(dossierInfo)
+    doLast {
+        def f = new File(dossierInfo, "xpack/build-info.properties")
+        f.parentFile.mkdirs()
+        f.text = "commit=" + xpackCommit + "\n"
+    }
+}
+
+processResources {
+    dependsOn genererInfoBuild
+    from(dossierInfo)
+}

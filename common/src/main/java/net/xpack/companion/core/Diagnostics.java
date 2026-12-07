@@ -100,6 +100,19 @@ public final class Diagnostics {
 
     private Diagnostics() {}
 
+    /** Commit git du jar, écrit au build dans {@code xpack/build-info.properties} (#43) ; « inconnu » sans git ou hors jar. */
+    public static String buildCommit() {
+        try (java.io.InputStream in = Diagnostics.class.getResourceAsStream("/xpack/build-info.properties")) {
+            if (in == null) return "inconnu";
+            java.util.Properties p = new java.util.Properties();
+            p.load(new java.io.InputStreamReader(in, StandardCharsets.UTF_8));
+            String c = p.getProperty("commit", "").trim();
+            return c.isEmpty() ? "inconnu" : c;
+        } catch (IOException e) {
+            return "inconnu";
+        }
+    }
+
     public static Result write(Path gameDir, Path outRoot, String summary, List<String> modIds, Clock clock) throws IOException {
         String stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(clock.instant());
         Path out = outRoot.resolve("diagnostic-" + stamp);

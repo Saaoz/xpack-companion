@@ -42,3 +42,5 @@ sourceSets.main {
 processResources {
     from("${rootDir}/../spec/integrity-rules.json") { into("xpack") }
 }
+
+apply from: "${rootDir}/../gradle/build-info.gradle"

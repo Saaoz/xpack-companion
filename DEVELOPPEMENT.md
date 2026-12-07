@@ -91,7 +91,7 @@ Les règles anti-triche viennent de `spec/integrity-rules.json`, le même fichie
 cd forge1165 && ./gradlew build   # jar Forge 1.16.5 (projet à part, pas construit par ./gradlew build)
 ```
 
-> **Attention : `./gradlew build` ne construit pas 1.16.5, 1.12.2 ni 1.7.10.** `forge1165/`, `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun de ces dossiers.
+> **Attention : `./gradlew build` ne construit pas 1.16.5, 1.12.2 ni 1.7.10.** `forge1165/`, `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun de ces dossiers. Le plus simple : `scripts/jars-de-test.sh` (voir « Jars de test »).
 
 ### Série de tests locale
 
@@ -117,6 +117,18 @@ La passe `--jeu` lance `:fabric:runSmoke` et surveille le journal :
 | **Option inutilisable** | à la fin du scénario, `SmokeTest` ouvre les écrans réglages, support, équipe et speedrun et vérifie chaque option : libellé traduit, taille non nulle, position dans l'écran, et, pour les boutons à valeurs, que les presser ne lève pas d'exception. Les boutons simples ne sont pas pressés : certains délient le compte ou ouvrent le navigateur |
 
 Le premier lancement a besoin du réseau (le jeu télécharge ses ressources). Tout est écrit dans `scripts/.sortie/`, ignoré par git.
+
+### Jars de test : un dossier par commit (#43)
+
+**`scripts/test-local.sh` ne fait que compiler** : il ne refabrique pas les jars de `*/build/libs/`, qui peuvent donc dater d'un autre commit. Pour fabriquer les jars à donner aux testeurs :
+
+```bash
+scripts/jars-de-test.sh
+```
+
+Il lance `./gradlew build` à la racine (Fabric 1.21.1 et 1.20.1, NeoForge 1.21.1, Forge 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8) et `forge1710` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
+
+Le commit est écrit dans chaque jar au build (`gradle/build-info.gradle`, appliqué par chaque loader : ressource `xpack/build-info.properties`, y compris en 1.12.2 et 1.7.10) et `/xpack diagnostic` l'affiche (« Commit : … ») et l'écrit dans le résumé du dossier produit. Le testeur compare avec le commit demandé. Un build sans git (archive) n'échoue pas : le commit vaut « inconnu ».
 
 ### Test de bout en bout
 

@@ -223,7 +223,9 @@ public final class XPackClient {
     private static void runDiagnostic(Minecraft mc) {
         ModpackDetector.ModpackInfo detected = ModpackDetector.detect(gameDir, modIds);
         String summary = "XPack Companion " + modVersion + " (" + loader + "), Minecraft " + SharedConstants.getCurrentVersion().getName()
+                + "\nCommit du jar : " + Diagnostics.buildCommit()
                 + "\nModpack détecté : " + Diagnostics.describe(detected) + "\nMods chargés : " + modIds.size();
+        MinecraftUi.say(Game.literal("Commit : " + Diagnostics.buildCommit()));
         try {
             Diagnostics.Result r = Diagnostics.write(gameDir, gameDir.resolve("xpack-diagnostic"), summary, modIds, Clock.systemUTC());
             String files = r.found().isEmpty() ? "-" : String.join(", ", r.found());

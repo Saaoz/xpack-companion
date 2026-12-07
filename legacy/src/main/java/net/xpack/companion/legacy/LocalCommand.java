@@ -73,7 +73,9 @@ public final class LocalCommand {
         List<String> modIds = Platform.modIds();
         ModpackDetector.ModpackInfo detected = ModpackDetector.detect(gameDir, modIds);
         String summary = "XPack Companion " + Platform.modVersion() + " (forge " + Platform.MC_VERSION + "), Minecraft " + Platform.MC_VERSION
+                + "\nCommit du jar : " + Diagnostics.buildCommit()
                 + "\nModpack détecté : " + Diagnostics.describe(detected) + "\nMods chargés : " + modIds.size();
+        LegacyUi.say("Commit : " + Diagnostics.buildCommit());
         try {
             Diagnostics.Result r = Diagnostics.write(gameDir, gameDir.resolve("xpack-diagnostic"), summary, modIds, Clock.systemUTC());
             LegacyUi.say(Lang.tr("xpack.diagnostic.done", Diagnostics.describe(detected), r.found().isEmpty() ? "-" : String.join(", ", r.found())) + " " + r.folder().toAbsolutePath());
