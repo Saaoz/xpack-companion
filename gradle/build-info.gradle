@@ -18,7 +18,7 @@ def calculeCommit = {
     def prefixe = gitSortie(["rev-parse", "--show-prefix"])
     def sha = gitSortie(["rev-parse", "--short=8", "HEAD"])
     if (prefixe == null || prefixe != "" || sha == null || sha.isEmpty()) return "inconnu"
-    def modifs = gitSortie(["status", "--porcelain"])
+    def modifs = gitSortie(["status", "--porcelain", "--untracked-files=no"])
     return (modifs != null && !modifs.isEmpty()) ? sha + "-dirty" : sha
 }
 

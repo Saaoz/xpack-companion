@@ -30,7 +30,7 @@ trouve_jdk() {
 # Même règle que gradle/build-info.gradle.
 if git -C "$RACINE" rev-parse --short=8 HEAD >/dev/null 2>&1 && [ -z "$(git -C "$RACINE" rev-parse --show-prefix 2>/dev/null)" ]; then
     COMMIT="$(git -C "$RACINE" rev-parse --short=8 HEAD)"
-    [ -n "$(git -C "$RACINE" status --porcelain 2>/dev/null)" ] && COMMIT="$COMMIT-dirty"
+    [ -n "$(git -C "$RACINE" status --porcelain --untracked-files=no 2>/dev/null)" ] && COMMIT="$COMMIT-dirty"
 else
     COMMIT="inconnu"
 fi
