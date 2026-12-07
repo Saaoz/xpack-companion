@@ -60,7 +60,9 @@ final class SpeedrunClient {
     static void tick(Minecraft mc, XPackCore core, boolean inWorld) {
         load(core);
         if (!inWorld || !core.config().speedrunEnabled) return; // désactivé par défaut : aucune touche, aucun chrono
-        if (!mc.isPaused()) {
+        // Écran de chargement du terrain (entrée dans le monde, changement de dimension) : ni tick d'IGT, ni garde de
+        // déplacement (la position n'est pas encore la bonne), donc pas de reprise avant que le jeu soit vraiment là.
+        if (!mc.isPaused() && !Game.isLoadingScreen(mc.screen)) {
             TIMER.gameTick();
             // Pause du chrono (touche) : le jeu tourne, donc le joueur ne doit pas bouger (#220). Échap en solo fige
             // la partie : aucun déplacement possible, rien à surveiller.
@@ -73,6 +75,7 @@ final class SpeedrunClient {
                 MinecraftUi.say(Texts.tr("xpack.speedrun.resumed"));
             }
         }
+        saveSnapshotIfDue(core);
         Config c = core.config();
         SpeedrunMode mode = SpeedrunMode.parse(c.speedrunMode);
         // Le moment du départ automatique : l'apparition dans un monde neuf (en solo), même si un écran est ouvert.
@@ -138,15 +141,83 @@ final class SpeedrunClient {
         java.nio.file.Path file = worldFile(id);
         try {
             if (!TIMER.isActive()) {
+                awaitPendingWrite(); // une sauvegarde périodique en cours ne doit pas recréer le fichier juste après
                 java.nio.file.Files.deleteIfExists(file); // chrono remis à zéro : pas de vieux chrono à retrouver
                 return;
             }
             TIMER.pauseForExit();
-            java.nio.file.Files.createDirectories(file.getParent());
-            net.xpack.companion.core.J8.writeString(file, TIMER.toJson().toString(), java.nio.charset.StandardCharsets.UTF_8);
+            writeSnapshot(file, TIMER.toJson().toString(), true);
         } catch (java.io.IOException e) {
             net.xpack.companion.core.XLog.warn("chrono non enregistré", e);
             // Chrono non gardé : il sera simplement remis à zéro au retour.
+        }
+    }
+
+    // ------------------------------------------------------------------ sauvegarde périodique
+
+    /** Intervalle de la sauvegarde périodique du chrono : une fermeture brutale du jeu ne perd que ce laps de temps. */
+    static final long SNAPSHOT_EVERY_MS = 30_000L;
+    private static long lastSnapshotAt = System.currentTimeMillis();
+    private static final java.util.concurrent.ExecutorService WRITER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "xpack-speedrun-save");
+        t.setDaemon(true);
+        return t;
+    });
+    private static volatile java.util.concurrent.Future<?> pendingWrite;
+    /** Vrai si une sauvegarde périodique a été écrite : un chrono remis à zéro doit alors effacer son fichier. */
+    private static boolean snapshotWritten;
+
+    /**
+     * Toutes les 30 s, l'état du chrono en cours est écrit dans le fichier de son monde (même format que la sortie
+     * du monde : au retour, il revient en pause et repart au premier déplacement). L'état est sérialisé ici (petit
+     * JSON), l'écriture disque se fait hors du fil du jeu. Un chrono terminé ou perdu est gardé tel quel ; remis à zéro, son fichier est effacé.
+     */
+    private static void saveSnapshotIfDue(XPackCore core) {
+        long now = System.currentTimeMillis();
+        if (now - lastSnapshotAt < SNAPSHOT_EVERY_MS) return;
+        lastSnapshotAt = now;
+        String id = core.worldId();
+        if (id == null || (!TIMER.isActive() && !snapshotWritten)) return;
+        java.util.concurrent.Future<?> previous = pendingWrite;
+        if (previous != null && !previous.isDone()) return; // l'écriture précédente n'est pas finie : on attend la prochaine échéance
+        java.nio.file.Path file = worldFile(id);
+        boolean active = TIMER.isActive();
+        String json = active ? TIMER.toJson().toString() : null;
+        snapshotWritten = active;
+        pendingWrite = WRITER.submit(() -> {
+            try {
+                if (json == null) java.nio.file.Files.deleteIfExists(file); // chrono remis à zéro depuis la dernière sauvegarde : pas de vieux chrono à retrouver
+                else writeSnapshot(file, json, false);
+            } catch (java.io.IOException | RuntimeException e) {
+                net.xpack.companion.core.XLog.warn("chrono non sauvegardé (périodique)", e);
+            }
+        });
+    }
+
+    private static void awaitPendingWrite() {
+        java.util.concurrent.Future<?> f = pendingWrite;
+        if (f == null) return;
+        try {
+            f.get(3, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            // tant pis : l'écriture finale suivra
+        }
+    }
+
+    /** Écrit le fichier d'un coup (fichier temporaire puis renommage) : une coupure en plein envoi ne laisse pas un JSON tronqué. */
+    private static void writeSnapshot(java.nio.file.Path file, String json, boolean waitForPending) throws java.io.IOException {
+        if (waitForPending) awaitPendingWrite();
+        synchronized (WRITER) {
+            java.nio.file.Files.createDirectories(file.getParent());
+            java.nio.file.Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+            net.xpack.companion.core.J8.writeString(tmp, json, java.nio.charset.StandardCharsets.UTF_8);
+            try {
+                java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
         }
     }
 
@@ -170,12 +241,9 @@ final class SpeedrunClient {
             return;
         }
         if (TIMER.state() != SpeedrunTimer.State.PAUSED) return; // terminé ou perdu : affiché tel quel
-        if (SpeedrunMode.parse(core.config().speedrunMode).startAuto()) {
-            TIMER.resume();
-            MinecraftUi.say(Texts.tr("xpack.speedrun.resumed"));
-        } else {
-            MinecraftUi.say(Texts.tr("xpack.speedrun.rejoined"));
-        }
+        // Tous les modes : le chrono retrouvé reste en pause et repart au premier déplacement du joueur (SpeedrunTimer.watchMovement),
+        // une fois le terrain chargé, et non dès l'entrée dans le monde.
+        MinecraftUi.say(Texts.tr("xpack.speedrun.rejoined"));
     }
 
     static void split(XPackCore core) {

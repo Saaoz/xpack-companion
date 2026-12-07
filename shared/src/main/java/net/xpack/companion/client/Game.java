@@ -62,6 +62,11 @@ public final class Game {
     }
 
     /** Texte brut. Les versions avant la 1.19 n'ont pas {@code Component.literal} : elles ont leur propre {@code Game}. */
+    /** Écran de chargement du terrain (entrée dans le monde, changement de dimension) : le chrono du speedrun n'y avance pas. */
+    static boolean isLoadingScreen(net.minecraft.client.gui.screens.Screen screen) {
+        return screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen;
+    }
+
     public static MutableComponent literal(String text) {
         return Component.literal(text);
     }
