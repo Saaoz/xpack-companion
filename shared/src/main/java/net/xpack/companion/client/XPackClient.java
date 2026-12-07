@@ -1,7 +1,6 @@
 package net.xpack.companion.client;
 
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -127,11 +126,6 @@ public final class XPackClient {
         return m == null || m.name() == null || m.name().isEmpty() ? null : m.name();
     }
 
-    // ------------------------------------------------------------------ alerte de triche → support
-
-    /** Fin de la fenêtre pendant laquelle la touche du support est active (durée du toast). */
-    private static long alertUntil;
-
     /** Vrai dès que le mixin de dessin (facultatif) a été appelé au moins une fois : sinon nos toasts hors du coin du jeu ne seraient jamais dessinés. */
     private static volatile boolean placedToastsRender;
 
@@ -144,38 +138,6 @@ public final class XPackClient {
         placedToastsRender = true;
         XPackToasts.render(graphics, toasts);
         SpeedrunClient.render(graphics, core); // chrono du speedrun libre (#219), par-dessus le jeu et les menus
-    }
-
-    static void alertShown() {
-        alertUntil = System.currentTimeMillis() + IntegrityToast.DISPLAY_MS;
-    }
-
-    /** Touche réglée pour l'alerte ; {@code null} = « aucune touche » (réglage vide). K seulement si rien n'est configuré. */
-    private static InputConstants.Key supportKey() {
-        String name = core.config().supportKey;
-        if (name != null && J8.strip(name).isEmpty()) return null;
-        try {
-            return InputConstants.getKey(name == null ? Config.DEFAULT_SUPPORT_KEY : name);
-        } catch (RuntimeException e) {
-            return InputConstants.Type.KEYSYM.getOrCreate(org.lwjgl.glfw.GLFW.GLFW_KEY_K);
-        }
-    }
-
-    /** Nom lisible de la touche de l'alerte, ou {@code null} quand le joueur n'en veut aucune. */
-    static String supportKeyName() {
-        if (core == null) return "K";
-        InputConstants.Key key = supportKey();
-        return key == null ? null : key.getDisplayName().getString();
-    }
-
-    /** Pendant l'alerte, et seulement en jeu (aucun écran ouvert) : la touche ouvre le support. */
-    private static void checkSupportKey(Minecraft mc) {
-        if (alertUntil == 0 || System.currentTimeMillis() > alertUntil || mc.screen != null) return;
-        InputConstants.Key key = supportKey();
-        if (key != null && key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow().getWindow(), key.getValue())) {
-            alertUntil = 0;
-            mc.setScreen(new SupportScreen(null));
-        }
     }
 
     // ------------------------------------------------------------------ commandes locales /xpack
@@ -253,7 +215,6 @@ public final class XPackClient {
         }
         inWorld = nowInWorld;
         SmokeTest.tick(mc, inWorld);
-        checkSupportKey(mc);
         SpeedrunClient.tick(mc, core, inWorld);
         // Début des crédits (poème final) : la run classée est terminée, comme sur speedrun.com (#225).
         if (inWorld && mc.screen instanceof net.minecraft.client.gui.screens.WinScreen) {

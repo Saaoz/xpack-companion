@@ -252,6 +252,16 @@ class XPackCoreTest {
     }
 
     @Test
+    void ignoreLeReglageSupportKeyDUnAncienFichier() throws Exception {
+        // #45 : la touche de l'alerte n'existe plus ; un config/xpack.json qui la contient encore doit se charger sans erreur.
+        Files.write(dir.resolve("touche.json"), "{\"enabled\":false,\"supportKey\":\"key.keyboard.k\",\"toasts\":false}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Config loaded = Config.load(dir.resolve("touche.json"));
+        assertFalse(loaded.toasts, "les autres réglages sont lus");
+        loaded.save(dir.resolve("touche.json"));
+        assertFalse(readFile("touche.json").contains("supportKey"), "le champ disparaît au prochain enregistrement");
+    }
+
+    @Test
     void lieSonCompteDepuisLesReglagesSansEtreEnJeu() {
         api.reply(201, "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5}")
                 .reply(200, "{\"token\":\"jeton-mod\",\"playerId\":\"acc_1\"}");

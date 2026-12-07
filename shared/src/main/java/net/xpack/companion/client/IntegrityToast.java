@@ -18,8 +18,8 @@ final class IntegrityToast extends XToast {
     private final ItemStack icon;
 
     /** {@code flaggedKey} : la phrase du chat ({@code xpack.flagged.*}), dont la version courte va dans le toast. */
-    IntegrityToast(String flaggedKey, Object[] args, String keyName) {
-        this.layout = ToastLayout.alert(flaggedKey, args, keyName, ToastStyle.TR, ToastStyle.width(Minecraft.getInstance().font));
+    IntegrityToast(String flaggedKey, Object[] args) {
+        this.layout = ToastLayout.alert(flaggedKey, args, ToastStyle.TR, ToastStyle.width(Minecraft.getInstance().font));
         this.icon = ToastStyle.stack(layout.icon);
     }
 

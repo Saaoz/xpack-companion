@@ -119,10 +119,9 @@ final class XPackToasts {
                 || queuedByGame(toasts);
         if (gameBusy) gameToastSeenAt = now;
         boolean gameQuiet = !gameBusy && now - gameToastSeenAt >= QUIET_MS;
-        // L'alerte d'intégrité, en haut à droite avec le jeu : elle porte la touche du support, active pendant son affichage.
+        // L'alerte d'intégrité, en haut à droite avec le jeu : elle renvoie au lien du chat et à /xpack support.
         if (gameQuiet && !alerts.isEmpty()) {
             toasts.addToast(alerts.poll());
-            XPackClient.alertShown();
         }
         // Succès : tout de suite, même si le toast du jeu est encore là (#210). Depuis la 1.20, la file du
         // jeu lui réserve un emplacement (160 × 32, #32) : il s'affiche dessous, sans chevauchement.
