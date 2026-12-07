@@ -26,7 +26,8 @@ import java.util.Set;
  * l'inventaire (minage par veine, aimants sans entité) passent pour des arrivées directes.
  */
 public final class ItemArrivals {
-    public enum Via { PICKUP, SCREEN, DIRECT }
+    /** PAUSE : apparu pendant une coupure du suivi (inventaire du début de la coupure comparé à la reprise, #294). */
+    public enum Via { PICKUP, SCREEN, DIRECT, PAUSE }
 
     /** {@code screen} : type de menu ({@code minecraft:generic_9x3}), {@code inventory}, {@code chat} ou nom de l'écran d'un mod. */
     public static final class Arrival {
@@ -177,6 +178,30 @@ public final class ItemArrivals {
 
     public boolean isValuable(String item) {
         return valuable.contains(item) || patterns.stream().anyMatch(item::contains);
+    }
+
+    /** Objets de valeur d'un inventaire (objet → nombre) : ce qui est gardé au début d'une coupure du suivi. */
+    public Map<String, Integer> valuableIn(Map<String, Integer> inventory) {
+        Map<String, Integer> out = new HashMap<>();
+        for (Map.Entry<String, Integer> e : inventory.entrySet()) {
+            if (e.getValue() != null && e.getValue() > 0 && isValuable(e.getKey())) out.put(e.getKey(), e.getValue());
+        }
+        return out;
+    }
+
+    /**
+     * Objets de valeur apparus pendant une coupure du suivi (#294) : inventaire à la reprise comparé à celui du début.
+     * Une information seulement : une ferme, un coffre ou un échange l'expliquent souvent. Au plus {@link #MAX_PER_MINUTE}.
+     */
+    public List<Arrival> sincePause(Map<String, Integer> atPause, Map<String, Integer> inventory) {
+        List<Arrival> out = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : valuableIn(inventory).entrySet()) {
+            int gained = e.getValue() - atPause.getOrDefault(e.getKey(), 0);
+            if (gained <= 0) continue;
+            out.add(new Arrival(e.getKey(), gained, Via.PAUSE, null, false, questRewards.contains(e.getKey())));
+            if (out.size() >= MAX_PER_MINUTE) break;
+        }
+        return out;
     }
 
     /** Objets des récompenses de quêtes du modpack ({@link QuestRewards}). */
