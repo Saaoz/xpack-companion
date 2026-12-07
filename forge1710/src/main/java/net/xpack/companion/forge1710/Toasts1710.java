@@ -78,7 +78,7 @@ public final class Toasts1710 {
 
     /** Alerte d'intégrité : clé {@code xpack.flagged.*} et ses paramètres (la raison courte en est tirée). */
     public static void alert(String flaggedKey, Object... args) {
-        alerts.add(w -> new Toast(Toast.ALERT, 0, ToastLayout.alert(flaggedKey, args, SUPPORT_COMMAND, TR, w)));
+        alerts.add(w -> new Toast(Toast.ALERT, 0, ToastLayout.alert(flaggedKey, args, TR, w)));
     }
 
     public static void completed(String modpackName, int achievements, long playtimeTicks) {

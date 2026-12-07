@@ -23,6 +23,8 @@ public final class SupportScreen extends XScreen {
     private String draft = "";
     /** null : pas encore envoyé ; sinon clé du résultat affiché. */
     private String result;
+    /** Minutes avant de pouvoir renvoyer une demande quand la limite horaire est atteinte (0 = inconnu). */
+    private int retryMinutes;
     private boolean sending;
 
     public SupportScreen(Screen parent) {
@@ -47,7 +49,9 @@ public final class SupportScreen extends XScreen {
             rebuildWidgets();
             core.sendSupportDetailed(draft, outcome -> {
                 sending = false;
-                result = outcome == XPackCore.SupportOutcome.SENT ? "xpack.support.sent" : outcome == XPackCore.SupportOutcome.RECEIVED_NO_MAIL ? "xpack.support.receivedNoMail" : "xpack.support.failed";
+                retryMinutes = core.supportRetryMinutes();
+                result = outcome == XPackCore.SupportOutcome.SENT ? "xpack.support.sent" : outcome == XPackCore.SupportOutcome.RECEIVED_NO_MAIL ? "xpack.support.receivedNoMail"
+                        : outcome == XPackCore.SupportOutcome.RATE_LIMITED ? (retryMinutes > 0 ? "xpack.support.limited" : "xpack.support.limitedNoTime") : "xpack.support.failed";
                 rebuildWidgets();
             });
         }, x, boxY + 68, 150, 20);
@@ -89,7 +93,7 @@ public final class SupportScreen extends XScreen {
         }
         if (result != null) {
             int color = result.equals("xpack.support.sent") ? 0x55FF55 : result.equals("xpack.support.receivedNoMail") ? 0xFFFF55 : 0xFF5555;
-            g.centered(font, Texts.tr(result), width / 2, Widgets.y(message) + 94, color);
+            g.centered(font, Texts.tr(result, retryMinutes), width / 2, Widgets.y(message) + 94, color);
         }
     }
 

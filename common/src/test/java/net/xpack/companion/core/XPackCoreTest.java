@@ -252,6 +252,16 @@ class XPackCoreTest {
     }
 
     @Test
+    void ignoreLeReglageSupportKeyDUnAncienFichier() throws Exception {
+        // #45 : la touche de l'alerte n'existe plus ; un config/xpack.json qui la contient encore doit se charger sans erreur.
+        Files.write(dir.resolve("touche.json"), "{\"enabled\":false,\"supportKey\":\"key.keyboard.k\",\"toasts\":false}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Config loaded = Config.load(dir.resolve("touche.json"));
+        assertFalse(loaded.toasts, "les autres réglages sont lus");
+        loaded.save(dir.resolve("touche.json"));
+        assertFalse(readFile("touche.json").contains("supportKey"), "le champ disparaît au prochain enregistrement");
+    }
+
+    @Test
     void lieSonCompteDepuisLesReglagesSansEtreEnJeu() {
         api.reply(201, "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5}")
                 .reply(200, "{\"token\":\"jeton-mod\",\"playerId\":\"acc_1\"}");
@@ -958,6 +968,32 @@ class XPackCoreTest {
         api.reply(500, "{}");
         core.sendSupportDetailed("c", out::add);
         assertEquals(List.of(XPackCore.SupportOutcome.SENT, XPackCore.SupportOutcome.RECEIVED_NO_MAIL, XPackCore.SupportOutcome.FAILED), out);
+    }
+
+    @Test
+    void laLimiteHoraireDuSupportEstDistinguee() {
+        linkedAndJoined();
+        List<XPackCore.SupportOutcome> out = new ArrayList<>();
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":1500}");
+        core.sendSupportDetailed("a", out::add);
+        assertEquals(25, core.supportRetryMinutes(), "1500 s = 25 min");
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":61}");
+        core.sendSupportDetailed("b", out::add);
+        assertEquals(2, core.supportRetryMinutes(), "arrondi au-dessus");
+        api.reply(429, "{\"error\":\"too_many_reports\"}");
+        core.sendSupportDetailed("c", out::add);
+        assertEquals(0, core.supportRetryMinutes(), "sans retryAfter : durée inconnue");
+        api.reply(429, "{\"error\":\"rate_limited\",\"retryAfter\":30}");
+        core.sendSupportDetailed("d", out::add);
+        api.reply(0, "{}");
+        core.sendSupportDetailed("e", out::add);
+        assertEquals(List.of(XPackCore.SupportOutcome.RATE_LIMITED, XPackCore.SupportOutcome.RATE_LIMITED, XPackCore.SupportOutcome.RATE_LIMITED,
+                XPackCore.SupportOutcome.FAILED, XPackCore.SupportOutcome.FAILED), out, "seule too_many_reports est une limite ; le reste garde le texte générique");
+        assertEquals(0, core.supportRetryMinutes());
+        List<Boolean> legacy = new ArrayList<>();
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":10}");
+        core.sendSupport("f", legacy::add);
+        assertEquals(List.of(false), legacy, "sendSupport : toujours « pas envoyé »");
     }
 
     @Test

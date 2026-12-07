@@ -38,8 +38,6 @@ public final class Toasts1122 {
     private static final long QUIET_MS = 1_500;
 
     private static final Ui.Unlock.Tr TR = Lang::tr;
-    /** Touche du support : la 1.12.2 n'a pas de raccourci, la commande en tient lieu. */
-    private static final String SUPPORT_COMMAND = "/xpack support";
 
     private static final List<Ui.Unlock> unlocks = new ArrayList<>();
     private static final Deque<IToast> alerts = new ArrayDeque<>();
@@ -255,10 +253,10 @@ public final class Toasts1122 {
         }
     }
 
-    /** Alerte « monde non comptabilisé » : 20 s, raison courte (tirée de la clé) puis la commande du support. */
+    /** Alerte « monde non comptabilisé » : 20 s, raison courte (tirée de la clé) puis le renvoi vers le support. */
     private static final class AlertToast extends LayoutToast {
         AlertToast(String flaggedKey, Object[] args) {
-            super(ToastLayout.alert(flaggedKey, args, SUPPORT_COMMAND, TR, width()));
+            super(ToastLayout.alert(flaggedKey, args, TR, width()));
         }
     }
 }
