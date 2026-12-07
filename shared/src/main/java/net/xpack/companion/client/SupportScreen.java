@@ -45,13 +45,13 @@ public final class SupportScreen extends XScreen {
         Button send = Widgets.button(Texts.tr(sending ? "xpack.support.sending" : "xpack.support.send"), b -> {
             sending = true;
             rebuildWidgets();
-            core.sendSupport(draft, ok -> {
+            core.sendSupportDetailed(draft, outcome -> {
                 sending = false;
-                result = ok ? "xpack.support.sent" : "xpack.support.failed";
+                result = outcome == XPackCore.SupportOutcome.SENT ? "xpack.support.sent" : outcome == XPackCore.SupportOutcome.RECEIVED_NO_MAIL ? "xpack.support.receivedNoMail" : "xpack.support.failed";
                 rebuildWidgets();
             });
         }, x, boxY + 68, 150, 20);
-        send.active = !sending && !"xpack.support.sent".equals(result);
+        send.active = !sending && !"xpack.support.sent".equals(result) && !"xpack.support.receivedNoMail".equals(result);
         addRenderableWidget(send);
         addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, boxY + 68, 150, 20));
     }
@@ -88,7 +88,7 @@ public final class SupportScreen extends XScreen {
             y += 10;
         }
         if (result != null) {
-            int color = result.equals("xpack.support.sent") ? 0x55FF55 : 0xFF5555;
+            int color = result.equals("xpack.support.sent") ? 0x55FF55 : result.equals("xpack.support.receivedNoMail") ? 0xFFFF55 : 0xFF5555;
             g.centered(font, Texts.tr(result), width / 2, Widgets.y(message) + 94, color);
         }
     }

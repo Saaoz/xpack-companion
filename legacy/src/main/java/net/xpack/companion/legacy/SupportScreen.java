@@ -46,7 +46,7 @@ public final class SupportScreen extends LegacyGuiScreen {
         message.setText(draft);
         message.setFocused(true);
         GuiButton send = new GuiButton(SEND, x, boxY + 28, 150, 20, Lang.tr(sending ? "xpack.support.sending" : "xpack.support.send"));
-        send.enabled = !sending && !"xpack.support.sent".equals(result);
+        send.enabled = !sending && !"xpack.support.sent".equals(result) && !"xpack.support.receivedNoMail".equals(result);
         buttonList.add(send);
         buttonList.add(new GuiButton(DONE, x + 160, boxY + 28, 150, 20, I18n.format("gui.done")));
     }
@@ -82,9 +82,9 @@ public final class SupportScreen extends LegacyGuiScreen {
         if (button.id == SEND) {
             sending = true;
             initGui();
-            core.sendSupport(draft, ok -> {
+            core.sendSupportDetailed(draft, outcome -> {
                 sending = false;
-                result = ok ? "xpack.support.sent" : "xpack.support.failed";
+                result = outcome == XPackCore.SupportOutcome.SENT ? "xpack.support.sent" : outcome == XPackCore.SupportOutcome.RECEIVED_NO_MAIL ? "xpack.support.receivedNoMail" : "xpack.support.failed";
                 initGui();
             });
         }
@@ -126,7 +126,7 @@ public final class SupportScreen extends LegacyGuiScreen {
             if (message != null) {
                 message.drawTextBox();
                 if (message.getText().isEmpty() && !message.isFocused()) drawString(font(), Fmt.DARK_GRAY + font().trimStringToWidth(Lang.tr("xpack.support.placeholder"), 300), Platform.textX(message) + 4, Platform.textY(message) + 6, 0x777777);
-                if (result != null) drawCenteredString(font(), Lang.tr(result), width / 2, Platform.textY(message) + 56, result.equals("xpack.support.sent") ? 0x55FF55 : 0xFF5555);
+                if (result != null) drawCenteredString(font(), Lang.tr(result), width / 2, Platform.textY(message) + 56, result.equals("xpack.support.sent") ? 0x55FF55 : result.equals("xpack.support.receivedNoMail") ? 0xFFFF55 : 0xFF5555);
             }
         }
         super.drawScreen(mouseX, mouseY, partialTicks);

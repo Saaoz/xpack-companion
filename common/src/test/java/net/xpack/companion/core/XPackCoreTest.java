@@ -948,6 +948,19 @@ class XPackCoreTest {
     }
 
     @Test
+    void leSupportDistingueEnvoiTransmisEtEnregistreSansEmail() {
+        linkedAndJoined();
+        List<XPackCore.SupportOutcome> out = new ArrayList<>();
+        api.reply(201, "{\"id\":\"sup_1\",\"mailed\":true}");
+        core.sendSupportDetailed("a", out::add);
+        api.reply(201, "{\"id\":\"sup_2\",\"mailed\":false}");
+        core.sendSupportDetailed("b", out::add);
+        api.reply(500, "{}");
+        core.sendSupportDetailed("c", out::add);
+        assertEquals(List.of(XPackCore.SupportOutcome.SENT, XPackCore.SupportOutcome.RECEIVED_NO_MAIL, XPackCore.SupportOutcome.FAILED), out);
+    }
+
+    @Test
     void sansCompteLieLeSupportNePeutPasRepondre() {
         core.onJoinWorld(world());
         assertFalse(core.canContactSupport());

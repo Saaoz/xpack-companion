@@ -1652,14 +1652,33 @@ public final class XPackCore {
 
     /** Envoie la demande ; {@code done} reçoit vrai si le serveur l'a enregistrée. */
     public void sendSupport(String message, Consumer<Boolean> done) {
+        sendSupportDetailed(message, o -> done.accept(o != SupportOutcome.FAILED));
+    }
+
+    /** Issue d'une demande au support : le serveur peut l'enregistrer sans pouvoir prévenir l'équipe par e-mail. */
+    public enum SupportOutcome { FAILED, SENT, RECEIVED_NO_MAIL }
+
+    /**
+     * Comme {@link #sendSupport}, mais distingue « enregistrée et transmise » de « enregistrée seulement »
+     * (réponse {@code mailed:false} : l'API n'a pas pu prévenir l'équipe par e-mail ; le message est bien en base).
+     */
+    public void sendSupportDetailed(String message, Consumer<SupportOutcome> done) {
         if (!canContactSupport()) {
-            done.accept(false);
+            done.accept(SupportOutcome.FAILED);
             return;
         }
         JsonObject body = new JsonObject();
         body.addProperty("message", message == null ? "" : message.trim());
         body.add("report", supportReport());
-        api.supportReport(body, token).thenAcceptAsync(res -> done.accept(res.ok()), mainThread);
+        api.supportReport(body, token).thenAcceptAsync(res -> {
+            if (!res.ok()) {
+                done.accept(SupportOutcome.FAILED);
+                return;
+            }
+            com.google.gson.JsonObject b = res.body();
+            boolean notMailed = b != null && b.has("mailed") && b.get("mailed").isJsonPrimitive() && !b.get("mailed").getAsBoolean();
+            done.accept(notMailed ? SupportOutcome.RECEIVED_NO_MAIL : SupportOutcome.SENT);
+        }, mainThread);
     }
 
     private boolean flag(WorldIntegrity.Reason reason, String detail) {
