@@ -961,6 +961,32 @@ class XPackCoreTest {
     }
 
     @Test
+    void laLimiteHoraireDuSupportEstDistinguee() {
+        linkedAndJoined();
+        List<XPackCore.SupportOutcome> out = new ArrayList<>();
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":1500}");
+        core.sendSupportDetailed("a", out::add);
+        assertEquals(25, core.supportRetryMinutes(), "1500 s = 25 min");
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":61}");
+        core.sendSupportDetailed("b", out::add);
+        assertEquals(2, core.supportRetryMinutes(), "arrondi au-dessus");
+        api.reply(429, "{\"error\":\"too_many_reports\"}");
+        core.sendSupportDetailed("c", out::add);
+        assertEquals(0, core.supportRetryMinutes(), "sans retryAfter : durée inconnue");
+        api.reply(429, "{\"error\":\"rate_limited\",\"retryAfter\":30}");
+        core.sendSupportDetailed("d", out::add);
+        api.reply(0, "{}");
+        core.sendSupportDetailed("e", out::add);
+        assertEquals(List.of(XPackCore.SupportOutcome.RATE_LIMITED, XPackCore.SupportOutcome.RATE_LIMITED, XPackCore.SupportOutcome.RATE_LIMITED,
+                XPackCore.SupportOutcome.FAILED, XPackCore.SupportOutcome.FAILED), out, "seule too_many_reports est une limite ; le reste garde le texte générique");
+        assertEquals(0, core.supportRetryMinutes());
+        List<Boolean> legacy = new ArrayList<>();
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":10}");
+        core.sendSupport("f", legacy::add);
+        assertEquals(List.of(false), legacy, "sendSupport : toujours « pas envoyé »");
+    }
+
+    @Test
     void sansCompteLieLeSupportNePeutPasRepondre() {
         core.onJoinWorld(world());
         assertFalse(core.canContactSupport());

@@ -218,6 +218,8 @@
   "xpack.support.sent": "Envoyé ! La réponse arrivera sur l'e-mail de ton compte XPack.",
   "xpack.support.receivedNoMail": "Reçu par XPack. Pas de réponse par e-mail pour l'instant : l'équipe le lira sur le site.",
   "xpack.support.failed": "Envoi impossible pour le moment. Réessaie dans quelques minutes.",
+  "xpack.support.limited": "Tu as déjà envoyé 3 demandes cette heure-ci. Réessaie dans %s min.",
+  "xpack.support.limitedNoTime": "Tu as déjà envoyé 3 demandes cette heure-ci. Réessaie un peu plus tard.",
   "xpack.support.needLink": "Lie d'abord ton compte XPack : le support te répondra par e-mail.",
   "xpack.command.help.title": "Commandes XPack :",
   "xpack.command.click": "Cliquer pour l'écrire dans le chat",

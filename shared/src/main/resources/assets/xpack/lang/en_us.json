@@ -218,6 +218,8 @@
   "xpack.support.sent": "Sent! The answer will arrive at your XPack account email.",
   "xpack.support.receivedNoMail": "Received by XPack. No email reply for now: the team will read it on the site.",
   "xpack.support.failed": "Could not send right now. Try again in a few minutes.",
+  "xpack.support.limited": "You've already sent 3 requests this hour. Try again in %s min.",
+  "xpack.support.limitedNoTime": "You've already sent 3 requests this hour. Try again a bit later.",
   "xpack.support.needLink": "Link your XPack account first: support will answer by email.",
   "xpack.command.help.title": "XPack commands:",
   "xpack.command.click": "Click to write it in the chat",

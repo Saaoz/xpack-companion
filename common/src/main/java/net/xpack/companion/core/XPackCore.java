@@ -1697,11 +1697,22 @@ public final class XPackCore {
 
     /** Envoie la demande ; {@code done} reçoit vrai si le serveur l'a enregistrée. */
     public void sendSupport(String message, Consumer<Boolean> done) {
-        sendSupportDetailed(message, o -> done.accept(o != SupportOutcome.FAILED));
+        sendSupportDetailed(message, o -> done.accept(o == SupportOutcome.SENT || o == SupportOutcome.RECEIVED_NO_MAIL));
     }
 
-    /** Issue d'une demande au support : le serveur peut l'enregistrer sans pouvoir prévenir l'équipe par e-mail. */
-    public enum SupportOutcome { FAILED, SENT, RECEIVED_NO_MAIL }
+    /**
+     * Issue d'une demande au support : le serveur peut l'enregistrer sans pouvoir prévenir l'équipe par e-mail,
+     * ou la refuser parce que la limite horaire est atteinte (#46, {@link #supportRetryMinutes()}).
+     */
+    public enum SupportOutcome { FAILED, SENT, RECEIVED_NO_MAIL, RATE_LIMITED }
+
+    /** Secondes données par l'API ({@code retryAfter}) lors de la dernière limite atteinte ; 0 = inconnu. */
+    private int supportRetryAfter;
+
+    /** Minutes à attendre avant de pouvoir renvoyer une demande (arrondi au-dessus, au moins 1) ; 0 si l'API ne l'a pas dit. */
+    public int supportRetryMinutes() {
+        return supportRetryAfter <= 0 ? 0 : Math.max(1, (supportRetryAfter + 59) / 60);
+    }
 
     /**
      * Comme {@link #sendSupport}, mais distingue « enregistrée et transmise » de « enregistrée seulement »
@@ -1715,15 +1726,29 @@ public final class XPackCore {
         JsonObject body = new JsonObject();
         body.addProperty("message", message == null ? "" : message.trim());
         body.add("report", supportReport());
+        supportRetryAfter = 0;
         api.supportReport(body, token).thenAcceptAsync(res -> {
             if (!res.ok()) {
-                done.accept(SupportOutcome.FAILED);
+                done.accept(supportRateLimited(res) ? SupportOutcome.RATE_LIMITED : SupportOutcome.FAILED);
                 return;
             }
             com.google.gson.JsonObject b = res.body();
             boolean notMailed = b != null && b.has("mailed") && b.get("mailed").isJsonPrimitive() && !b.get("mailed").getAsBoolean();
             done.accept(notMailed ? SupportOutcome.RECEIVED_NO_MAIL : SupportOutcome.SENT);
         }, mainThread);
+    }
+
+    /** Vrai pour {@code 429 too_many_reports} ; retient alors {@code retryAfter} (secondes) s'il est là. Une autre erreur reste « échec ». */
+    private boolean supportRateLimited(ApiClient.Response res) {
+        JsonObject b = res.body();
+        if (res.status() != 429 || b == null || !b.has("error") || !b.get("error").isJsonPrimitive()
+                || !"too_many_reports".equals(b.get("error").getAsString())) return false;
+        try {
+            if (b.has("retryAfter") && b.get("retryAfter").isJsonPrimitive()) supportRetryAfter = (int) Math.min(86_400, b.get("retryAfter").getAsLong());
+        } catch (RuntimeException e) {
+            supportRetryAfter = 0; // valeur illisible : texte sans durée
+        }
+        return true;
     }
 
     private boolean flag(WorldIntegrity.Reason reason, String detail) {
