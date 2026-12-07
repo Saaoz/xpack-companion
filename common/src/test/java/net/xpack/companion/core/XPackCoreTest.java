@@ -1510,6 +1510,7 @@ class XPackCoreTest {
         core.saveConfig(); // le joueur coupe l'envoi en pleine partie
         assertTrue(ui.notices.contains("xpack.tracking.paused_noted"), "le joueur est prévenu que la coupure sera notée");
         clock.millis += 20_000;
+        core.setPlaytime(1_400);
         core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_400), 1_400);
         config.enabled = true;
         core.saveConfig();
@@ -1519,7 +1520,8 @@ class XPackCoreTest {
         JsonObject pause = pauseEvent();
         assertNotNull(pause, "la coupure part à la reprise, même courte");
         assertEquals(1_000, pause.get("fromPlaytimeTicks").getAsLong());
-        assertEquals(1_500, pause.get("playtimeTicks").getAsLong());
+        assertEquals(1_400, pause.get("playtimeTicks").getAsLong(), "la fin de la coupure est la reprise elle-même");
+        assertTrue(ui.notices.contains("xpack.tracking.resumed"), "le joueur est prévenu à la reprise");
         assertTrue(pause.get("fromAt").getAsString().compareTo(pause.get("at").getAsString()) < 0);
         // Une seule fois.
         core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_600), 1_600);
@@ -1560,6 +1562,91 @@ class XPackCoreTest {
         core.tick();
         assertNull(pauseEvent());
         assertFalse(ui.notices.contains("xpack.tracking.paused_noted"));
+        assertFalse(ui.notices.contains("xpack.tracking.resumed"));
+    }
+
+    List<JsonObject> allSentEvents() {
+        List<JsonObject> out = new ArrayList<>();
+        api.calls.stream().filter(c -> c.path().endsWith("/events"))
+                .forEach(c -> c.body().getAsJsonArray("events").forEach(e -> out.add(e.getAsJsonObject())));
+        return out;
+    }
+
+    JsonObject sentAdvancement(String key) {
+        for (JsonObject o : allSentEvents()) {
+            if (o.get("type").getAsString().equals("advancement") && o.get("key").getAsString().equals(key)) return o;
+        }
+        return null;
+    }
+
+    @Test
+    void ceQuiEstObtenuPendantLaCoupurePartMarqueEtNeCompteRien() {
+        linkedAndJoined();
+        core.setPlaytime(1_000);
+        core.onAdvancements(List.of("minecraft:story/root"), true, 1_000);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        config.enabled = false;
+        core.saveConfig();
+        core.onAdvancements(List.of("minecraft:story/root", "minecraft:story/smelt_iron"), false, 1_200);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_300), 1_300);
+        clock.millis += 20_000;
+        config.enabled = true;
+        core.saveConfig();
+        assertTrue(ui.notices.contains("xpack.tracking.resumed"));
+        // Après la reprise : un progrès vu en direct, normal.
+        core.onAdvancements(List.of("minecraft:story/smelt_iron", "minecraft:story/mine_stone"), false, 1_500);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_600), 1_600);
+        clock.millis += 60_000;
+        core.tick();
+
+        JsonObject iron = sentAdvancement("minecraft:story/smelt_iron");
+        assertNotNull(iron);
+        assertTrue(iron.get("snapshot").getAsBoolean(), "aucune version de l'API ne compte un instantané");
+        assertTrue(iron.get("duringPause").getAsBoolean());
+        JsonObject stone = sentAdvancement("minecraft:story/mine_stone");
+        assertFalse(stone.has("snapshot"));
+        assertFalse(stone.has("duringPause"));
+        // Une seule fois : le progrès de la coupure n'est pas renvoyé « en direct » après la reprise.
+        assertEquals(1, allSentEvents().stream().filter(o -> o.has("key") && o.get("key").getAsString().equals("minecraft:story/smelt_iron")).count());
+        for (JsonObject o : allSentEvents()) {
+            if (!o.get("type").getAsString().equals("stat")) continue;
+            long ticks = o.get("playtimeTicks").getAsLong();
+            assertEquals(ticks == 1_300, o.has("duringPause"), "seul le relevé de la coupure est marqué : " + o);
+        }
+    }
+
+    @Test
+    void lesObjetsDeValeurApparusPendantLaCoupurePartentALaReprise() {
+        linkedAndJoined();
+        core.setQuestRewards(java.util.Set.of("minecraft:pig_spawn_egg"));
+        var none = new ItemArrivals.Context(null, false);
+        core.onInventory(Map.of("minecraft:diamond_block", 1), none, 100);
+        config.enabled = false;
+        core.saveConfig();
+        core.onInventory(Map.of("minecraft:diamond_block", 1, "minecraft:dirt", 64), none, 120); // début de la coupure
+        core.onInventory(Map.of("minecraft:diamond_block", 9, "minecraft:dirt", 64, "minecraft:pig_spawn_egg", 1), none, 140);
+        config.enabled = true;
+        core.saveConfig();
+        core.onInventory(Map.of("minecraft:diamond_block", 9, "minecraft:dirt", 64, "minecraft:pig_spawn_egg", 1), none, 160);
+        core.onInventory(Map.of("minecraft:diamond_block", 9, "minecraft:dirt", 64, "minecraft:pig_spawn_egg", 1), none, 180);
+        clock.millis += 60_000;
+        core.tick();
+        List<JsonObject> items = new ArrayList<>();
+        for (JsonObject o : allSentEvents()) if (o.get("type").getAsString().equals("item")) items.add(o);
+        assertEquals(2, items.size(), "la terre n'est pas un objet de valeur ; rien n'est compté deux fois : " + items);
+        for (JsonObject o : items) assertEquals("pause", o.get("via").getAsString());
+        JsonObject diamonds = items.stream().filter(o -> o.get("key").getAsString().equals("minecraft:diamond_block")).findFirst().orElseThrow();
+        assertEquals(8, diamonds.get("value").getAsInt());
+        JsonObject egg = items.stream().filter(o -> o.get("key").getAsString().equals("minecraft:pig_spawn_egg")).findFirst().orElseThrow();
+        assertTrue(egg.get("quest").getAsBoolean());
+    }
+
+    @Test
+    void laDureeDeLaCoupureEstEnMinutesDeJeu() {
+        assertEquals(1, XPackCore.pauseMinutes(0));
+        assertEquals(1, XPackCore.pauseMinutes(400));
+        assertEquals(1, XPackCore.pauseMinutes(1_200));
+        assertEquals(3, XPackCore.pauseMinutes(2_500));
     }
 
 }
