@@ -46,11 +46,16 @@ public final class SettingsScreen extends XScreen {
         int x = width / 2 - 155;
         int y = 50;
         addRenderableWidget(Widgets.onOff(Boolean.TRUE.equals(c.consented) && c.enabled,
-                x, y, 310, 20, Texts.tr("xpack.settings.sending"), v -> {
+                x, y, 175, 20, Texts.tr("xpack.settings.sending"), v -> {
                     if (v) core.setConsent(true);
                     c.enabled = v;
                     core.saveConfig();
                 }));
+        // Touche de l'alerte de détection (K par défaut ; vide = aucune). Un clic, puis la touche voulue.
+        supportKeyButton = addRenderableWidget(Widgets.button(supportKeyLabel(c), b -> {
+            capturingSupportKey = true;
+            b.setMessage(supportKeyLabel(c));
+        }, x + 180, y, 130, 20, Texts.tr("xpack.settings.supportKey.hint")));
         y += ROW;
         addRenderableWidget(Widgets.onOff(c.toasts, x, y, 100, 20, Texts.tr("xpack.settings.toasts"), v -> {
             c.toasts = v;
@@ -151,6 +156,33 @@ public final class SettingsScreen extends XScreen {
         }
         addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> minecraft.setScreen(new SpeedrunScreen(this)), width / 2 - 155, height - 28, 150, 20));
         addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 + 5, height - 28, 150, 20));
+    }
+
+    private Button supportKeyButton;
+    private boolean capturingSupportKey;
+
+    private Component supportKeyLabel(Config c) {
+        String shown = capturingSupportKey ? Texts.tr("xpack.settings.supportKey.press").getString()
+                : c.supportKey != null && c.supportKey.trim().isEmpty() ? Texts.tr("xpack.settings.supportKey.none").getString()
+                : XPackClient.supportKeyName();
+        return Texts.tr("xpack.settings.supportKey", shown);
+    }
+
+    /** Capture de la touche de l'alerte : Échap annule, Suppr ou Retour arrière = aucune touche. */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        XPackCore core = XPackClient.core();
+        if (capturingSupportKey && core != null) {
+            if (keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                boolean none = keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE;
+                core.config().supportKey = none ? "" : com.mojang.blaze3d.platform.InputConstants.getKey(keyCode, scanCode).getName();
+                core.saveConfig();
+            }
+            capturingSupportKey = false;
+            if (supportKeyButton != null) supportKeyButton.setMessage(supportKeyLabel(core.config()));
+            return true; // Échap annule le réglage sans fermer l'écran
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     /** Prochaine rareté jouée par « Écouter » : on passe de commun à légendaire, clic après clic. */

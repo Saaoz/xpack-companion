@@ -112,9 +112,11 @@ public final class Config {
     public boolean eventsApi = false;
     /**
      * Touche qui ouvre le support pendant une alerte de triche (~20 s). Nom de touche Minecraft
-     * ({@code key.keyboard.k}) ; K par défaut, car J sert déjà à JourneyMap.
+     * ({@code key.keyboard.k}) ; K par défaut (rien de configuré), car J sert déjà à JourneyMap.
+     * Chaîne vide = aucune touche (l'alerte renvoie alors au lien du chat et à {@code /xpack support}).
      */
-    public String supportKey = "key.keyboard.k";
+    public String supportKey = DEFAULT_SUPPORT_KEY;
+    public static final String DEFAULT_SUPPORT_KEY = "key.keyboard.k";
 
     // ---- Speedrun libre (#219). Touches au nom Minecraft ; le pavé numérique évite les touches de jeu.
     /** Mode speedrun activé par le joueur. Désactivé par défaut : ni chrono, ni touches, ni run classée tant qu'il ne l'a pas voulu. */

@@ -348,7 +348,7 @@ public final class ToastLayout {
         List<Text> texts = new ArrayList<>();
         texts.add(new Text(fit(tr.tr("xpack.alert.title"), LINE, w), TEXT_X, NORMAL_Y[0], ORANGE, -1));
         texts.add(new Text(fit(reason, LINE, w), TEXT_X, NORMAL_Y[1], WHITE, 0));
-        texts.add(new Text(fit(tr.tr("xpack.alert.support", keyName), LINE, w), TEXT_X, NORMAL_Y[1], GREY, 1));
+        texts.add(new Text(fit(keyName == null || keyName.isEmpty() ? tr.tr("xpack.alert.supportNoKey") : tr.tr("xpack.alert.support", keyName), LINE, w), TEXT_X, NORMAL_Y[1], GREY, 1));
         return new Toast(ALERT_MS, bg, "minecraft:barrier", null, texts, ORANGE, 2, 4, false, false);
     }
 

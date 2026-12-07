@@ -54,7 +54,7 @@ class ToastLayoutTest {
             {"xpack.toast.pct", "%s %%"}, {"xpack.toast.players", "%s %% des joueurs"},
             {"xpack.toast.milestone", "Palier %s %% atteint !"}, {"xpack.toast.milestoneDetail", "%s / %s succès"},
             {"xpack.toast.completed", "100 %% du modpack !"}, {"xpack.toast.completedDetail", "%s succès · %s h"},
-            {"xpack.alert.title", "Monde non comptabilisé"}, {"xpack.alert.support", "[%s] Écrire au support"},
+            {"xpack.alert.title", "Monde non comptabilisé"}, {"xpack.alert.support", "[%s] Écrire au support"}, {"xpack.alert.supportNoKey", "Support : lien du chat"},
             {"xpack.alert.short.creative", "Mode créatif détecté"}, {"xpack.alert.short.blacklist", "Mod de triche : %s"},
             {"xpack.flagged.creative", "Mode créatif détecté : ce monde n'est plus comptabilisé sur XPack."},
             {"xpack.flagged.unknown", "Détection inconnue : ce monde n'est plus comptabilisé sur XPack."},
@@ -364,6 +364,12 @@ class ToastLayoutTest {
         assertEquals(ToastLayout.FILL_WARM, t.background.get(1).argb);
         assertEquals("100 % du modpack ! | 1 succès · 1 h", ToastLayout.completed(1, 10, null, TR_FR, FONT).describe(0), "au moins 1 h");
         fits(t);
+    }
+
+    @Test
+    void alerteSansToucheRenvoieAuLienDuChat() {
+        ToastLayout.Toast t = ToastLayout.alert("xpack.flagged.creative", new Object[0], null, TR_FR, FONT);
+        assertEquals("Monde non comptabilisé | Support : lien du chat", t.describe(1));
     }
 
     @Test

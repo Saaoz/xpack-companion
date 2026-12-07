@@ -150,23 +150,29 @@ public final class XPackClient {
         alertUntil = System.currentTimeMillis() + IntegrityToast.DISPLAY_MS;
     }
 
+    /** Touche réglée pour l'alerte ; {@code null} = « aucune touche » (réglage vide). K seulement si rien n'est configuré. */
     private static InputConstants.Key supportKey() {
+        String name = core.config().supportKey;
+        if (name != null && J8.strip(name).isEmpty()) return null;
         try {
-            return InputConstants.getKey(core.config().supportKey);
+            return InputConstants.getKey(name == null ? Config.DEFAULT_SUPPORT_KEY : name);
         } catch (RuntimeException e) {
             return InputConstants.Type.KEYSYM.getOrCreate(org.lwjgl.glfw.GLFW.GLFW_KEY_K);
         }
     }
 
+    /** Nom lisible de la touche de l'alerte, ou {@code null} quand le joueur n'en veut aucune. */
     static String supportKeyName() {
-        return core == null ? "K" : supportKey().getDisplayName().getString();
+        if (core == null) return "K";
+        InputConstants.Key key = supportKey();
+        return key == null ? null : key.getDisplayName().getString();
     }
 
     /** Pendant l'alerte, et seulement en jeu (aucun écran ouvert) : la touche ouvre le support. */
     private static void checkSupportKey(Minecraft mc) {
         if (alertUntil == 0 || System.currentTimeMillis() > alertUntil || mc.screen != null) return;
         InputConstants.Key key = supportKey();
-        if (key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow().getWindow(), key.getValue())) {
+        if (key != null && key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow().getWindow(), key.getValue())) {
             alertUntil = 0;
             mc.setScreen(new SupportScreen(null));
         }
