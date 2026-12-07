@@ -1456,4 +1456,74 @@ class XPackCoreTest {
         assertEquals("tp", XPackCore.commandWord("tp Alex 10 64 -20"));
         assertEquals("gamemode", XPackCore.commandWord("  /gamemode creative"));
     }
+    JsonObject pauseEvent() {
+        if (api.last("/events") == null) return null;
+        for (var e : sentEvents()) {
+            JsonObject o = e.getAsJsonObject();
+            if (o.get("type").getAsString().equals("tracking_paused")) return o;
+        }
+        return null;
+    }
+
+    @Test
+    void signaleLaCoupureDuSuiviALaReprise() {
+        linkedAndJoined();
+        core.setPlaytime(1_000);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        config.enabled = false;
+        core.saveConfig(); // le joueur coupe l'envoi en pleine partie
+        assertTrue(ui.notices.contains("xpack.tracking.paused_noted"), "le joueur est prévenu que la coupure sera notée");
+        clock.millis += 20_000;
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_400), 1_400);
+        config.enabled = true;
+        core.saveConfig();
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_500), 1_500);
+        clock.millis += 60_000;
+        core.tick();
+        JsonObject pause = pauseEvent();
+        assertNotNull(pause, "la coupure part à la reprise, même courte");
+        assertEquals(1_000, pause.get("fromPlaytimeTicks").getAsLong());
+        assertEquals(1_500, pause.get("playtimeTicks").getAsLong());
+        assertTrue(pause.get("fromAt").getAsString().compareTo(pause.get("at").getAsString()) < 0);
+        // Une seule fois.
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_600), 1_600);
+        clock.millis += 60_000;
+        core.tick();
+        long sent = api.calls.stream().filter(c -> c.path().endsWith("/events"))
+                .flatMap(c -> c.body().getAsJsonArray("events").asList().stream())
+                .filter(e -> e.getAsJsonObject().get("type").getAsString().equals("tracking_paused")).count();
+        assertEquals(1, sent);
+    }
+
+    @Test
+    void laCoupureSurvitALaSortieDuMonde() {
+        linkedAndJoined();
+        core.setPlaytime(1_000);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        config.enabled = false;
+        core.saveConfig();
+        core.onLeaveWorld();
+        config.enabled = true;
+        core.saveConfig(); // réactivé depuis l'écran titre
+        api.reply(201, SESSION);
+        core.onJoinWorld(world());
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 3_000), 3_000);
+        clock.millis += 60_000;
+        core.tick();
+        JsonObject pause = pauseEvent();
+        assertNotNull(pause);
+        assertEquals(1_000, pause.get("fromPlaytimeTicks").getAsLong());
+    }
+
+    @Test
+    void envoiJamaisCoupeRienASignaler() {
+        linkedAndJoined();
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        core.saveConfig();
+        clock.millis += 60_000;
+        core.tick();
+        assertNull(pauseEvent());
+        assertFalse(ui.notices.contains("xpack.tracking.paused_noted"));
+    }
+
 }

@@ -434,7 +434,45 @@ public final class XPackCore {
     /** Réglages modifiés depuis l'écran du mod : sauvegardés aussitôt. */
     public void saveConfig() {
         config.save(configFile);
+        notePause(true);
         if (tracking() && token != null) openSession();
+    }
+
+    // ---- Suivi coupé en cours de partie (décision du propriétaire, 07/12/2026)
+    /** Début de la coupure du suivi dans ce monde (horodatage ISO), gardé avec le monde ; null sans coupure. */
+    private String trackingPausedAt;
+    /** Temps de jeu (ticks) au début de la coupure. */
+    private long trackingPausedTicks;
+    /** Suivi réactivé : la coupure part avec le prochain relevé du temps de jeu (onStats). */
+    private boolean pauseReportDue;
+
+    /**
+     * Couper l'envoi reste permis, mais une coupure en cours de partie est signalée au serveur à la reprise du suivi,
+     * quelle que soit sa durée (une triche F3+F4 tient en quelques secondes). Une information pour les modérateurs,
+     * jamais une sanction. Le début est gardé avec le monde : quitter la partie pendant la coupure ne l'efface pas.
+     */
+    private void notePause(boolean fromSettings) {
+        if (world == null || practice || !Boolean.TRUE.equals(config.consented) || uuidMismatch) return;
+        if (!config.enabled) {
+            if (trackingPausedAt != null) return;
+            trackingPausedAt = now();
+            trackingPausedTicks = playtimeFloor();
+            saveWorld();
+            if (fromSettings) ui.notify("xpack.tracking.paused_noted");
+        } else if (trackingPausedAt != null) {
+            pauseReportDue = true;
+        }
+    }
+
+    /** Événement `tracking_paused` : de quand (et de quel temps de jeu) à maintenant. */
+    private void reportPause(long playtimeTicks) {
+        JsonObject e = event("tracking_paused", playtimeTicks);
+        e.addProperty("fromAt", trackingPausedAt);
+        e.addProperty("fromPlaytimeTicks", Math.min(trackingPausedTicks, e.get("playtimeTicks").getAsLong()));
+        trackingPausedAt = null;
+        trackingPausedTicks = 0;
+        pauseReportDue = false;
+        enqueue(e);
     }
 
     public boolean isLinked(String minecraftUuid) {
@@ -574,6 +612,9 @@ public final class XPackCore {
         difficultyWarned = store.difficultyWarned;
         teamReminderDay = store.teamReminderDay;
         playtimeFloor = store.playtime;
+        trackingPausedAt = store.trackingPausedAt;
+        trackingPausedTicks = store.trackingPausedTicks;
+        pauseReportDue = false;
         questsSavedAt = store.questsSavedAt;
         questsLeftAt = store.leftAt;
         // Le temps de jeu du monde précédent ne doit pas servir de plancher à celui-ci.
@@ -590,6 +631,7 @@ public final class XPackCore {
         }
         integrity.syncFromServer(store.status, store.flaggedAt, null);
         pending.addAll(store.pending);
+        notePause(false); // envoi coupé à l'entrée : coupure dès maintenant ; envoi rétabli : la coupure d'avant part
         saveWorld();
         if (config.consented == null) {
             if (!consentShown) {
@@ -697,6 +739,8 @@ public final class XPackCore {
         uuidMismatch = false;
         token = null;
         practice = false;
+        trackingPausedAt = null;
+        pauseReportDue = false;
         cheatsNoticeShown = false;
         startedLate = false;
         ranked = null;
@@ -871,6 +915,7 @@ public final class XPackCore {
 
     public void onStats(Map<String, Integer> stats, long playtimeTicks) {
         if (world == null || practice) return;
+        if (pauseReportDue && tracking()) reportPause(playtimeTicks);
         miningEvent(stats, playtimeTicks);
         for (Map.Entry<String, Integer> s : stats.entrySet()) {
             if (!trackedStats.contains(s.getKey())) continue;
@@ -2093,6 +2138,8 @@ public final class XPackCore {
         s.questsSavedAt = questsSavedAt;
         s.leftAt = leftAt;
         s.ranked = ranked;
+        s.trackingPausedAt = trackingPausedAt;
+        s.trackingPausedTicks = trackingPausedTicks;
         worldWriter.write(world.storeFile(), GSON.toJson(s));
     }
 
@@ -2135,6 +2182,9 @@ public final class XPackCore {
         long leftAt;
         /** Run de speedrun classée de ce monde (#225), ou null. */
         RankedRun ranked;
+        /** Suivi coupé en cours de partie, pas encore signalé : début (ISO) et temps de jeu (ticks). */
+        String trackingPausedAt;
+        long trackingPausedTicks;
         List<JsonObject> pending = new ArrayList<>();
         /** Premier passage du mod dans ce monde (aucun fichier). Non sauvegardé. */
         transient boolean fresh;
@@ -2186,6 +2236,8 @@ public final class XPackCore {
             if (playtime < 0) playtime = 0;
             if (questsSavedAt < 0) questsSavedAt = 0;
             if (leftAt < 0) leftAt = 0;
+            if (trackingPausedAt != null && (trackingPausedAt.length() > 64 || !trackingPausedAt.matches("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z"))) trackingPausedAt = null;
+            if (trackingPausedTicks < 0) trackingPausedTicks = 0;
         }
 
     }
