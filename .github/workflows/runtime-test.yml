@@ -25,7 +25,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew build -x test --console=plain
+      # forge1192, forge1182… : lancés par portages-forge.yml.
+      - run: ./gradlew build -x test -x :forge1192:build -x :forge1182:build --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: runtime-jars

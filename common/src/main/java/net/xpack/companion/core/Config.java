@@ -110,12 +110,6 @@ public final class Config {
      * Désactivée par défaut : rien n'est diffusé tant que le joueur ne l'a pas activée ici. Rien ne quitte le PC.
      */
     public boolean eventsApi = false;
-    /**
-     * Touche qui ouvre le support pendant une alerte de triche (~20 s). Nom de touche Minecraft
-     * ({@code key.keyboard.k}) ; K par défaut, car J sert déjà à JourneyMap.
-     */
-    public String supportKey = "key.keyboard.k";
-
     // ---- Speedrun libre (#219). Touches au nom Minecraft ; le pavé numérique évite les touches de jeu.
     /** Mode speedrun activé par le joueur. Désactivé par défaut : ni chrono, ni touches, ni run classée tant qu'il ne l'a pas voulu. */
     public boolean speedrunEnabled = false;

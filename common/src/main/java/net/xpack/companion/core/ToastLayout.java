@@ -337,9 +337,9 @@ public final class ToastLayout {
     /**
      * Alerte d'intégrité (monde non comptabilisé) : barrière, cadre orange simple, ni pastilles ni logo.
      * 1re moitié : la raison courte ({@code xpack.alert.short.*}, sinon la phrase du chat coupée) ;
-     * 2e moitié : la touche du support. Les moitiés alternent toutes les 5 s pendant 20 s.
+     * 2e moitié : le renvoi vers le support (lien du chat, {@code /xpack support}). Les moitiés alternent toutes les 5 s pendant 20 s.
      */
-    public static Toast alert(String flaggedKey, Object[] args, String keyName, Ui.Unlock.Tr tr, TextWidth w) {
+    public static Toast alert(String flaggedKey, Object[] args, Ui.Unlock.Tr tr, TextWidth w) {
         String shortKey = flaggedKey.startsWith("xpack.flagged.") ? "xpack.alert.short." + flaggedKey.substring("xpack.flagged.".length()) : flaggedKey;
         String reason = tr.tr(shortKey, args);
         if (reason == null || reason.equals(shortKey)) reason = tr.tr(flaggedKey, args);
@@ -348,7 +348,7 @@ public final class ToastLayout {
         List<Text> texts = new ArrayList<>();
         texts.add(new Text(fit(tr.tr("xpack.alert.title"), LINE, w), TEXT_X, NORMAL_Y[0], ORANGE, -1));
         texts.add(new Text(fit(reason, LINE, w), TEXT_X, NORMAL_Y[1], WHITE, 0));
-        texts.add(new Text(fit(tr.tr("xpack.alert.support", keyName), LINE, w), TEXT_X, NORMAL_Y[1], GREY, 1));
+        texts.add(new Text(fit(tr.tr("xpack.alert.support"), LINE, w), TEXT_X, NORMAL_Y[1], GREY, 1));
         return new Toast(ALERT_MS, bg, "minecraft:barrier", null, texts, ORANGE, 2, 4, false, false);
     }
 

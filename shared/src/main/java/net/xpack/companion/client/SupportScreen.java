@@ -5,9 +5,8 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.MultiLineEditBox;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.xpack.companion.core.XPackCore;
@@ -17,13 +16,15 @@ import net.xpack.companion.core.XPackCore;
  * qui part — détections, modpack, versions, nombre de mods — et ajoute un message. La réponse
  * arrive par e-mail, à l'adresse de son compte XPack.
  */
-public final class SupportScreen extends Screen {
+public final class SupportScreen extends XScreen {
     private static final int MAX_MESSAGE = 2000;
     private final Screen parent;
-    private MultiLineEditBox message;
+    private AbstractWidget message;
     private String draft = "";
     /** null : pas encore envoyé ; sinon clé du résultat affiché. */
     private String result;
+    /** Minutes avant de pouvoir renvoyer une demande quand la limite horaire est atteinte (0 = inconnu). */
+    private int retryMinutes;
     private boolean sending;
 
     public SupportScreen(Screen parent) {
@@ -36,28 +37,27 @@ public final class SupportScreen extends Screen {
         XPackCore core = XPackClient.core();
         int x = width / 2 - 155;
         if (core == null || !core.canContactSupport()) {
-            addRenderableWidget(Button.builder(Texts.tr("xpack.settings.open"), b -> minecraft.setScreen(new SettingsScreen(this))).bounds(x, height / 2 + 10, 150, 20).build());
-            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(x + 160, height / 2 + 10, 150, 20).build());
+            addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.open"), b -> minecraft.setScreen(new SettingsScreen(this)), x, height / 2 + 10, 150, 20));
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, height / 2 + 10, 150, 20));
             return;
         }
         int boxY = 40 + summary(core).size() * 10 + 8;
-        message = new MultiLineEditBox(font, x, boxY, 310, 60, Texts.tr("xpack.support.placeholder"), Component.empty());
-        message.setCharacterLimit(MAX_MESSAGE);
-        message.setValue(draft);
-        message.setValueListener(v -> draft = v);
+        message = Widgets.multiLine(font, x, boxY, 310, 60, Texts.tr("xpack.support.placeholder"), MAX_MESSAGE, draft, v -> draft = v);
         addRenderableWidget(message);
-        Button send = Button.builder(Texts.tr(sending ? "xpack.support.sending" : "xpack.support.send"), b -> {
+        Button send = Widgets.button(Texts.tr(sending ? "xpack.support.sending" : "xpack.support.send"), b -> {
             sending = true;
             rebuildWidgets();
-            core.sendSupport(draft, ok -> {
+            core.sendSupportDetailed(draft, outcome -> {
                 sending = false;
-                result = ok ? "xpack.support.sent" : "xpack.support.failed";
+                retryMinutes = core.supportRetryMinutes();
+                result = outcome == XPackCore.SupportOutcome.SENT ? "xpack.support.sent" : outcome == XPackCore.SupportOutcome.RECEIVED_NO_MAIL ? "xpack.support.receivedNoMail"
+                        : outcome == XPackCore.SupportOutcome.RATE_LIMITED ? (retryMinutes > 0 ? "xpack.support.limited" : "xpack.support.limitedNoTime") : "xpack.support.failed";
                 rebuildWidgets();
             });
-        }).bounds(x, boxY + 68, 150, 20).build();
-        send.active = !sending && !"xpack.support.sent".equals(result);
+        }, x, boxY + 68, 150, 20);
+        send.active = !sending && !"xpack.support.sent".equals(result) && !"xpack.support.receivedNoMail".equals(result);
         addRenderableWidget(send);
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(x + 160, boxY + 68, 150, 20).build());
+        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, boxY + 68, 150, 20));
     }
 
     /** Ce qui sera envoyé, en clair. */
@@ -68,7 +68,7 @@ public final class SupportScreen extends Screen {
         for (JsonElement d : r.getAsJsonArray("detections")) {
             JsonObject o = d.getAsJsonObject();
             String detail = o.has("detail") ? " (" + o.get("detail").getAsString() + ")" : "";
-            lines.add(Component.literal("• " + o.get("reason").getAsString() + detail).withStyle(ChatFormatting.WHITE));
+            lines.add(Game.literal("• " + o.get("reason").getAsString() + detail).withStyle(ChatFormatting.WHITE));
         }
         JsonObject m = r.has("modpack") ? r.getAsJsonObject("modpack") : new JsonObject();
         String pack = m.has("name") ? m.get("name").getAsString() : m.has("source") ? m.get("source").getAsString() : "?";
@@ -77,23 +77,23 @@ public final class SupportScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Compat.background(this, g, mouseX, mouseY, partialTick);
+    public void render(Gfx g, int mouseX, int mouseY, float partialTick) {
+        background(g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawCenteredString(font, title, width / 2, 15, 0xFFFFFF);
+        g.centered(font, title, width / 2, 15, 0xFFFFFF);
         XPackCore core = XPackClient.core();
         if (core == null || !core.canContactSupport()) {
-            g.drawCenteredString(font, Texts.tr("xpack.support.needLink"), width / 2, height / 2 - 10, 0xFFD24A);
+            g.centered(font, Texts.tr("xpack.support.needLink"), width / 2, height / 2 - 10, 0xFFD24A);
             return;
         }
         int y = 40;
         for (Component line : summary(core)) {
-            g.drawString(font, line, width / 2 - 155, y, 0xFFFFFF);
+            g.text(font, line, width / 2 - 155, y, 0xFFFFFF);
             y += 10;
         }
         if (result != null) {
-            int color = result.equals("xpack.support.sent") ? 0x55FF55 : 0xFF5555;
-            g.drawCenteredString(font, Texts.tr(result), width / 2, message.getY() + 94, color);
+            int color = result.equals("xpack.support.sent") ? 0x55FF55 : result.equals("xpack.support.receivedNoMail") ? 0xFFFF55 : 0xFF5555;
+            g.centered(font, Texts.tr(result, retryMinutes), width / 2, Widgets.y(message) + 94, color);
         }
     }
 

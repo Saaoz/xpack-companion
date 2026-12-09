@@ -150,6 +150,20 @@ public final class SettingsScreen extends LegacyGuiScreen {
         switch (button.id) {
             case SENDING:
                 boolean on = !(Boolean.TRUE.equals(c.consented) && c.enabled);
+                // Couper l'envoi dans un monde comptabilisé est définitif pour ce monde : on demande d'abord.
+                // Affiché tout de suite, pas par LegacyUi.ask : sa file ne passe qu'une fois tous les écrans fermés,
+                // la question n'apparaissait qu'après la fermeture du menu.
+                if (!on && core.sendingOffStopsWorld()) {
+                    mc.displayGuiScreen(new PromptScreen(Lang.tr("xpack.settings.sendingOffTitle"), LegacyUi.text(Lang.tr("xpack.settings.sendingOffConfirm")),
+                            I18n.format("gui.yes"), I18n.format("gui.no"), true, ok -> {
+                                if (ok) {
+                                    c.enabled = false;
+                                    core.saveConfig();
+                                }
+                                mc.displayGuiScreen(this);
+                            }));
+                    return;
+                }
                 if (on) core.setConsent(true);
                 c.enabled = on;
                 core.saveConfig();

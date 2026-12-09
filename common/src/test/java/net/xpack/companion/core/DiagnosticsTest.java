@@ -58,4 +58,9 @@ class DiagnosticsTest {
         assertTrue(r.found().isEmpty());
         assertTrue(Files.readString(r.folder().resolve("LISEZMOI.txt")).contains("(aucun)"));
     }
+
+    @Test
+    void commitDuJarNEstJamaisVide() {
+        assertFalse(Diagnostics.buildCommit().isEmpty());
+    }
 }

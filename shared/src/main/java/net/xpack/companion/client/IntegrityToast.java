@@ -1,8 +1,6 @@
 package net.xpack.companion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.world.item.ItemStack;
 import net.xpack.companion.core.ToastLayout;
@@ -13,15 +11,15 @@ import net.xpack.companion.core.ToastLayout;
  * page : {@link ToastLayout#alert}. Reste {@link #DISPLAY_MS} ms pour laisser le temps de lire et de
  * réagir ; la phrase complète reste dans le chat. Les toasts ne sont pas cliquables, d'où la touche.
  */
-final class IntegrityToast implements Toast {
+final class IntegrityToast extends XToast {
     static final long DISPLAY_MS = ToastLayout.ALERT_MS;
 
     private final ToastLayout.Toast layout;
     private final ItemStack icon;
 
     /** {@code flaggedKey} : la phrase du chat ({@code xpack.flagged.*}), dont la version courte va dans le toast. */
-    IntegrityToast(String flaggedKey, Object[] args, String keyName) {
-        this.layout = ToastLayout.alert(flaggedKey, args, keyName, ToastStyle.TR, ToastStyle.width(Minecraft.getInstance().font));
+    IntegrityToast(String flaggedKey, Object[] args) {
+        this.layout = ToastLayout.alert(flaggedKey, args, ToastStyle.TR, ToastStyle.width(Minecraft.getInstance().font));
         this.icon = ToastStyle.stack(layout.icon);
     }
 
@@ -36,7 +34,7 @@ final class IntegrityToast implements Toast {
     }
 
     @Override
-    public Visibility render(GuiGraphics g, ToastComponent toasts, long timeSinceLastVisible) {
+    public Visibility render(Gfx g, ToastComponent toasts, long timeSinceLastVisible) {
         return ToastStyle.draw(g, toasts.getMinecraft().font, layout, icon, timeSinceLastVisible, Compat.toastTime(toasts, layout.durationMs));
     }
 }

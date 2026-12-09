@@ -76,6 +76,15 @@ class ModpackDetectorTest {
     }
 
     @Test
+    void prendLeNomDuModpackInstalleEtPasCeluiDeLInstance() throws IOException {
+        Files.writeString(instance.resolve("minecraftinstance.json"),
+                "{\"name\":\"All the Mods 10 - ATM10 (1)\",\"installedModpack\":{\"name\":\"All the Mods 10 - ATM10\",\"addonID\":925200}}");
+        assertEquals("All the Mods 10 - ATM10", ModpackDetector.detect(instance, List.of()).name());
+        Files.writeString(instance.resolve("minecraftinstance.json"), "{\"name\":\"Mon pack\",\"installedModpack\":{\"addonID\":925200}}");
+        assertEquals("Mon pack", ModpackDetector.detect(instance, List.of()).name(), "repli : ancien fichier sans le nom du modpack");
+    }
+
+    @Test
     void litUnManifestCurseForge() throws IOException {
         Files.writeString(instance.resolve("manifest.json"), "{\"manifestType\":\"minecraftModpack\",\"projectID\":42,\"name\":\"Pack\",\"version\":\"2\"}");
         var info = ModpackDetector.detect(instance, List.of());

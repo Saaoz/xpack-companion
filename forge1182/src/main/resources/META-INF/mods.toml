@@ -1,0 +1,31 @@
+modLoader = "javafml"
+loaderVersion = "[39,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/Saaoz/xpack-companion/issues"
+
+[[mods]]
+modId = "xpack"
+version = "${version}"
+displayName = "XPack Companion"
+logoFile = "xpack_logo.png"
+description = "Suit tes succès de modpacks sur XPack. Mod client optionnel : aucun modpack n'a besoin de le déclarer."
+authors = "XPack"
+displayURL = "https://xpack.saaoz.fr"
+# Client uniquement : un serveur sans le mod accepte le joueur, et inversement (aussi déclaré dans XPackForge,
+# pour les versions de Forge 39 qui ne lisent pas encore cette clé).
+displayTest = "IGNORE_ALL_VERSION"
+
+# Forge 1.18.1 (39.x) et 1.18.2 (40.x) : compilé contre 39.0.0, 39.1.2, 40.0.0 et 40.3.12 (voir DEVELOPPEMENT.md).
+[[dependencies.xpack]]
+modId = "forge"
+mandatory = true
+versionRange = "[39,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.xpack]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.18.1,1.18.3)"
+ordering = "NONE"
+side = "CLIENT"

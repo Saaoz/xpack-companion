@@ -22,10 +22,10 @@ public final class Texts {
     private Texts() {}
 
     public static MutableComponent tr(String key, Object... args) {
-        if (Language.getInstance().has(key)) return Component.translatable(key, args);
+        if (Language.getInstance().has(key)) return Game.translatableKey(key, args);
         String lang = Minecraft.getInstance().options == null ? "en_us" : Minecraft.getInstance().options.languageCode;
         String text = bundled(lang).getOrDefault(key, bundled("en_us").get(key));
-        return text == null ? Component.translatable(key, args) : Component.translatableWithFallback(key, text, args);
+        return text == null ? Game.translatableKey(key, args) : Game.translatable(key, text, args);
     }
 
     private static Map<String, String> bundled(String lang) {
@@ -33,7 +33,7 @@ public final class Texts {
             Map<String, String> out = new HashMap<>();
             try (InputStream in = Texts.class.getResourceAsStream("/assets/xpack/lang/" + l + ".json")) {
                 if (in != null) {
-                    JsonObject json = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                    JsonObject json = net.xpack.companion.core.J8.parseJson(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
                     json.entrySet().forEach(e -> out.put(e.getKey(), e.getValue().getAsString()));
                 }
             } catch (Exception ignored) {

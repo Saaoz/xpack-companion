@@ -92,7 +92,7 @@ public final class XPackEvents {
         /**
          * Le monde est suivi ou ne l'est plus. {@link WorldTracking#reason} : {@code "joined"} (entrée dans
          * le monde), {@code "practice"} (monde de test), {@code "flagged"} (monde signalé, il ne compte
-         * plus), {@code "left"} (sortie du monde).
+         * plus), {@code "stopped"} (envoi coupé dans ce monde : il ne compte plus, définitivement), {@code "left"} (sortie du monde).
          */
         default void onWorldTracking(WorldTracking e) {
         }

@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Équivalents des API de Java 9 à 17 utilisées par le cœur, pour qu'il tourne en Java 8 (Minecraft
@@ -64,6 +66,28 @@ public final class J8 {
 
     public static boolean isBlank(String s) {
         return s.trim().isEmpty();
+    }
+
+    /** {@code String.strip()} (Java 11) : retire les blancs Unicode ({@link Character#isWhitespace(int)}), pas seulement ceux ≤ U+0020 comme {@code trim}. */
+    public static String strip(String s) {
+        int start = 0;
+        int end = s.length();
+        while (start < end) {
+            int cp = s.codePointAt(start);
+            if (!Character.isWhitespace(cp)) break;
+            start += Character.charCount(cp);
+        }
+        while (end > start) {
+            int cp = s.codePointBefore(end);
+            if (!Character.isWhitespace(cp)) break;
+            end -= Character.charCount(cp);
+        }
+        return s.substring(start, end);
+    }
+
+    /** {@code Stream.toList()} (Java 16) : liste non modifiable, valeurs {@code null} acceptées. */
+    public static <T> List<T> toList(Stream<? extends T> stream) {
+        return Collections.unmodifiableList(stream.collect(Collectors.<T>toList()));
     }
 
     public static List<String> lines(String s) {

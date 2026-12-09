@@ -10,7 +10,7 @@ import net.xpack.companion.core.Ui;
 
 /** Affichage en jeu : écran d'alerte, toasts et messages système. */
 final class MinecraftUi implements Ui {
-    private static final Component PREFIX = Component.literal("[XPack] ").withStyle(ChatFormatting.GREEN);
+    private static final Component PREFIX = Game.literal("[XPack] ").withStyle(ChatFormatting.GREEN);
 
     @Override
     public void showCheatWarning(String command, Runnable onContinue) {
@@ -74,7 +74,7 @@ final class MinecraftUi implements Ui {
     public void integrityAlert(String translationKey, Object... args) {
         SmokeTest.log("alert " + translationKey);
         MutableComponent reason = Texts.tr(translationKey, args);
-        XPackToasts.alert(new IntegrityToast(translationKey, args, XPackClient.supportKeyName())); // après les toasts du jeu
+        XPackToasts.alert(new IntegrityToast(translationKey, args)); // après les toasts du jeu
         // Même message dans le chat, avec un lien cliquable : il reste lisible après le toast.
         MutableComponent link = Texts.tr("xpack.alert.supportLink").withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/xpack support"))
@@ -87,17 +87,25 @@ final class MinecraftUi implements Ui {
     public void presenceReport(boolean selfLinked, java.util.List<net.xpack.companion.core.Presence.Player> players) {
         say(Texts.tr(selfLinked ? "xpack.check.title" : "xpack.check.title_unlinked"));
         for (net.xpack.companion.core.Presence.Player p : players) {
-            String key = switch (p.status()) {
-                case LINKED -> "xpack.check.linked";
-                case INSTALLED -> "xpack.check.installed";
-                case UNKNOWN -> "xpack.check.unknown";
-            };
-            net.minecraft.ChatFormatting color = switch (p.status()) {
-                case LINKED -> net.minecraft.ChatFormatting.GREEN;
-                case INSTALLED -> net.minecraft.ChatFormatting.YELLOW;
-                case UNKNOWN -> net.minecraft.ChatFormatting.RED;
-            };
-            line(Component.literal("  " + p.name() + " — ").append(Texts.tr(key)).withStyle(color));
+            String key;
+            net.minecraft.ChatFormatting color;
+            switch (p.status()) {
+                case LINKED:
+                    key = "xpack.check.linked";
+                    color = net.minecraft.ChatFormatting.GREEN;
+                    break;
+                case INSTALLED:
+                    key = "xpack.check.installed";
+                    color = net.minecraft.ChatFormatting.YELLOW;
+                    break;
+                case UNKNOWN:
+                    key = "xpack.check.unknown";
+                    color = net.minecraft.ChatFormatting.RED;
+                    break;
+                default:
+                    throw new IllegalStateException(String.valueOf(p.status()));
+            }
+            line(Game.literal("  " + p.name() + " — ").append(Texts.tr(key)).withStyle(color));
         }
         if (players.stream().anyMatch(p -> p.status() != net.xpack.companion.core.Presence.Status.LINKED)) say(Texts.tr("xpack.check.hint"));
     }
@@ -113,7 +121,7 @@ final class MinecraftUi implements Ui {
     }
 
     static void say(Component message) {
-        line(Component.empty().append(PREFIX).append(message));
+        line(Game.empty().append(PREFIX).append(message));
     }
 
     /** Ligne de chat sans préfixe (suite d'un message, ex. une commande de l'aide). */

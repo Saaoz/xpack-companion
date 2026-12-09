@@ -1,0 +1,45 @@
+// Point d'entrée Fabric 1.20.1. Même code commun que fabric/ (entrée Fabric et Mod Menu réutilisées
+// telles quelles) ; les appels Minecraft qui diffèrent sont dans shared/src/mc1201. Sans Fabric API.
+apply plugin: "fabric-loom"
+
+base {
+    archivesName = "xpack-companion-fabric-${fabric1201_minecraft_version}"
+}
+
+// Minecraft 1.20.1 tourne sur Java 17.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+
+loom {
+    mixin {
+        defaultRefmapName = "xpack.refmap.json"
+    }
+}
+
+repositories {
+    // Mod Menu : bouton « Réglages » dans la liste des mods (facultatif à l'exécution).
+    maven { url = "https://maven.terraformersmc.com/releases/" }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${fabric1201_minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modCompileOnly("com.terraformersmc:modmenu:${fabric1201_modmenu_version}") { transitive = false }
+}
+
+sourceSets.main {
+    java.srcDirs += ["${rootDir}/fabric/src/main/java", "${rootDir}/common/src/main/java", "${rootDir}/shared/src/main/java", "${rootDir}/shared/src/mc1201/java"]
+    resources.srcDirs += ["${rootDir}/shared/src/main/resources"]
+}
+
+processResources {
+    from("${rootDir}/spec/integrity-rules.json") { into("xpack") }
+    inputs.property("version", project.version)
+    filesMatching("fabric.mod.json") {
+        expand("version": project.version)
+    }
+}
+
+apply from: "${rootDir}/gradle/build-info.gradle"

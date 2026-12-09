@@ -7,6 +7,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.xpack.companion.core.Config;
+import net.xpack.companion.core.J8;
 
 /**
  * Son d'un succès XPack (#59), joué avec son toast. Uniquement des sons du jeu : rien à déclarer
@@ -16,10 +17,38 @@ import net.xpack.companion.core.Config;
  */
 final class XPackSounds {
     /** Sons proposés dans les réglages, dans l'ordre du bouton. */
-    static final List<String> PRESETS = List.of("gourmand", "carillon", "cloche", "fanfare", "off");
-    static final List<String> RARITIES = List.of("commun", "peu_commun", "rare", "epique", "legendaire");
+    static final List<String> PRESETS = J8.listOf("gourmand", "carillon", "cloche", "fanfare", "off");
+    static final List<String> RARITIES = J8.listOf("commun", "peu_commun", "rare", "epique", "legendaire");
 
-    private record Note(long tick, SoundEvent sound, float pitch, float volume) {}
+    private static final class Note {
+        private final long tick;
+        private final SoundEvent sound;
+        private final float pitch;
+        private final float volume;
+
+        Note(long tick, SoundEvent sound, float pitch, float volume) {
+            this.tick = tick;
+            this.sound = sound;
+            this.pitch = pitch;
+            this.volume = volume;
+        }
+
+        long tick() {
+            return tick;
+        }
+
+        SoundEvent sound() {
+            return sound;
+        }
+
+        float pitch() {
+            return pitch;
+        }
+
+        float volume() {
+            return volume;
+        }
+    }
 
     /** Accord majeur, en demi-tons au-dessus de la note de base. */
     private static final int[] ARPEGGIO = {0, 4, 7, 12};
@@ -64,25 +93,28 @@ final class XPackSounds {
         int rank = Math.max(0, RARITIES.indexOf(rarity));
         pending.clear(); // un nouveau son remplace celui en cours
         switch (preset) {
-            case "gourmand" -> {
+            case "gourmand": {
                 long t = System.currentTimeMillis();
                 combo = t - lastUnlockAt <= COMBO_WINDOW_MS ? Math.min(combo + 1, COMBO_MAX_STEPS) : 0;
                 lastUnlockAt = t;
                 playGourmand(volumePercent, rarity, combo, false);
+                break;
             }
-            case "cloche" -> {
-                SoundEvent bell = SoundEvents.NOTE_BLOCK_BELL.value();
+            case "cloche": {
+                SoundEvent bell = Game.noteBell();
                 for (int i = 0; i <= Math.min(rank, 3); i++) note(i * NOTE_GAP_TICKS * 2, bell, semitones(ARPEGGIO[i] - 5), volume);
                 if (rank == 4) note(8 * NOTE_GAP_TICKS, SoundEvents.BELL_BLOCK, 1.2f, volume * 0.5f);
+                break;
             }
-            case "fanfare" -> {
+            case "fanfare": {
                 if (rank >= 3) note(0, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, rank == 4 ? 1.15f : 1.3f, volume * 0.7f);
                 else note(0, SoundEvents.PLAYER_LEVELUP, 1.1f + rank * 0.15f, volume * 0.6f);
+                break;
             }
-            default -> {
-                SoundEvent chime = SoundEvents.NOTE_BLOCK_CHIME.value();
+            default: {
+                SoundEvent chime = Game.noteChime();
                 for (int i = 0; i <= Math.min(rank, 3); i++) note(i * NOTE_GAP_TICKS, chime, semitones(ARPEGGIO[i]), volume);
-                if (rank == 4) note(4 * NOTE_GAP_TICKS, SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, volume);
+                if (rank == 4) note(4 * NOTE_GAP_TICKS, Game.amethystChime(), 1.5f, volume);
             }
         }
     }
@@ -102,14 +134,14 @@ final class XPackSounds {
         note(0, SoundEvents.EXPERIENCE_ORB_PICKUP, semitones(lift), volume * 0.9f);
         if (burst) {
             note(3, SoundEvents.EXPERIENCE_ORB_PICKUP, semitones(lift + 7), volume * 0.8f);
-            note(6, SoundEvents.AMETHYST_BLOCK_CHIME, 1.3f, volume * 0.7f);
+            note(6, Game.amethystChime(), 1.3f, volume * 0.7f);
             return;
         }
         if (rank >= 1) note(3, SoundEvents.EXPERIENCE_ORB_PICKUP, semitones(lift + 4), volume * 0.8f);
-        if (rank >= 2) note(5, SoundEvents.AMETHYST_BLOCK_CHIME, semitones(lift + 7), volume * 0.8f);
+        if (rank >= 2) note(5, Game.amethystChime(), semitones(lift + 7), volume * 0.8f);
         if (rank >= 3) {
-            note(7, SoundEvents.NOTE_BLOCK_CHIME.value(), semitones(lift + 12), volume);
-            note(9, SoundEvents.AMETHYST_BLOCK_CHIME, semitones(lift + 16), volume * 0.8f);
+            note(7, Game.noteChime(), semitones(lift + 12), volume);
+            note(9, Game.amethystChime(), semitones(lift + 16), volume * 0.8f);
         }
         if (rank == 4) {
             note(8, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.3f, volume * 0.6f);
@@ -127,10 +159,10 @@ final class XPackSounds {
         float volume = Math.min(c.soundVolume, 100) / 100f;
         pending.clear();
         note(0, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, volume * 0.8f);
-        SoundEvent chime = SoundEvents.NOTE_BLOCK_CHIME.value();
+        SoundEvent chime = Game.noteChime();
         int[] run = {0, 4, 7, 12, 16, 19, 24};
         for (int i = 0; i < run.length; i++) note(10 + i * 2L, chime, semitones(run[i] - 12), volume);
-        note(10 + run.length * 2L + 2, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, volume);
+        note(10 + run.length * 2L + 2, Game.amethystChime(), 1.0f, volume);
         note(10 + run.length * 2L + 2, SoundEvents.BELL_BLOCK, 1.5f, volume * 0.4f);
     }
 

@@ -10,10 +10,11 @@ Thanks for your interest! This repository holds the source code of the XPack Com
 |---|---|---|
 | Core unit tests | `./gradlew :common:test` | 21 |
 | Fabric + NeoForge 1.21.1, Forge 1.20.1 | `./gradlew build` | 21 |
+| Forge 1.16.5 | `cd forge1165 && ./gradlew build` | 21 (compiles with `--release 8`) |
 | Forge 1.12.2 | `cd forge1122 && ./gradlew setupDecompWorkspace build` | 8 |
 | Forge 1.7.10 | `cd forge1710 && ./gradlew build` | 25 for Gradle, 8 installed for compiling |
 
-`./gradlew build` does **not** rebuild the 1.12.2 and 1.7.10 jars: they are separate Gradle projects. Details are in [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (French).
+`./gradlew build` does **not** rebuild the 1.16.5, 1.12.2 and 1.7.10 jars: they are separate Gradle projects. Details are in [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (French).
 
 `scripts/test-local.sh` runs all of the above in one go, plus checks that catch what a build does not: missing translation keys (a button would show `xpack.settings.x` as its label), mixin classes named in a `mixins.json` but missing (the game will not start), and leftover merge markers. Add `--jeu` to launch the real client and watch it for a crash, an error, a freeze or an option that cannot be used. On Windows, run it from Git Bash.
 
@@ -28,6 +29,7 @@ These rules protect players (many of them are young) and keep the mod acceptable
 - **Client-side only**: servers and modpacks must never need the mod.
 - **Both languages**: every player-facing text goes into both `shared/src/main/resources/assets/xpack/lang/en_us.json` and `fr_fr.json`.
 - A wrong name in a required mixin crashes the game at startup: say on which loaders you tested in game.
+- **Shared code is Java 8**: `common/`, `shared/src/main` and every `shared/src/mcXXXX` layer are also compiled for Minecraft 1.16.5 (Java 8). No `record`, `var`, `switch` with `->`, `instanceof` with a variable, text blocks, `List.of`, `Stream.toList`, `String.strip`… Use the helpers in `common/…/core/J8.java` (`J8.listOf`, `J8.toList`, `J8.strip`…). The Forge 1.16.5 build fails if Java 9+ code slips in.
 
 ## Pull requests
 
@@ -60,10 +62,11 @@ Merci de ton intérêt ! Ce dépôt contient le code source du mod client XPack 
 |---|---|---|
 | Tests du cœur | `./gradlew :common:test` | 21 |
 | Fabric + NeoForge 1.21.1, Forge 1.20.1 | `./gradlew build` | 21 |
+| Forge 1.16.5 | `cd forge1165 && ./gradlew build` | 21 (compile en `--release 8`) |
 | Forge 1.12.2 | `cd forge1122 && ./gradlew setupDecompWorkspace build` | 8 |
 | Forge 1.7.10 | `cd forge1710 && ./gradlew build` | 25 pour Gradle, 8 installé pour compiler |
 
-`./gradlew build` ne reconstruit **pas** les jars 1.12.2 et 1.7.10 : ce sont des projets Gradle à part. Tous les détails sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
+`./gradlew build` ne reconstruit **pas** les jars 1.16.5, 1.12.2 et 1.7.10 : ce sont des projets Gradle à part. Tous les détails sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
 
 `scripts/test-local.sh` enchaîne tout ce qui précède, plus ce qu'une compilation ne voit pas : clés de langue manquantes (le bouton afficherait `xpack.settings.x` au lieu de son libellé), classe de mixin citée par un `mixins.json` mais inexistante (le jeu ne démarre pas), marqueurs de fusion oubliés. Avec `--jeu`, il lance le vrai client et le surveille : crash, erreur, gel, option inutilisable. Sous Windows, le lancer depuis Git Bash.
 
@@ -78,6 +81,7 @@ Elles protègent les joueurs (dont beaucoup sont jeunes) et gardent le mod accep
 - **Client uniquement** : ni les serveurs ni les modpacks ne doivent avoir besoin du mod.
 - **Les deux langues** : chaque texte affiché aux joueurs va dans `shared/src/main/resources/assets/xpack/lang/fr_fr.json` et `en_us.json`.
 - Un mixin obligatoire au nom faux fait planter le jeu au démarrage : indique sur quels loaders tu as testé en jeu.
+- **Code partagé = Java 8** : `common/`, `shared/src/main` et chaque couche `shared/src/mcXXXX` sont aussi compilés pour Minecraft 1.16.5 (Java 8). Pas de `record`, de `var`, de `switch` avec `->`, d’`instanceof` avec variable, de bloc de texte, de `List.of`, de `Stream.toList`, de `String.strip`… : utiliser les équivalents de `common/…/core/J8.java` (`J8.listOf`, `J8.toList`, `J8.strip`…). Le build Forge 1.16.5 échoue si du Java 9+ s’y glisse.
 
 ## Pull requests
 

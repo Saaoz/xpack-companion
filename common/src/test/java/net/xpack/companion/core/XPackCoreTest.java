@@ -252,6 +252,16 @@ class XPackCoreTest {
     }
 
     @Test
+    void ignoreLeReglageSupportKeyDUnAncienFichier() throws Exception {
+        // #45 : la touche de l'alerte n'existe plus ; un config/xpack.json qui la contient encore doit se charger sans erreur.
+        Files.write(dir.resolve("touche.json"), "{\"enabled\":false,\"supportKey\":\"key.keyboard.k\",\"toasts\":false}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Config loaded = Config.load(dir.resolve("touche.json"));
+        assertFalse(loaded.toasts, "les autres réglages sont lus");
+        loaded.save(dir.resolve("touche.json"));
+        assertFalse(readFile("touche.json").contains("supportKey"), "le champ disparaît au prochain enregistrement");
+    }
+
+    @Test
     void lieSonCompteDepuisLesReglagesSansEtreEnJeu() {
         api.reply(201, "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5}")
                 .reply(200, "{\"token\":\"jeton-mod\",\"playerId\":\"acc_1\"}");
@@ -948,6 +958,45 @@ class XPackCoreTest {
     }
 
     @Test
+    void leSupportDistingueEnvoiTransmisEtEnregistreSansEmail() {
+        linkedAndJoined();
+        List<XPackCore.SupportOutcome> out = new ArrayList<>();
+        api.reply(201, "{\"id\":\"sup_1\",\"mailed\":true}");
+        core.sendSupportDetailed("a", out::add);
+        api.reply(201, "{\"id\":\"sup_2\",\"mailed\":false}");
+        core.sendSupportDetailed("b", out::add);
+        api.reply(500, "{}");
+        core.sendSupportDetailed("c", out::add);
+        assertEquals(List.of(XPackCore.SupportOutcome.SENT, XPackCore.SupportOutcome.RECEIVED_NO_MAIL, XPackCore.SupportOutcome.FAILED), out);
+    }
+
+    @Test
+    void laLimiteHoraireDuSupportEstDistinguee() {
+        linkedAndJoined();
+        List<XPackCore.SupportOutcome> out = new ArrayList<>();
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":1500}");
+        core.sendSupportDetailed("a", out::add);
+        assertEquals(25, core.supportRetryMinutes(), "1500 s = 25 min");
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":61}");
+        core.sendSupportDetailed("b", out::add);
+        assertEquals(2, core.supportRetryMinutes(), "arrondi au-dessus");
+        api.reply(429, "{\"error\":\"too_many_reports\"}");
+        core.sendSupportDetailed("c", out::add);
+        assertEquals(0, core.supportRetryMinutes(), "sans retryAfter : durée inconnue");
+        api.reply(429, "{\"error\":\"rate_limited\",\"retryAfter\":30}");
+        core.sendSupportDetailed("d", out::add);
+        api.reply(0, "{}");
+        core.sendSupportDetailed("e", out::add);
+        assertEquals(List.of(XPackCore.SupportOutcome.RATE_LIMITED, XPackCore.SupportOutcome.RATE_LIMITED, XPackCore.SupportOutcome.RATE_LIMITED,
+                XPackCore.SupportOutcome.FAILED, XPackCore.SupportOutcome.FAILED), out, "seule too_many_reports est une limite ; le reste garde le texte générique");
+        assertEquals(0, core.supportRetryMinutes());
+        List<Boolean> legacy = new ArrayList<>();
+        api.reply(429, "{\"error\":\"too_many_reports\",\"retryAfter\":10}");
+        core.sendSupport("f", legacy::add);
+        assertEquals(List.of(false), legacy, "sendSupport : toujours « pas envoyé »");
+    }
+
+    @Test
     void sansCompteLieLeSupportNePeutPasRepondre() {
         core.onJoinWorld(world());
         assertFalse(core.canContactSupport());
@@ -1443,4 +1492,211 @@ class XPackCoreTest {
         assertEquals("tp", XPackCore.commandWord("tp Alex 10 64 -20"));
         assertEquals("gamemode", XPackCore.commandWord("  /gamemode creative"));
     }
+    JsonObject pauseEvent() {
+        if (api.last("/events") == null) return null;
+        for (var e : sentEvents()) {
+            JsonObject o = e.getAsJsonObject();
+            if (o.get("type").getAsString().equals("tracking_paused")) return o;
+        }
+        return null;
+    }
+
+    @Test
+    void signaleLaCoupureDuSuiviALaReprise() {
+        linkedAndJoined();
+        core.setPlaytime(1_000);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        config.enabled = false;
+        core.saveConfig(); // le joueur coupe l'envoi en pleine partie
+        assertTrue(ui.notices.contains("xpack.tracking.paused_noted"), "le joueur est prévenu que la coupure sera notée");
+        clock.millis += 20_000;
+        core.setPlaytime(1_400);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_400), 1_400);
+        config.enabled = true;
+        core.saveConfig();
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_500), 1_500);
+        clock.millis += 60_000;
+        core.tick();
+        JsonObject pause = pauseEvent();
+        assertNotNull(pause, "la coupure part à la reprise, même courte");
+        assertEquals(1_000, pause.get("fromPlaytimeTicks").getAsLong());
+        assertEquals(1_400, pause.get("playtimeTicks").getAsLong(), "la fin de la coupure est la reprise elle-même");
+        assertTrue(ui.notices.contains("xpack.tracking.resumed"), "le joueur est prévenu à la reprise");
+        assertTrue(pause.get("fromAt").getAsString().compareTo(pause.get("at").getAsString()) < 0);
+        // Une seule fois.
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_600), 1_600);
+        clock.millis += 60_000;
+        core.tick();
+        long sent = api.calls.stream().filter(c -> c.path().endsWith("/events"))
+                .flatMap(c -> c.body().getAsJsonArray("events").asList().stream())
+                .filter(e -> e.getAsJsonObject().get("type").getAsString().equals("tracking_paused")).count();
+        assertEquals(1, sent);
+    }
+
+    @Test
+    void laCoupureSurvitALaSortieDuMonde() {
+        linkedAndJoined();
+        core.setPlaytime(1_000);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        config.enabled = false;
+        core.saveConfig();
+        core.onLeaveWorld();
+        config.enabled = true;
+        core.saveConfig(); // réactivé depuis l'écran titre
+        api.reply(201, SESSION);
+        core.onJoinWorld(world());
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 3_000), 3_000);
+        clock.millis += 60_000;
+        core.tick();
+        JsonObject pause = pauseEvent();
+        assertNotNull(pause);
+        assertEquals(1_000, pause.get("fromPlaytimeTicks").getAsLong());
+    }
+
+    @Test
+    void couperLEnvoiArreteLeMondeDefinitivement() {
+        linkedAndJoined();
+        core.setPlaytime(1_000);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        clock.millis += 60_000;
+        core.tick();
+        assertEquals(XPackCore.Status.COUNTED, core.status());
+        assertTrue(core.sendingOffStopsWorld(), "monde comptabilisé : les réglages demandent confirmation");
+        config.enabled = false;
+        core.saveConfig();
+        assertFalse(core.sendingOffStopsWorld(), "déjà arrêté : plus de confirmation");
+        config.enabled = true;
+        core.saveConfig();
+        assertEquals(XPackCore.Status.TRACKING_STOPPED, core.status(), "réactiver ne fait pas reprendre le compte");
+        // Toujours arrêté après être sorti puis revenu dans le monde.
+        core.onLeaveWorld();
+        api.reply(201, SESSION);
+        core.onJoinWorld(world());
+        assertEquals(XPackCore.Status.TRACKING_STOPPED, core.status());
+        assertFalse(core.sendingOffStopsWorld());
+        // Une deuxième coupure ne reprévient pas : le monde est déjà arrêté.
+        ui.notices.clear();
+        config.enabled = false;
+        core.saveConfig();
+        assertFalse(ui.notices.contains("xpack.tracking.paused_noted"));
+    }
+
+    @Test
+    void ouvrirUnMondeAvecLEnvoiCoupeLArreteAussi() {
+        linkedAndJoined();
+        core.onLeaveWorld();
+        config.enabled = false;
+        core.saveConfig(); // coupé depuis l'écran titre
+        assertFalse(ui.notices.contains("xpack.tracking.paused_noted"), "hors d'un monde : rien à prévenir");
+        core.onJoinWorld(world());
+        assertTrue(ui.notices.contains("xpack.tracking.paused_noted"), "le joueur est prévenu à l'entrée");
+        config.enabled = true;
+        api.reply(201, SESSION);
+        core.saveConfig();
+        assertEquals(XPackCore.Status.TRACKING_STOPPED, core.status());
+    }
+
+    @Test
+    void mondeDeTestPasDeConfirmation() {
+        linkedAndJoined();
+        core.markWorldPractice();
+        assertFalse(core.sendingOffStopsWorld());
+    }
+
+    @Test
+    void envoiJamaisCoupeRienASignaler() {
+        linkedAndJoined();
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        core.saveConfig();
+        clock.millis += 60_000;
+        core.tick();
+        assertNull(pauseEvent());
+        assertFalse(ui.notices.contains("xpack.tracking.paused_noted"));
+        assertFalse(ui.notices.contains("xpack.tracking.resumed"));
+    }
+
+    List<JsonObject> allSentEvents() {
+        List<JsonObject> out = new ArrayList<>();
+        api.calls.stream().filter(c -> c.path().endsWith("/events"))
+                .forEach(c -> c.body().getAsJsonArray("events").forEach(e -> out.add(e.getAsJsonObject())));
+        return out;
+    }
+
+    JsonObject sentAdvancement(String key) {
+        for (JsonObject o : allSentEvents()) {
+            if (o.get("type").getAsString().equals("advancement") && o.get("key").getAsString().equals(key)) return o;
+        }
+        return null;
+    }
+
+    @Test
+    void ceQuiEstObtenuPendantLaCoupurePartMarqueEtNeCompteRien() {
+        linkedAndJoined();
+        core.setPlaytime(1_000);
+        core.onAdvancements(List.of("minecraft:story/root"), true, 1_000);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        config.enabled = false;
+        core.saveConfig();
+        core.onAdvancements(List.of("minecraft:story/root", "minecraft:story/smelt_iron"), false, 1_200);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_300), 1_300);
+        clock.millis += 20_000;
+        config.enabled = true;
+        core.saveConfig();
+        assertTrue(ui.notices.contains("xpack.tracking.resumed"));
+        // Après la reprise : un progrès vu en direct, normal.
+        core.onAdvancements(List.of("minecraft:story/smelt_iron", "minecraft:story/mine_stone"), false, 1_500);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_600), 1_600);
+        clock.millis += 60_000;
+        core.tick();
+
+        JsonObject iron = sentAdvancement("minecraft:story/smelt_iron");
+        assertNotNull(iron);
+        assertTrue(iron.get("snapshot").getAsBoolean(), "aucune version de l'API ne compte un instantané");
+        assertTrue(iron.get("duringPause").getAsBoolean());
+        JsonObject stone = sentAdvancement("minecraft:story/mine_stone");
+        assertFalse(stone.has("snapshot"));
+        assertFalse(stone.has("duringPause"));
+        // Une seule fois : le progrès de la coupure n'est pas renvoyé « en direct » après la reprise.
+        assertEquals(1, allSentEvents().stream().filter(o -> o.has("key") && o.get("key").getAsString().equals("minecraft:story/smelt_iron")).count());
+        for (JsonObject o : allSentEvents()) {
+            if (!o.get("type").getAsString().equals("stat")) continue;
+            long ticks = o.get("playtimeTicks").getAsLong();
+            assertEquals(ticks == 1_300, o.has("duringPause"), "seul le relevé de la coupure est marqué : " + o);
+        }
+    }
+
+    @Test
+    void lesObjetsDeValeurApparusPendantLaCoupurePartentALaReprise() {
+        linkedAndJoined();
+        core.setQuestRewards(java.util.Set.of("minecraft:pig_spawn_egg"));
+        var none = new ItemArrivals.Context(null, false);
+        core.onInventory(Map.of("minecraft:diamond_block", 1), none, 100);
+        config.enabled = false;
+        core.saveConfig();
+        core.onInventory(Map.of("minecraft:diamond_block", 1, "minecraft:dirt", 64), none, 120); // début de la coupure
+        core.onInventory(Map.of("minecraft:diamond_block", 9, "minecraft:dirt", 64, "minecraft:pig_spawn_egg", 1), none, 140);
+        config.enabled = true;
+        core.saveConfig();
+        core.onInventory(Map.of("minecraft:diamond_block", 9, "minecraft:dirt", 64, "minecraft:pig_spawn_egg", 1), none, 160);
+        core.onInventory(Map.of("minecraft:diamond_block", 9, "minecraft:dirt", 64, "minecraft:pig_spawn_egg", 1), none, 180);
+        clock.millis += 60_000;
+        core.tick();
+        List<JsonObject> items = new ArrayList<>();
+        for (JsonObject o : allSentEvents()) if (o.get("type").getAsString().equals("item")) items.add(o);
+        assertEquals(2, items.size(), "la terre n'est pas un objet de valeur ; rien n'est compté deux fois : " + items);
+        for (JsonObject o : items) assertEquals("pause", o.get("via").getAsString());
+        JsonObject diamonds = items.stream().filter(o -> o.get("key").getAsString().equals("minecraft:diamond_block")).findFirst().orElseThrow();
+        assertEquals(8, diamonds.get("value").getAsInt());
+        JsonObject egg = items.stream().filter(o -> o.get("key").getAsString().equals("minecraft:pig_spawn_egg")).findFirst().orElseThrow();
+        assertTrue(egg.get("quest").getAsBoolean());
+    }
+
+    @Test
+    void laDureeDeLaCoupureEstEnMinutesDeJeu() {
+        assertEquals(1, XPackCore.pauseMinutes(0));
+        assertEquals(1, XPackCore.pauseMinutes(400));
+        assertEquals(1, XPackCore.pauseMinutes(1_200));
+        assertEquals(3, XPackCore.pauseMinutes(2_500));
+    }
+
 }

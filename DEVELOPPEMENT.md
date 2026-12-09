@@ -9,8 +9,12 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | Loader | Minecraft | Jar |
 |---|---|---|
 | Fabric (sans Fabric API) | 1.21.1 | `fabric/build/libs/xpack-companion-fabric-1.21.1-<version>.jar` |
+| Fabric (sans Fabric API) | 1.20 et 1.20.1 (Java 17) | `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar` |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
+| Forge | 1.19.2 (Java 17) | `forge1192/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
+| Forge | 1.18.2 et 1.18.1 (Java 17) | `forge1182/build/libs/xpack-companion-forge-1.18.2-<version>.jar` (remappé) ; voir « Portages Forge » |
+| Forge | 1.16.5 (Java 8) | `forge1165/build/libs/xpack-companion-forge-1.16.5-<version>.jar` (projet à part, Architectury Loom : `cd forge1165 && ./gradlew build`) ; voir « Portages Forge » |
 
 ## Un jar, deux loaders : Forge et NeoForge 1.20.1 (#21)
 
@@ -29,7 +33,7 @@ Un mixin obligatoire dont le point d'injection ne correspond plus fait planter l
 - **Liaison du compte** (#34) : uniquement depuis les réglages (menu pause → ⚙, ou `/xpack settings`, aussi au menu principal). Le code s'y affiche avec **Ouvrir le site** (`/link?code=…` prérempli, le site demande « Lier le compte Minecraft *Steve* ? ») et **Copier le code**. Dans le chat, un seul rappel par lancement (« lie ton compte via ⚙ »), jamais de code ni de lien. Un code expiré n'est pas relancé tout seul.
 - **Mondes de test** : un monde que le mod découvre en créatif (ou en spectateur, ou créé en mode créatif) est un monde de test. Le joueur peut aussi en déclarer un depuis les réglages. Dans ces mondes, **rien n'est envoyé et rien n'est signalé** : ni succès, ni pénalité. C'est définitif pour le monde concerné, et les autres mondes ne changent pas. En revanche, un monde déjà suivi qui passe en créatif reste suivi et devient « signalé ».
 - **Bouton ⚙ dans le menu pause** : réglages, liaison, déliaison, monde de test, contacter le support.
-- **Détection automatique sans blocage** : créatif, spectateur, invulnérabilité (le vol n'est pas détecté), mod interdit. Une notification reste 20 s : « Ce monde n'est plus comptabilisé », avec la raison et **[K] Contacter le support** (touche réglable avec `supportKey`). Le même message s'affiche dans le chat, avec un lien cliquable. Les commandes de triche gardent leur écran de confirmation.
+- **Détection automatique sans blocage** : créatif, spectateur, invulnérabilité (le vol n'est pas détecté), mod interdit. Une notification reste 20 s : « Ce monde n'est plus comptabilisé », avec la raison et le renvoi vers le support (plus de touche dédiée depuis #45 : K est prise par trop de mods ; un ancien `supportKey` dans `config/xpack.json` est ignoré). Le même message s'affiche dans le chat, avec un lien cliquable. Les commandes de triche gardent leur écran de confirmation.
 - **Support** : le joueur voit ce qui part (détections, modpack, versions, liste des mods ; jamais le chat, le journal du jeu ni ses fichiers) et ajoute un message. La demande arrive par e-mail à l'équipe, et la réponse va à l'e-mail du compte XPack. Il faut un compte lié.
 
 ### Commandes (dans le chat, traitées par le mod, jamais envoyées au serveur)
@@ -43,7 +47,7 @@ Un mixin obligatoire dont le point d'injection ne correspond plus fait planter l
 | `/xpack` ou `/xpack help` | Aide : une ligne par commande, cliquable. Les commandes sont proposées en suggestion pendant la saisie, comme celles des autres mods (ajoutées à l'arbre de commandes du client) |
 - **Les progrès du modpack sont les succès** (#80) : le mod envoie l'arbre des progrès tel que le jeu l'affiche (titres et descriptions du jeu et des mods, dans la langue du joueur). En solo, c'est l'arbre complet (progrès cachés compris) ; en multijoueur, ce que le serveur a rendu visible. Points : progrès 5, objectif 10, défi 25.
 - **Progrès en temps réel** (#35) : lus dans les paquets que le serveur envoie au client, donc aussi sur un serveur distant sans mod. Le premier paquet (état complet) est envoyé comme « instantané », non vérifié.
-- **Speedrun** (désactivé par défaut) : option à activer dans les réglages (bouton « Speedrun… ») ou par `/xpack speedrun`. Tant qu'elle est désactivée, le mod n'affiche aucun chrono, n'écoute aucune touche et ne lance aucune run. Une fois activée, un nouveau monde en solo démarre le chrono selon le mode choisi (tout auto, fin auto, début auto, tout manuel) ; un monde déjà ouvert n'est pas concerné. Seule la run « tout auto » peut être classée ; les autres sont des chronos libres, exportables (JSON, CSV, LiveSplit, texte pour speedrun.com).
+- **Speedrun** (désactivé par défaut) : option à activer dans les réglages (bouton « Speedrun… ») ou par `/xpack speedrun`. Tant qu'elle est désactivée, le mod n'affiche aucun chrono, n'écoute aucune touche et ne lance aucune run. Une fois activée, un nouveau monde en solo démarre le chrono selon le mode choisi (tout auto, fin auto, début auto, tout manuel) ; un monde déjà ouvert n'est pas concerné. Un chrono retrouvé à l'entrée d'un monde (tous modes) reste en pause et repart au premier déplacement, une fois le terrain chargé ; les ticks de l'écran de chargement ne comptent jamais ; l'état est sauvegardé toutes les 30 s (écriture hors du fil du jeu) en plus de la sortie du monde. Seule la run « tout auto » peut être classée ; les autres sont des chronos libres, exportables (JSON, CSV, LiveSplit, texte pour speedrun.com).
 - **Statistiques** (#36) : demandées au serveur toutes les 60 s, seulement celles utilisées par les succès du modpack.
 - **File d'envoi** (#37) : lots toutes les 5 s, reprise en cas de coupure, événements non envoyés sauvegardés dans le monde.
 - **Identification du modpack** (#38) : `modrinth.index.json`, `minecraftinstance.json` (CurseForge), `manifest.json`, sinon empreinte de la liste de mods.
@@ -62,8 +66,12 @@ common/    Logique pure Java, sans Minecraft : règles, intégrité, file, API, 
 shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mixins, écrans, toasts.
            src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 (dont Compat.java : les quelques appels qui changent)
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
+fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus bas. Réutilise les sources de fabric/ et shared/src/mc1201.
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
+forge1192/ Point d'entrée Forge 1.19.2 (même outil). Son code Minecraft propre est dans shared/src/mc1192 (voir « Portages Forge »).
+forge1182/ Point d'entrée Forge 1.18.1 et 1.18.2 (même outil). Code Minecraft propre : shared/src/mc1182.
+forge1165/ Point d'entrée Forge 1.16.5 : projet Gradle à part (Architectury Loom, compilé en --release 8). Code Minecraft propre : shared/src/mc1165.
 legacy/    Code commun des ports 1.12.2 et 1.7.10 (Java 8, package net.xpack.companion.legacy) : écrans, textes, affichage, suggestions du chat.
            Compilé par chacun des deux projets (srcDir dans leur build.gradle). Ce qui dépend de l'API du jeu passe par deux classes
            qui existent sous le même nom dans chaque port : `Platform` (pont vers Client/Sounds/Toasts) et `LegacyGuiScreen` (base des écrans).
@@ -78,9 +86,12 @@ Les règles anti-triche viennent de `spec/integrity-rules.json`, le même fichie
 ./gradlew :common:test          # tests unitaires du cœur
 ./gradlew build                 # jars Fabric et NeoForge (1.21.1) et Forge (1.20.1)
 ./gradlew :forge:build          # jar Forge 1.20.1 seul (Windows : .\gradlew.bat :forge:build)
+./gradlew :forge1192:build      # jar Forge 1.19.2 seul (aussi construit par ./gradlew build)
+./gradlew :forge1182:build      # jar Forge 1.18.2 (et 1.18.1) seul
+cd forge1165 && ./gradlew build   # jar Forge 1.16.5 (projet à part, pas construit par ./gradlew build)
 ```
 
-> **Attention : `./gradlew build` ne construit pas 1.12.2 ni 1.7.10.** `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun des deux dossiers.
+> **Attention : `./gradlew build` ne construit pas 1.16.5, 1.12.2 ni 1.7.10.** `forge1165/`, `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun de ces dossiers. Le plus simple : `scripts/jars-de-test.sh` (voir « Jars de test »).
 
 ### Série de tests locale
 
@@ -94,7 +105,7 @@ scripts/test-local.sh --jeu-seul # uniquement la partie en jeu
 
 Sous Windows, la lancer depuis Git Bash.
 
-La passe rapide cherche les **erreurs** avant qu'elles n'arrivent en jeu : marqueurs de fusion oubliés, clés de langue absentes d'une des deux langues ou citées par le code sans traduction (le bouton afficherait `xpack.settings.x` au lieu de son libellé), classes de mixin citées par un `mixins.json` mais inexistantes (le jeu ne démarre pas), tests unitaires du cœur, puis compilation des cinq cibles. Les portages 1.12.2 et 1.7.10 sont ignorés avec un avertissement si les JDK qu'ils exigent (8 et 25) sont absents de la machine.
+La passe rapide cherche les **erreurs** avant qu'elles n'arrivent en jeu : marqueurs de fusion oubliés, clés de langue absentes d'une des deux langues ou citées par le code sans traduction (le bouton afficherait `xpack.settings.x` au lieu de son libellé), classes de mixin citées par un `mixins.json` mais inexistantes (le jeu ne démarre pas), tests unitaires du cœur, puis compilation de toutes les cibles (dont Forge 1.16.5, garde-fou du code partagé en Java 8). Les portages 1.12.2 et 1.7.10 sont ignorés avec un avertissement si les JDK qu'ils exigent (8 et 25) sont absents de la machine.
 
 La passe `--jeu` lance `:fabric:runSmoke` et surveille le journal :
 
@@ -106,6 +117,18 @@ La passe `--jeu` lance `:fabric:runSmoke` et surveille le journal :
 | **Option inutilisable** | à la fin du scénario, `SmokeTest` ouvre les écrans réglages, support, équipe et speedrun et vérifie chaque option : libellé traduit, taille non nulle, position dans l'écran, et, pour les boutons à valeurs, que les presser ne lève pas d'exception. Les boutons simples ne sont pas pressés : certains délient le compte ou ouvrent le navigateur |
 
 Le premier lancement a besoin du réseau (le jeu télécharge ses ressources). Tout est écrit dans `scripts/.sortie/`, ignoré par git.
+
+### Jars de test : un dossier par commit (#43)
+
+**`scripts/test-local.sh` ne fait que compiler** : il ne refabrique pas les jars de `*/build/libs/`, qui peuvent donc dater d'un autre commit. Pour fabriquer les jars à donner aux testeurs :
+
+```bash
+scripts/jars-de-test.sh
+```
+
+Il lance `./gradlew build` à la racine (Fabric 1.21.1 et 1.20.1, NeoForge 1.21.1, Forge 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8) et `forge1710` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
+
+Le commit est écrit dans chaque jar au build (`gradle/build-info.gradle`, appliqué par chaque loader : ressource `xpack/build-info.properties`, y compris en 1.12.2 et 1.7.10) et `/xpack diagnostic` l'affiche (« Commit : … ») et l'écrit dans le résumé du dossier produit. Le testeur compare avec le commit demandé. Un build sans git (archive) n'échoue pas : le commit vaut « inconnu ».
 
 ### Test de bout en bout
 
@@ -138,7 +161,6 @@ Le workflow `.github/workflows/runtime-test.yml` ([MC-Runtime-Test](https://gith
 | `eventsApi` | API d'événements locale pour les autres mods (`false` par défaut ; voir « API d'événements » plus bas). Se règle à la main dans le fichier |
 | `sound` | Son des succès : `gourmand` (défaut), `carillon`, `cloche`, `fanfare` ou `off` |
 | `soundVolume` | Volume de ce son, de 0 à 100 (défaut 80), en plus du volume général du jeu |
-| `supportKey` | Touche qui ouvre le support pendant une alerte (`key.keyboard.k` par défaut ; J est pris par JourneyMap) |
 
 Ces réglages sont aussi modifiables en jeu : bouton **⚙** du menu pause, bouton **Configurer** de la liste des mods sur NeoForge, ou Mod Menu sur Fabric (facultatif).
 
@@ -179,6 +201,53 @@ Le jeton de liaison **n'est pas** dans `config/xpack.json`. Le dossier `config/`
 Un jeton laissé dans `config/xpack.json` par une ancienne version est déplacé automatiquement au démarrage.
 
 L'état multijoueur (identifiant de monde et événements en attente, un `<empreinte>.json` par serveur) est rangé dans le dossier `servers/` **à côté** de `credentials.json`, pas dans `config/xpack/servers/` (qui voyageait avec les exports). Les anciens fichiers sont déplacés une fois au démarrage (`ServerStore`). `/xpack diagnostic` ne copie des fichiers JSON du lanceur que des listes de champs (`ModpackDetector.WHITELIST` + `Diagnostics.EXTRA_KEYS`).
+
+## Portages Forge : 1.19.2, puis 1.18.2, 1.16.5 et 1.21.1 (décision du 06/12/2026, #22)
+
+Chaque nouveau portage part du précédent : 1.19.2 (fait, #24) → 1.18.2 (fait, #23) → 1.16.5 (fait, #22). Forge 1.21.1 viendra après.
+
+**Une version = un sous-projet Gradle** nommé `forgeXXXX` (`forge1192`, `forge1182`, `forge1165`…), pas de montage multi-versions (préprocesseur, Stonecutter…) : chaque jar se construit et se lit comme les autres.
+- Il ne contient que ce qui est propre au loader : `build.gradle`, `XPackForge` et `XPackForgeClient` (paquet `net.xpack.companion.forgeXXXX`), `META-INF/mods.toml`, `pack.mcmeta`, `xpack.mixins.json` et `xpack.optional.mixins.json`. Ses versions sont dans le `gradle.properties` racine (`forgeXXXX_minecraft_version`, `forgeXXXX_version`).
+- **Dans le build racine** (`include` dans `settings.gradle`) quand ModDevGradle « legacyforge » le permet, c'est-à-dire Forge 1.17 à 1.20.1 : 1.19.2 et 1.18.2. Java 17, `options.release = 17`.
+- **Projet à part** (comme `forge1122/`, avec son wrapper) quand l'outil n'entre pas dans le build racine : 1.16.5 (ModDevGradle ne descend pas sous la 1.17 ; Architectury Loom, compilé en Java 8 : voir plus bas). Pour Forge 1.21.1, essayer d'abord le build racine ; projet à part si le plugin entre en conflit avec ModDevGradle.
+- Réutilisé tel quel : `common/` (Java 8), tout `shared/src/main` (écrans, toasts, sons, commandes, anti-triche, speedrun, mixins), `shared/src/main/resources` (langues), `spec/integrity-rules.json`. Aucune donnée nouvelle n'est envoyée : le code qui envoie est le même.
+
+**Couches de code Minecraft.** `shared/src/main` est écrit pour Minecraft 1.20 et plus. Ce qui change d'une version à l'autre passe par quelques classes « charnières » : `Gfx` (dessin), `XScreen` (base des écrans), `XToast` (base des toasts), `Widgets` (boutons, bulles d'aide, champs), `Game` (registres, commande envoyée, sons, texte de secours), `Compat`, `ItemIcons` (rendu des icônes hors écran) et les mixins.
+- Un portage plus ancien a son dossier `shared/src/mcXXXX/java` dont chaque fichier **remplace** celui du même chemin dans les couches suivantes. C'est la liste `couches` de son `build.gradle` : 1.19.2 = `["mc1192", "mc1201", "main"]` (`mc1201` apporte ce que la 1.19.2 partage avec la 1.20.1) ; 1.18.2 = `["mc1182", "mc1192", "mc1201", "main"]` ; 1.16.5 = `["mc1165", "mc1182", "mc1192", "mc1201", "main"]`. On ne met donc dans `mc1182` que ce qui diffère de la 1.19.2.
+- Règle : ne remplacer que les charnières, `Compat` et les mixins. Si un écran ou une classe de `shared/src/main` ne compile pas sur une version, ajouter une méthode à une charnière (version 1.20+ dans `main`, même comportement qu'avant) et l'appeler, plutôt que copier le fichier : un écran copié, c'est chaque correction à faire deux fois.
+- Les mixins propres à une version (cible ou signature différente) vont dans `mcXXXX/…/mixin/` sous le même nom ; un mixin en plus est ajouté au `xpack.mixins.json` du sous-projet (ex. `LocalPlayerMixin` en 1.19.2, obligatoire comme les commandes de `ClientPacketListenerMixin` en 1.20.1).
+- Un changement de `shared/src/main` se vérifie avec `./gradlew build`, qui construit aussi les portages du build racine.
+
+**Code partagé = Java 8 (décision du 06/12/2026, pour la 1.16.5).** `common/`, `shared/src/main` et toutes les couches `shared/src/mcXXXX` sont écrits en Java 8 (syntaxe et API), comme `common/` l’était déjà : pas de `record`, de `var`, de `switch` en flèche ou en expression, d’`instanceof` avec variable, de bloc de texte, ni d’API Java 9+ (`List.of`/`Set.of`/`Map.of`, `List.copyOf`, `Stream.toList`, `String.strip`/`isBlank`/`repeat`, `Optional.isEmpty`, `HexFormat`, `Files.readString`/`writeString`…). Les équivalents exacts sont dans `common/…/core/J8.java` (`J8.listOf`, `J8.copyOf`, `J8.toList`, `J8.strip`, `J8.hex`, `J8.readString`/`writeString`, `J8.parseJson` pour le Gson 2.8.0 de la 1.16.5). Un `record` privé devient une petite classe finale (champs finaux + accesseurs du même nom). Les sous-projets récents gardent `release 17`/`21` : seule la source doit rester compatible. Pas de Jabel ni de rétroportage. Le contrôle : le build de `forge1165` compile tout ce code en Java 8, et `./gradlew build` le reste sur les autres versions.
+
+**CI.** `.github/workflows/portages-forge.yml`, à part de « Build » et « Runtime test » (qui excluent `-x :forgeXXXX:build`), seulement si `common/`, `shared/`, `spec/`, un dossier `forgeXXXX/` ou les fichiers Gradle changent : construction du jar, puis le même scénario sans écran que « Runtime test » (MC-Runtime-Test, `XPACK SMOKE OK`). Ajouter une version : une ligne dans chaque matrice, son dossier dans les chemins, et `-x :forgeXXXX:build` dans `build.yml` et `runtime-test.yml` (un projet à part : `dir` et `task` dans la matrice de construction, sans `-x`, comme `forge1165`). `scripts/test-local.sh` compile aussi les portages du build racine et `forge1165`. La publication (workflow « Publish », `CONTRIBUTING.md`) n'inclut pas encore ces jars : à ajouter quand le propriétaire les aura testés en jeu.
+
+**Ce qui a changé pour la 1.19.2** (contenu de `shared/src/mc1192`), utile pour les suivantes :
+- dessin par `PoseStack` et `GuiComponent` (pas de `GuiGraphics`) ; les déplacements des toasts et du chrono passent par la pile model-view (`RenderSystem.getModelViewStack()`), comme les toasts du jeu ; `ItemRenderer.renderAndDecorateFakeItem` pour les objets ;
+- `new Button(x, y, l, h, texte, action[, OnTooltip])` (pas de `Button.builder` ni de `Tooltip`) ; pas d'`EditBox.setHint` (les cases d'étapes du speedrun n'ont pas de texte d'aide) ; `AbstractWidget.x` / `.y` publics ;
+- `Registry.ITEM` (pas `BuiltInRegistries`), `SoundEvents.NOTE_BLOCK_*` sans `.value()`, pas de `Component.translatableWithFallback` ni de `ConfirmLinkScreen.confirmLinkNow`, `Minecraft.hasSingleplayerServer()` ;
+- commandes : `LocalPlayer.commandSigned(String, Component)` (chat) et `commandUnsigned(String)` (F3+F4, liens cliquables) au lieu de `ClientPacketListener.sendCommand` / `sendUnsignedCommand` ;
+- icônes : `com.mojang.math.Matrix4f`, repère de l'interface à -2000 (comme `GameRenderer`).
+- `mods.toml` : `loaderVersion` et `forge` en `[43,)`, Minecraft `[1.19.2,1.19.3)`. Le build officiel est sur Forge 43.5.2 ; vérifié sans lancer le jeu qu'il compile aussi contre la toute première, 43.0.0 (`./gradlew :forge1192:compileJava -Pforge1192_version=1.19.2-43.0.0`). 1.19 et 1.19.1 ne sont pas couvertes (signature des commandes différente, très peu de modpacks).
+
+**Pour la 1.18.2 (#23)** : copier `forge1192/` en `forge1182/` (paquet, `archivesName`, versions Forge 40.x dans `gradle.properties`, `pack_format` 8, `mods.toml` en `[40,)` et la plage Minecraft retenue), couches `["mc1182", "mc1192", "mc1201", "main"]`, ajouter le projet à `settings.gradle`, aux matrices de `portages-forge.yml`, à `test-local.sh` et aux `-x`. Puis compiler et traiter chaque erreur par une charnière. À prévoir : `Component.literal/translatable/empty` n'existent pas encore (`TextComponent`, `TranslatableComponent`) : passer les appels de `main` par des méthodes de `Game` ; pas de signature des messages (commande envoyée par le chat, `LocalPlayer.chat("/…")`, mixin à adapter) ; vérifier si 1.18.1 peut partager le jar (même contrôle de compilation que ci-dessus).
+
+**Ce qui a changé pour la 1.18.2** (fait, #23 ; `forge1182/` + `shared/src/mc1182`, qui ne contient que ce qui diffère de la 1.19.2), utile pour la 1.16.5 :
+- **Un jar pour 1.18.1 et 1.18.2** : `mods.toml` en `[39,)` pour Forge et `[1.18.1,1.18.3)` pour Minecraft. Vérifié sans lancer le jeu : `./gradlew :forge1182:compileJava -Pforge1182_version=<v> -Pforge1182_minecraft_version=<mc>` passe avec `1.18.1-39.0.0`, `1.18.1-39.1.2`, `1.18.2-40.0.0` et `1.18.2-40.3.12` (build officiel). Le contrôle a fait trouver une API absente de la 1.18.1 : `com.mojang.logging.LogUtils` (SmokeTest utilise maintenant `LogManager` de Log4j, présent partout). Même contrôle à refaire après toute modification de `shared/`.
+- **Textes** : pas de `Component.literal` / `empty` / `translatable`. Tout `shared/src/main` passe par `Game.literal`, `Game.empty()` et `Game.translatableKey` (1.20+ : les mêmes appels qu'avant ; 1.18.2 : `TextComponent` / `TranslatableComponent`). Ne plus écrire `Component.literal(…)` dans `main`.
+- **Commandes** : ni signature ni `commandSigned` : le chat, F3+F4, F3+N et les liens cliquables passent tous par `LocalPlayer.chat(String)`, avec le « / ». `LocalPlayerMixin` (obligatoire) retire le « / », traite `/xpack …`, applique l'alerte anti-triche, et renvoie la commande confirmée par `chat("/…")`. Un message sans « / » n'est pas touché. `Game.sendCommand` envoie par la même voie ; `Game.runServerCommand` (serveur intégré, test seulement) remplace `performPrefixedCommand` par `performCommand`.
+- **Widgets** : pas de `MultiLineEditBox` (1.19) : `Widgets.multiLine` (nouvelle charnière) donne en 1.18.2 un champ sur une ligne (limite de 2000 caractères conservée, pas de texte d'aide). `XScreen.rebuildWidgets()` est défini par la couche (absent de `Screen` avant la 1.19). Forge : `ConfigGuiHandler.ConfigGuiFactory` à la place de `ConfigScreenHandler`.
+- Le reste (dessin par `PoseStack`, `new Button`, `Registry.ITEM`, `Matrix4f`, toasts) est identique à la 1.19.2 et hérité de `mc1192` (Compat, Gfx, ItemIcons, XToast, trois mixins) ; `pack_format` 8.
+
+**Ce qui a changé pour la 1.16.5** (fait, #22 ; `forge1165/` + `shared/src/mc1165`, qui ne contient que ce qui diffère de la 1.18.2) :
+- **Outil : Architectury Loom, pas ForgeGradle.** ForgeGradle 5 applique bien les mappings officiels en 1.16.5, mais seulement aux champs et méthodes : les classes gardent leurs noms MCP (`net.minecraft.client.gui.screen.Screen`, `MatrixStack`…), ce qui interdit de réutiliser `shared/`. Architectury Loom (mode Forge, `gradle.properties` du dossier : `loom.platform=forge`) applique les mappings de Mojang en entier, remappe le jar en noms SRG pour Forge et écrit le refmap des mixins. Projet à part (Gradle 8.14, son wrapper) : le plugin n'entre pas dans le build racine à côté de Fabric Loom et de ModDevGradle. Il lit `mod_version`, `forge1165_version` et `forge1165_minecraft_version` dans le `gradle.properties` racine (pas de quatrième `mod_version`).
+- **Garde-fou Java 8** : tout (`common/`, les couches, le point d'entrée) est compilé en `--release 8`. Avec le JDK courant (21) : pas besoin d'installer un JDK 8 pour construire.
+- **`mods.toml`** : `loaderVersion` et `forge` en `[36,)`, Minecraft `[1.16.5]`. Pas de clé `displayTest` (Forge 36 ne la lit pas) : `XPackForge` déclare `ExtensionPoint.DISPLAYTEST` (`FMLNetworkConstants.IGNORESERVERONLY`). Bouton « Config » : `ExtensionPoint.CONFIGGUIFACTORY`. `pack_format` 6. Vérifié sans lancer le jeu : `cd forge1165 && ./gradlew compileJava -Pforge1165_version=1.16.5-36.0.0` passe, comme le build officiel sur 36.2.42 ; Forge fournit Mixin dès 36.0.0 (0.8.2 ; 0.8.4 en 36.2.42). 1.16.4 et avant (Forge 35) ne sont pas couvertes.
+- **Écrans** : pas d'`addRenderableWidget` (1.17) : `XScreen.addRenderableWidget` (couche) appelle `addButton` ; `PauseScreenMixin` a sa version (`addButton`). Pas de `CycleButton` (1.17) : nouvelles charnières `Widgets.onOff` et `Widgets.cycle` (1.17+ : `CycleButton`, comme avant), plus `Widgets.isCycle` / `pressCycle` pour `SmokeTest` ; en 1.16.5, `Widgets.Cycle` reproduit l'affichage (« libellé : valeur », textes du jeu `options.generic_value`, `options.on`/`off`) et les gestes (clic, Maj+clic, molette).
+- **Dessin** : pas de pile « model-view » : `Gfx.push/pop/translate/scale` passent par `RenderSystem.pushMatrix/translatef/scalef`, comme les toasts du jeu en 1.16.5. `ItemIcons` : `RenderTarget` (pas de `TextureTarget`) et projection orthographique par `RenderSystem.ortho`.
+- **Jeu** : nouvelles charnières `Game.inventory`, `Game.abilities`, `Game.carried` (champs du joueur en 1.16.5), `Game.screenshot` (autre signature de `Screenshot.grab`), `Game.amethystChime` (pas d'améthyste avant la 1.17 : le carillon des blocs musicaux le remplace dans les sons « gourmand » et « carillon » : seule différence audible). `Style.withColor(TextColor.fromRgb(…))` au lieu de `withColor(int)` (1.17), et constantes de touches `GLFW.GLFW_KEY_*` au lieu de `InputConstants.KEY_*` (1.17) : mêmes valeurs partout.
+- Hérité tel quel de la 1.18.2 (`mc1182`, puis `mc1192`, `mc1201`) : textes (`TextComponent`), commandes par `LocalPlayer.chat` (`LocalPlayerMixin`), toasts, `Compat`, les autres mixins (cibles vérifiées par le refmap généré : toutes trouvées en 1.16.5).
+- **Probablement sans effet en 1.16.5** : la détection des modes triche de JEI/REI/EMI/FTB Quests (#49) cherche les classes des versions 1.20+ de ces mods ; leurs versions 1.16.5 ont d'autres noms, donc rien n'est détecté (pas d'erreur, la question n'est simplement pas posée). À adapter si besoin.
 
 ## Portage 1.12.2 (Forge) — en cours (#173)
 
@@ -223,3 +292,12 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 - Textes, sons, badge du menu pause, réglages, support, `/xpack` avec complétion et suggestions : comme en 1.12.2.
 - **Pas encore fait** : écran Équipe, mode triche de JEI/FTB Quests, suivi des blocs minés (x-ray).
 - **Pas encore testé dans un vrai client 1.7.10** : le jar compile et se construit, mais aucune partie n'a été jouée.
+
+## Fabric 1.20.1 (#25)
+
+**Décision : second sous-projet `fabric1201/`**, pas un choix de version dans `fabric/`. Minecraft, mappings, Java (17 contre 21), cible des mixins et refmap diffèrent ; un interrupteur de version dans `fabric/` alourdirait le build principal et risquerait de casser le jar 1.21.1. Comme `forge/`, le projet est dans `settings.gradle` et dans `./gradlew build`.
+
+- Aucune source dupliquée : `fabric1201/build.gradle` compile `fabric/src/main/java` (entrée Fabric et Mod Menu), `common`, `shared/src/main` et `shared/src/mc1201` (les mêmes mixins et `Compat` que Forge 1.20.1). Seuls `fabric.mod.json` et les deux `*.mixins.json` (niveau Java 17, comme ceux de Forge) sont propres au projet.
+- Jar : `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar`. Mod Menu 7.2.2 (`fabric1201_modmenu_version`) ; sans Fabric API.
+- `fabric.mod.json` déclare `minecraft >=1.20 <1.20.2` (1.20 et 1.20.1 : correctif sans changement de code ni de mappings des cibles de mixin), `java >=17`.
+- Non vérifié en jeu (client 1.20 et 1.20.1, écran titre, monde, Mod Menu, toasts, bouton du menu pause) : à faire par le propriétaire.

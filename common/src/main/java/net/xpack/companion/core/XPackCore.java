@@ -39,7 +39,7 @@ public final class XPackCore {
      * {@code PRACTICE} : monde de test (créatif dès le départ, ou choisi par le joueur). Rien n'y est
      * envoyé et rien n'y est signalé : pour XPack, ce monde n'existe pas.
      */
-    public enum Status { DISABLED, UNLINKED, OFFLINE, COUNTED, NOT_COUNTED, PRACTICE, STARTED_LATE }
+    public enum Status { DISABLED, UNLINKED, OFFLINE, COUNTED, NOT_COUNTED, PRACTICE, STARTED_LATE, TRACKING_STOPPED }
 
     /** Liaison en cours (#34). {@code userCode} reste null tant que le serveur n'a pas répondu. */
     public static final class LinkState {
@@ -434,7 +434,88 @@ public final class XPackCore {
     /** Réglages modifiés depuis l'écran du mod : sauvegardés aussitôt. */
     public void saveConfig() {
         config.save(configFile);
+        notePause(true);
         if (tracking() && token != null) openSession();
+    }
+
+    // ---- Suivi coupé en cours de partie (décisions du propriétaire, 07/12/2026 puis 09/12/2026)
+    /** Début de la coupure du suivi dans ce monde (horodatage ISO), gardé avec le monde ; null sans coupure. */
+    private String trackingPausedAt;
+    /**
+     * Début de la première coupure de l'envoi dans ce monde (ISO), gardé avec le monde ; null si l'envoi n'y a jamais été
+     * coupé. Définitif : à partir de là, plus rien de ce monde ne compte sur XPack, même après réactivation.
+     */
+    private String trackingStoppedAt;
+    /** Temps de jeu (ticks) au début de la coupure. */
+    private long trackingPausedTicks;
+    /**
+     * Objets de valeur de l'inventaire au début de la coupure (objet → nombre), gardés avec le monde ; null tant que
+     * l'inventaire n'a pas été relevé pendant la coupure. Comparés à la reprise : ce qui est apparu part en `item`
+     * avec {@code via: "pause"}. Une information pour les modérateurs (fermes, coffres l'expliquent souvent).
+     */
+    private Map<String, Integer> pauseInventory;
+
+    /**
+     * Couper l'envoi reste permis (décision du 09/12/2026), mais c'est définitif pour le monde : à partir du début
+     * de la coupure, plus rien de ce monde ne compte, même après réactivation (le serveur l'applique aussi, à partir de
+     * l'événement {@code tracking_paused}). Ce n'est pas un signalement de triche. Les réglages demandent confirmation
+     * avant ({@link #sendingOffStopsWorld()}) ; un monde ouvert avec l'envoi déjà coupé suit la même règle. La coupure
+     * part à la reprise, quelle que soit sa durée ; son début est gardé avec le monde (quitter la partie ne l'efface pas).
+     * Ce qui est obtenu pendant la coupure est envoyé marqué ({@code duringPause}) et ne compte pas (#294).
+     */
+    private void notePause(boolean fromSettings) {
+        if (world == null || practice || !Boolean.TRUE.equals(config.consented) || uuidMismatch) return;
+        if (!config.enabled) {
+            if (trackingPausedAt != null) return;
+            trackingPausedAt = now();
+            trackingPausedTicks = playtimeFloor();
+            boolean first = trackingStoppedAt == null;
+            if (first) {
+                trackingStoppedAt = trackingPausedAt;
+                invalidateRanked("tracking_off");
+            }
+            saveWorld();
+            if (first) {
+                ui.notify("xpack.tracking.paused_noted");
+                XPackEvents.dispatch(l -> l.onWorldTracking(new XPackEvents.WorldTracking(false, "stopped")));
+            }
+        } else if (trackingPausedAt != null) {
+            reportPause(playtimeFloor());
+        }
+    }
+
+    /**
+     * Couper l'envoi maintenant arrêterait définitivement le compte de ce monde : les réglages demandent alors
+     * confirmation. Faux hors d'un monde, dans un monde de test, déjà arrêté, signalé ou commencé sans le mod.
+     */
+    public boolean sendingOffStopsWorld() {
+        return tracking() && trackingStoppedAt == null && !integrity.isFlagged() && !startedLate;
+    }
+
+    /** Coupure du suivi en cours dans ce monde (envoi pas encore réactivé). */
+    private boolean pausedNow() {
+        return world != null && !practice && trackingPausedAt != null;
+    }
+
+    /**
+     * Événement `tracking_paused`, envoyé au moment même de la reprise : de quand (et de quel temps de jeu) à maintenant.
+     * Le joueur est prévenu que ce qu'il a obtenu pendant la coupure ne compte pas.
+     */
+    private void reportPause(long playtimeTicks) {
+        JsonObject e = event("tracking_paused", playtimeTicks);
+        long to = e.get("playtimeTicks").getAsLong();
+        long from = Math.min(trackingPausedTicks, to);
+        e.addProperty("fromAt", trackingPausedAt);
+        e.addProperty("fromPlaytimeTicks", from);
+        trackingPausedAt = null;
+        trackingPausedTicks = 0;
+        enqueue(e);
+        ui.notify("xpack.tracking.resumed", pauseMinutes(to - from));
+    }
+
+    /** Durée d'une coupure en minutes de jeu, arrondie à la minute supérieure (au moins 1). */
+    static long pauseMinutes(long ticks) {
+        return Math.max(1, (ticks + 1_199) / 1_200);
     }
 
     public boolean isLinked(String minecraftUuid) {
@@ -574,6 +655,10 @@ public final class XPackCore {
         difficultyWarned = store.difficultyWarned;
         teamReminderDay = store.teamReminderDay;
         playtimeFloor = store.playtime;
+        trackingPausedAt = store.trackingPausedAt;
+        trackingPausedTicks = store.trackingPausedTicks;
+        trackingStoppedAt = store.trackingStoppedAt;
+        pauseInventory = store.pauseInventory;
         questsSavedAt = store.questsSavedAt;
         questsLeftAt = store.leftAt;
         // Le temps de jeu du monde précédent ne doit pas servir de plancher à celui-ci.
@@ -590,6 +675,7 @@ public final class XPackCore {
         }
         integrity.syncFromServer(store.status, store.flaggedAt, null);
         pending.addAll(store.pending);
+        notePause(false); // envoi coupé à l'entrée : coupure dès maintenant ; envoi rétabli : la coupure d'avant part
         saveWorld();
         if (config.consented == null) {
             if (!consentShown) {
@@ -606,8 +692,9 @@ public final class XPackCore {
     /** Entrée dans un monde non « de test » : suivi réel (consentement, envoi activé, monde non signalé), ou signalé déjà. */
     private void announceJoin() {
         boolean flagged = integrity.isFlagged();
-        boolean tracked = tracking() && !flagged;
-        XPackEvents.dispatch(l -> l.onWorldTracking(new XPackEvents.WorldTracking(tracked, flagged ? "flagged" : "joined")));
+        boolean stopped = trackingStoppedAt != null;
+        boolean tracked = tracking() && !flagged && !stopped;
+        XPackEvents.dispatch(l -> l.onWorldTracking(new XPackEvents.WorldTracking(tracked, flagged ? "flagged" : stopped ? "stopped" : "joined")));
     }
 
     /**
@@ -697,6 +784,9 @@ public final class XPackCore {
         uuidMismatch = false;
         token = null;
         practice = false;
+        trackingPausedAt = null;
+        trackingStoppedAt = null;
+        pauseInventory = null;
         cheatsNoticeShown = false;
         startedLate = false;
         ranked = null;
@@ -850,6 +940,9 @@ public final class XPackCore {
      */
     public void onAdvancements(Collection<String> doneIds, boolean initialSync, long playtimeTicks) {
         if (world == null || practice) return;
+        // Suivi coupé (#294) : le progrès est enregistré, mais part comme un instantané (aucune version de l'API ne
+        // le compte) avec la marque de la coupure, et ne fait avancer aucune run de speedrun.
+        boolean paused = !initialSync && pausedNow();
         for (String id : doneIds) {
             if (id.contains(":recipes/")) continue; // les recettes débloquées ne sont pas des succès
             if (!knownAdvancements.add(id) && !initialSync) continue;
@@ -857,12 +950,14 @@ public final class XPackCore {
             // Identifiant déterministe : un progrès n'est obtenu qu'une fois par monde (dédoublonnage serveur).
             e.addProperty("id", "adv-" + shortHash(worldId + "|" + id));
             e.addProperty("key", id);
-            if (initialSync) e.addProperty("snapshot", true);
+            if (initialSync || paused) e.addProperty("snapshot", true);
+            if (paused) e.addProperty("duringPause", true);
             enqueue(e);
-            if (!initialSync) rankedAdvancement(id, playtimeTicks);
+            if (initialSync || paused) continue;
+            rankedAdvancement(id, playtimeTicks);
             // Succès obtenu en jouant : le toast dépend de la réponse du serveur, on n'attend pas les 5 s
             // de l'envoi groupé (#210). Sauf pendant un repli après une erreur réseau.
-            if (!initialSync && backoffMs == FLUSH_INTERVAL_MS) {
+            if (backoffMs == FLUSH_INTERVAL_MS) {
                 flushSoon = true;
                 nextFlushAt = 0;
             }
@@ -872,6 +967,7 @@ public final class XPackCore {
     public void onStats(Map<String, Integer> stats, long playtimeTicks) {
         if (world == null || practice) return;
         miningEvent(stats, playtimeTicks);
+        boolean paused = pausedNow(); // relevés de la coupure (#294) : marqués, ce qu'ils ajoutent ne compte pas
         for (Map.Entry<String, Integer> s : stats.entrySet()) {
             if (!trackedStats.contains(s.getKey())) continue;
             Integer prev = lastStats.put(s.getKey(), s.getValue());
@@ -879,6 +975,7 @@ public final class XPackCore {
             JsonObject e = event("stat", playtimeTicks);
             e.addProperty("key", s.getKey());
             e.addProperty("value", s.getValue());
+            if (paused) e.addProperty("duringPause", true);
             enqueue(e);
         }
     }
@@ -1192,18 +1289,32 @@ public final class XPackCore {
     public void onInventory(Map<String, Integer> inventory, ItemArrivals.Context ctx, long playtimeTicks) {
         if (!tracking()) {
             itemLog.reset();
+            // Début d'une coupure du suivi (#294) : les objets de valeur sont notés (gardés avec le monde, jamais envoyés).
+            if (pausedNow() && pauseInventory == null) {
+                pauseInventory = itemLog.valuableIn(inventory);
+                saveWorld();
+            }
             return;
         }
-        for (ItemArrivals.Arrival a : itemLog.observe(inventory, ctx, clock.millis())) {
-            JsonObject e = event("item", playtimeTicks);
-            e.addProperty("key", a.item());
-            e.addProperty("value", a.count());
-            e.addProperty("via", a.via().name().toLowerCase(java.util.Locale.ROOT));
-            if (a.screen() != null) e.addProperty("screen", a.screen());
-            if (a.nearPlayer()) e.addProperty("nearPlayer", true);
-            if (a.quest()) e.addProperty("quest", true);
-            enqueue(e);
+        if (pauseInventory != null) {
+            // Reprise : ce qui est apparu pendant la coupure part pour les modérateurs, une information seulement.
+            List<ItemArrivals.Arrival> appeared = itemLog.sincePause(pauseInventory, inventory);
+            pauseInventory = null;
+            for (ItemArrivals.Arrival a : appeared) enqueue(itemEvent(a, playtimeTicks));
+            if (appeared.isEmpty()) saveWorld();
         }
+        for (ItemArrivals.Arrival a : itemLog.observe(inventory, ctx, clock.millis())) enqueue(itemEvent(a, playtimeTicks));
+    }
+
+    private JsonObject itemEvent(ItemArrivals.Arrival a, long playtimeTicks) {
+        JsonObject e = event("item", playtimeTicks);
+        e.addProperty("key", a.item());
+        e.addProperty("value", a.count());
+        e.addProperty("via", a.via().name().toLowerCase(java.util.Locale.ROOT));
+        if (a.screen() != null) e.addProperty("screen", a.screen());
+        if (a.nearPlayer()) e.addProperty("nearPlayer", true);
+        if (a.quest()) e.addProperty("quest", true);
+        return e;
     }
 
     // ------------------------------------------------------------------ x-ray (#129)
@@ -1652,14 +1763,58 @@ public final class XPackCore {
 
     /** Envoie la demande ; {@code done} reçoit vrai si le serveur l'a enregistrée. */
     public void sendSupport(String message, Consumer<Boolean> done) {
+        sendSupportDetailed(message, o -> done.accept(o == SupportOutcome.SENT || o == SupportOutcome.RECEIVED_NO_MAIL));
+    }
+
+    /**
+     * Issue d'une demande au support : le serveur peut l'enregistrer sans pouvoir prévenir l'équipe par e-mail,
+     * ou la refuser parce que la limite horaire est atteinte (#46, {@link #supportRetryMinutes()}).
+     */
+    public enum SupportOutcome { FAILED, SENT, RECEIVED_NO_MAIL, RATE_LIMITED }
+
+    /** Secondes données par l'API ({@code retryAfter}) lors de la dernière limite atteinte ; 0 = inconnu. */
+    private int supportRetryAfter;
+
+    /** Minutes à attendre avant de pouvoir renvoyer une demande (arrondi au-dessus, au moins 1) ; 0 si l'API ne l'a pas dit. */
+    public int supportRetryMinutes() {
+        return supportRetryAfter <= 0 ? 0 : Math.max(1, (supportRetryAfter + 59) / 60);
+    }
+
+    /**
+     * Comme {@link #sendSupport}, mais distingue « enregistrée et transmise » de « enregistrée seulement »
+     * (réponse {@code mailed:false} : l'API n'a pas pu prévenir l'équipe par e-mail ; le message est bien en base).
+     */
+    public void sendSupportDetailed(String message, Consumer<SupportOutcome> done) {
         if (!canContactSupport()) {
-            done.accept(false);
+            done.accept(SupportOutcome.FAILED);
             return;
         }
         JsonObject body = new JsonObject();
         body.addProperty("message", message == null ? "" : message.trim());
         body.add("report", supportReport());
-        api.supportReport(body, token).thenAcceptAsync(res -> done.accept(res.ok()), mainThread);
+        supportRetryAfter = 0;
+        api.supportReport(body, token).thenAcceptAsync(res -> {
+            if (!res.ok()) {
+                done.accept(supportRateLimited(res) ? SupportOutcome.RATE_LIMITED : SupportOutcome.FAILED);
+                return;
+            }
+            com.google.gson.JsonObject b = res.body();
+            boolean notMailed = b != null && b.has("mailed") && b.get("mailed").isJsonPrimitive() && !b.get("mailed").getAsBoolean();
+            done.accept(notMailed ? SupportOutcome.RECEIVED_NO_MAIL : SupportOutcome.SENT);
+        }, mainThread);
+    }
+
+    /** Vrai pour {@code 429 too_many_reports} ; retient alors {@code retryAfter} (secondes) s'il est là. Une autre erreur reste « échec ». */
+    private boolean supportRateLimited(ApiClient.Response res) {
+        JsonObject b = res.body();
+        if (res.status() != 429 || b == null || !b.has("error") || !b.get("error").isJsonPrimitive()
+                || !"too_many_reports".equals(b.get("error").getAsString())) return false;
+        try {
+            if (b.has("retryAfter") && b.get("retryAfter").isJsonPrimitive()) supportRetryAfter = (int) Math.min(86_400, b.get("retryAfter").getAsLong());
+        } catch (RuntimeException e) {
+            supportRetryAfter = 0; // valeur illisible : texte sans durée
+        }
+        return true;
     }
 
     private boolean flag(WorldIntegrity.Reason reason, String detail) {
@@ -1764,6 +1919,19 @@ public final class XPackCore {
 
     public RankedRun rankedRun() {
         return ranked;
+    }
+
+    /**
+     * Le joueur coupe l'option speedrun pendant une run classée (choix du propriétaire, 07/12/2026) :
+     * la run est abandonnée. Rien n'est envoyé ; le serveur garde un départ sans fin, comme pour un
+     * monde quitté en cours de run. Ce monde ne pourra plus en démarrer une (une seule chance par monde).
+     */
+    public boolean abandonRankedRun() {
+        if (ranked == null) return false;
+        ranked = null;
+        rankedMayStart = false;
+        if (world != null) saveWorld();
+        return true;
     }
 
     public long rankedIgtTicks() {
@@ -2034,6 +2202,7 @@ public final class XPackCore {
     public Status status() {
         if (world != null && practice) return Status.PRACTICE;
         if (!active()) return Status.DISABLED;
+        if (world != null && trackingStoppedAt != null) return Status.TRACKING_STOPPED;
         if (startedLate) return Status.STARTED_LATE;
         if (integrity.isFlagged()) return Status.NOT_COUNTED;
         if (token == null) return Status.UNLINKED;
@@ -2061,6 +2230,10 @@ public final class XPackCore {
         s.questsSavedAt = questsSavedAt;
         s.leftAt = leftAt;
         s.ranked = ranked;
+        s.trackingPausedAt = trackingPausedAt;
+        s.trackingPausedTicks = trackingPausedTicks;
+        s.trackingStoppedAt = trackingStoppedAt;
+        s.pauseInventory = pauseInventory;
         worldWriter.write(world.storeFile(), GSON.toJson(s));
     }
 
@@ -2103,6 +2276,13 @@ public final class XPackCore {
         long leftAt;
         /** Run de speedrun classée de ce monde (#225), ou null. */
         RankedRun ranked;
+        /** Suivi coupé en cours de partie, pas encore signalé : début (ISO) et temps de jeu (ticks). */
+        String trackingPausedAt;
+        long trackingPausedTicks;
+        /** Début de la première coupure de l'envoi : ce monde ne compte plus à partir de là. Jamais effacé. */
+        String trackingStoppedAt;
+        /** Objets de valeur de l'inventaire au début de la coupure (#294), comparés à la reprise. Jamais envoyé tel quel. */
+        Map<String, Integer> pauseInventory;
         List<JsonObject> pending = new ArrayList<>();
         /** Premier passage du mod dans ce monde (aucun fichier). Non sauvegardé. */
         transient boolean fresh;
@@ -2154,7 +2334,21 @@ public final class XPackCore {
             if (playtime < 0) playtime = 0;
             if (questsSavedAt < 0) questsSavedAt = 0;
             if (leftAt < 0) leftAt = 0;
+            if (trackingPausedAt != null && (trackingPausedAt.length() > 64 || !trackingPausedAt.matches("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z"))) trackingPausedAt = null;
+            if (trackingStoppedAt != null && (trackingStoppedAt.length() > 64 || !trackingStoppedAt.matches("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z"))) trackingStoppedAt = null;
+            if (trackingPausedTicks < 0) trackingPausedTicks = 0;
+            if (pauseInventory != null) {
+                Map<String, Integer> kept2 = new HashMap<>();
+                for (Map.Entry<String, Integer> e : pauseInventory.entrySet()) {
+                    if (kept2.size() >= MAX_PAUSE_INVENTORY) break;
+                    if (e.getKey() != null && e.getKey().length() <= 200 && e.getValue() != null && e.getValue() > 0) kept2.put(e.getKey(), e.getValue());
+                }
+                pauseInventory = kept2;
+            }
         }
+
+        /** Objets de valeur différents gardés au début d'une coupure, au plus (un fichier forgé ne doit rien gonfler). */
+        static final int MAX_PAUSE_INVENTORY = 512;
 
     }
 

@@ -3,9 +3,7 @@ package net.xpack.companion.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -21,7 +19,7 @@ import net.xpack.companion.core.XPackCore;
  * (un clic puis la touche voulue), l'affichage à l'écran et le nom des étapes. Les noms s'enregistrent à la
  * fermeture ; un chrono libre n'est jamais vérifié.
  */
-public final class SpeedrunScreen extends Screen {
+public final class SpeedrunScreen extends XScreen {
     private static final int MAX_STEPS = 7;
     private static final int GAP = 22;
     private static final int STEP_GAP = 20;
@@ -53,7 +51,7 @@ public final class SpeedrunScreen extends Screen {
     protected void init() {
         XPackCore core = XPackClient.core();
         if (core == null) {
-            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 - 100, height / 2, 200, 20).build());
+            addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height / 2, 200, 20));
             return;
         }
         SpeedrunClient.load(core);
@@ -61,34 +59,36 @@ public final class SpeedrunScreen extends Screen {
         int left = width / 2 - 160;
         int right = width / 2 + 10;
         boolean enabled = core.config().speedrunEnabled;
-        enableButton = addRenderableWidget(Button.builder(enableLabel(enabled), b -> {
+        enableButton = addRenderableWidget(Widgets.button(enableLabel(enabled), b -> {
             collectSteps(core);
             core.config().speedrunEnabled = !core.config().speedrunEnabled;
             core.saveConfig();
+            // Option coupée en pleine run : le chrono s'arrête et la run est abandonnée (sinon le RTA continuait).
+            if (!core.config().speedrunEnabled) SpeedrunClient.abandon(core);
             rebuildWidgets();
-        }).bounds(left, 24, 150, 16).tooltip(net.minecraft.client.gui.components.Tooltip.create(Texts.tr("xpack.speedrun.enable.hint"))).build());
+        }, left, 24, 150, 16, Texts.tr("xpack.speedrun.enable.hint")));
         // Départ et fin : le menu décide quelles touches sont utiles. La run n'est classée qu'en tout automatique.
         SpeedrunMode mode = SpeedrunMode.parse(core.config().speedrunMode);
-        addRenderableWidget(Button.builder(modeLabel(mode), b -> {
+        addRenderableWidget(Widgets.button(modeLabel(mode), b -> {
             collectSteps(core); // les cases saisies sont gardées avant de reconstruire l'écran
             core.config().speedrunMode = mode.next().id;
             core.saveConfig();
             rebuildWidgets();
-        }).bounds(left, 72, 100, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(Texts.tr("xpack.speedrun.mode.hint." + mode.id))).build());
+        }, left, 72, 100, 20, Texts.tr("xpack.speedrun.mode.hint." + mode.id)));
         boolean hud = core.config().speedrunHud;
-        addRenderableWidget(Button.builder(Component.literal("HUD").withStyle(hud ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED), b -> {
+        addRenderableWidget(Widgets.button(Game.literal("HUD").withStyle(hud ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED), b -> {
             core.config().speedrunHud = !core.config().speedrunHud;
             core.saveConfig();
-            b.setMessage(Component.literal("HUD").withStyle(core.config().speedrunHud ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED));
-        }).bounds(left + 104, 72, 46, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(Texts.tr("xpack.speedrun.hud"))).build());
+            b.setMessage(Game.literal("HUD").withStyle(core.config().speedrunHud ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED));
+        }, left + 104, 72, 46, 20, Texts.tr("xpack.speedrun.hud")));
 
-        toggleButton = addRenderableWidget(Button.builder(toggleLabel(timer), b -> {
+        toggleButton = addRenderableWidget(Widgets.button(toggleLabel(timer), b -> {
             SpeedrunClient.toggle(minecraft);
             b.setMessage(toggleLabel(timer));
-        }).bounds(left, 96, 37, 20).build());
-        addRenderableWidget(Button.builder(Texts.tr("xpack.speedrun.split.button"), b -> SpeedrunClient.split(core)).bounds(left + 38, 96, 37, 20).build());
-        addRenderableWidget(Button.builder(Texts.tr("xpack.speedrun.stop.button"), b -> SpeedrunClient.stop(core)).bounds(left + 76, 96, 37, 20).build());
-        addRenderableWidget(Button.builder(Texts.tr("xpack.speedrun.reset.button"), b -> SpeedrunClient.reset()).bounds(left + 114, 96, 36, 20).build());
+        }, left, 96, 37, 20));
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.speedrun.split.button"), b -> SpeedrunClient.split(core), left + 38, 96, 37, 20));
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.speedrun.stop.button"), b -> SpeedrunClient.stop(core), left + 76, 96, 37, 20));
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.speedrun.reset.button"), b -> SpeedrunClient.reset(), left + 114, 96, 36, 20));
 
         // Touches : départ seulement s'il est manuel, fin seulement si elle est manuelle ; pause, étape et remise à zéro toujours.
         java.util.Arrays.fill(keyButtons, null);
@@ -97,10 +97,10 @@ public final class SpeedrunScreen extends Screen {
             if (slot == 4 && mode.startAuto()) continue;
             if (slot == 2 && mode.endAuto()) continue;
             final int s = slot;
-            keyButtons[slot] = addRenderableWidget(Button.builder(keyLabel(core, slot), b -> {
+            keyButtons[slot] = addRenderableWidget(Widgets.button(keyLabel(core, slot), b -> {
                 capturing = s;
                 refreshKeyLabels(core);
-            }).bounds(left, y, 150, 18).build());
+            }, left, y, 150, 18));
             y += 20;
         }
 
@@ -108,14 +108,14 @@ public final class SpeedrunScreen extends Screen {
         // Un préréglage de modpack reste choisi même si ses catégories ne sont pas (encore) lues : hors ligne, on ne l'efface pas.
         String saved = core.config().speedrunPreset;
         preset = SpeedrunPresets.ids().contains(saved) || SpeedrunCategories.isPackPreset(saved) ? saved : SpeedrunPresets.CUSTOM;
-        presetButton = addRenderableWidget(Button.builder(presetLabel(), b -> cyclePreset()).bounds(right, 36, 150, 20).build());
+        presetButton = addRenderableWidget(Widgets.button(presetLabel(), b -> cyclePreset(), right, 36, 150, 20));
         List<String> steps = core.config().speedrunSteps == null ? new ArrayList<String>() : core.config().speedrunSteps;
         stepBoxes.clear();
         int sy = 80;
         for (int i = 0; i < MAX_STEPS; i++) {
             EditBox box = new EditBox(font, right, sy, 150, 18, Texts.tr("xpack.speedrun.step", i + 1));
             box.setMaxLength(32);
-            box.setHint(Texts.tr("xpack.speedrun.step", i + 1));
+            Widgets.hint(box, Texts.tr("xpack.speedrun.step", i + 1));
             if (i < steps.size()) box.setValue(steps.get(i));
             box.setResponder(v -> {
                 if (!filling && !SpeedrunPresets.CUSTOM.equals(preset)) {
@@ -126,18 +126,18 @@ public final class SpeedrunScreen extends Screen {
             stepBoxes.add(addRenderableWidget(box));
             sy += STEP_GAP;
         }
-        exportButton = addRenderableWidget(Button.builder(Texts.tr("xpack.speedrun.export.button"), b -> SpeedrunClient.export(minecraft, core)).bounds(right, 221, 150, 18).build());
+        exportButton = addRenderableWidget(Widgets.button(Texts.tr("xpack.speedrun.export.button"), b -> SpeedrunClient.export(minecraft, core), right, 221, 150, 18));
         exportButton.active = timer.state() == SpeedrunTimer.State.FINISHED;
-        addRenderableWidget(Button.builder(Texts.tr("xpack.speedrun.hud.open"), b -> {
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.speedrun.hud.open"), b -> {
             collectSteps(core); // les étapes saisies sont gardées avant de changer d'écran
             minecraft.setScreen(new SpeedrunHudScreen(this));
-        }).bounds(width / 2 - 100, height - 28, 98, 20).build());
-        doneButton = addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 + 2, height - 28, 98, 20).build());
+        }, width / 2 - 100, height - 28, 98, 20));
+        doneButton = addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 + 2, height - 28, 98, 20));
         if (enabled) SpeedrunClient.fetchPackCategories(core, null); // catégories du modpack (#222), lecture seule
         // Désactivé : tout est visible mais grisé, sauf le bouton d'activation et « Terminé ».
         if (!enabled) {
             for (net.minecraft.client.gui.components.events.GuiEventListener child : children()) {
-                if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w != enableButton && w != doneButton) w.active = false;
+                if (child instanceof net.minecraft.client.gui.components.AbstractWidget && child != enableButton && child != doneButton) ((net.minecraft.client.gui.components.AbstractWidget) child).active = false;
             }
         }
     }
@@ -176,7 +176,7 @@ public final class SpeedrunScreen extends Screen {
     }
 
     private Component keyLabel(XPackCore core, int slot) {
-        Component key = capturing == slot ? Texts.tr("xpack.speedrun.key.press") : Component.literal(SpeedrunClient.keyName(core.config(), slot));
+        Component key = capturing == slot ? Texts.tr("xpack.speedrun.key.press") : Game.literal(SpeedrunClient.keyName(core.config(), slot));
         return Texts.tr(KEY_LABELS[slot], key);
     }
 
@@ -188,7 +188,7 @@ public final class SpeedrunScreen extends Screen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         XPackCore core = XPackClient.core();
         if (capturing >= 0 && core != null) {
-            if (keyCode != InputConstants.KEY_ESCAPE) SpeedrunClient.bindKey(core, capturing, InputConstants.getKey(keyCode, scanCode).getName());
+            if (keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) SpeedrunClient.bindKey(core, capturing, InputConstants.getKey(keyCode, scanCode).getName());
             capturing = -1;
             refreshKeyLabels(core);
             return true; // Échap annule le réglage sans fermer l'écran
@@ -229,23 +229,23 @@ public final class SpeedrunScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Compat.background(this, g, mouseX, mouseY, partialTick);
+    public void render(Gfx g, int mouseX, int mouseY, float partialTick) {
+        background(g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
-        g.drawCenteredString(font, title, width / 2, 14, 0xFFFFFF);
+        g.centered(font, title, width / 2, 14, 0xFFFFFF);
         XPackCore core = XPackClient.core();
         if (core == null) return;
         SpeedrunTimer timer = SpeedrunClient.timer();
         int left = width / 2 - 160;
         int right = width / 2 + 10;
-        g.drawString(font, Texts.tr("xpack.speedrun.mode"), left, 62, 0xAAAAAA);
-        g.drawString(font, "IGT " + SpeedrunTimer.format(timer.igtMs()), left, 45, 0xFFFFFF);
-        g.drawString(font, "RTA " + SpeedrunTimer.format(timer.rtaMs()), left + 80, 45, 0xAAAAAA);
-        g.drawString(font, Texts.tr("xpack.speedrun.keys"), left, 122, 0xAAAAAA);
-        if (!core.config().speedrunEnabled) g.drawCenteredString(font, Texts.tr("xpack.speedrun.disabledHint"), width / 2, height - 42, 0xFFAA00);
-        else         if (importMessage != null) g.drawCenteredString(font, importMessage, width / 2, height - 42, 0xFFFFFF);
-        g.drawString(font, Texts.tr("xpack.speedrun.steps"), right, 66, 0xAAAAAA);
-        if (timer.state() == SpeedrunTimer.State.LOST) g.drawString(font, Texts.tr("xpack.speedrun.lostHud").withStyle(net.minecraft.ChatFormatting.RED), left, 54, 0xFF5555);
+        g.text(font, Texts.tr("xpack.speedrun.mode"), left, 62, 0xAAAAAA);
+        g.text(font, "IGT " + SpeedrunTimer.format(timer.igtMs()), left, 45, 0xFFFFFF);
+        g.text(font, "RTA " + SpeedrunTimer.format(timer.rtaMs()), left + 80, 45, 0xAAAAAA);
+        g.text(font, Texts.tr("xpack.speedrun.keys"), left, 122, 0xAAAAAA);
+        if (!core.config().speedrunEnabled) g.centered(font, Texts.tr("xpack.speedrun.disabledHint"), width / 2, height - 42, 0xFFAA00);
+        else         if (importMessage != null) g.centered(font, importMessage, width / 2, height - 42, 0xFFFFFF);
+        g.text(font, Texts.tr("xpack.speedrun.steps"), right, 66, 0xAAAAAA);
+        if (timer.state() == SpeedrunTimer.State.LOST) g.text(font, Texts.tr("xpack.speedrun.lostHud").withStyle(net.minecraft.ChatFormatting.RED), left, 54, 0xFF5555);
     }
 
     @Override
@@ -259,7 +259,7 @@ public final class SpeedrunScreen extends Screen {
     private void collectSteps(XPackCore core) {
         List<String> steps = new ArrayList<>();
         for (EditBox box : stepBoxes) {
-            String v = box.getValue().strip();
+            String v = net.xpack.companion.core.J8.strip(box.getValue());
             if (!v.isEmpty()) steps.add(v);
         }
         SpeedrunClient.applySteps(core, steps, preset, pendingBest);

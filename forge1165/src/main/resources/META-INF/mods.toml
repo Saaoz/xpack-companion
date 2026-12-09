@@ -1,0 +1,30 @@
+modLoader = "javafml"
+loaderVersion = "[36,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/Saaoz/xpack-companion/issues"
+
+[[mods]]
+modId = "xpack"
+version = "${version}"
+displayName = "XPack Companion"
+logoFile = "xpack_logo.png"
+description = "Suit tes succès de modpacks sur XPack. Mod client optionnel : aucun modpack n'a besoin de le déclarer."
+authors = "XPack"
+displayURL = "https://xpack.saaoz.fr"
+# Client uniquement : un serveur sans le mod accepte le joueur, et inversement (déclaré dans XPackForge :
+# Forge 36 ne lit pas de clé displayTest dans ce fichier).
+
+# Forge 1.16.5 (36.x) : compilé contre 36.0.0 et 36.2.42 (voir DEVELOPPEMENT.md).
+[[dependencies.xpack]]
+modId = "forge"
+mandatory = true
+versionRange = "[36,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.xpack]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.16.5]"
+ordering = "NONE"
+side = "CLIENT"

@@ -54,7 +54,7 @@ class ToastLayoutTest {
             {"xpack.toast.pct", "%s %%"}, {"xpack.toast.players", "%s %% des joueurs"},
             {"xpack.toast.milestone", "Palier %s %% atteint !"}, {"xpack.toast.milestoneDetail", "%s / %s succès"},
             {"xpack.toast.completed", "100 %% du modpack !"}, {"xpack.toast.completedDetail", "%s succès · %s h"},
-            {"xpack.alert.title", "Monde non comptabilisé"}, {"xpack.alert.support", "[%s] Écrire au support"},
+            {"xpack.alert.title", "Monde non comptabilisé"}, {"xpack.alert.support", "Support : lien du chat"},
             {"xpack.alert.short.creative", "Mode créatif détecté"}, {"xpack.alert.short.blacklist", "Mod de triche : %s"},
             {"xpack.flagged.creative", "Mode créatif détecté : ce monde n'est plus comptabilisé sur XPack."},
             {"xpack.flagged.unknown", "Détection inconnue : ce monde n'est plus comptabilisé sur XPack."},
@@ -367,10 +367,17 @@ class ToastLayoutTest {
     }
 
     @Test
+    void alerteRenvoieAuLienDuChat() {
+        ToastLayout.Toast t = ToastLayout.alert("xpack.flagged.creative", new Object[0], TR_FR, FONT);
+        assertEquals("Monde non comptabilisé | Support : lien du chat", t.describe(1));
+    }
+
+    @Test
     void alerteRaisonCourteSupportEnAlternanceSansLogo() {
-        ToastLayout.Toast t = ToastLayout.alert("xpack.flagged.creative", new Object[0], "K", TR_FR, FONT);
+        ToastLayout.Toast t = ToastLayout.alert("xpack.flagged.creative", new Object[0], TR_FR, FONT);
         assertEquals("Monde non comptabilisé | Mode créatif détecté", t.describe(0));
-        assertEquals("Monde non comptabilisé | [K] Écrire au support", t.describe(1));
+        assertEquals("Monde non comptabilisé | Support : lien du chat", t.describe(1));
+        assertFalse(t.describe(1).contains("["), "plus de touche dans l'alerte (#45)");
         assertFalse(t.logo);
         assertNull(t.badge);
         assertEquals("minecraft:barrier", t.icon);
@@ -386,10 +393,10 @@ class ToastLayoutTest {
 
     @Test
     void alerteModDeTricheEtRaisonSansVersionCourte() {
-        ToastLayout.Toast t = ToastLayout.alert("xpack.flagged.blacklist", new Object[] {"Wurst Client Hacked Client Pro"}, "K", TR_FR, FONT);
+        ToastLayout.Toast t = ToastLayout.alert("xpack.flagged.blacklist", new Object[] {"Wurst Client Hacked Client Pro"}, TR_FR, FONT);
         assertTrue(t.describe(0).startsWith("Monde non comptabilisé | Mod de triche : Wurst"));
         assertTrue(t.describe(0).endsWith("…"));
-        ToastLayout.Toast unknown = ToastLayout.alert("xpack.flagged.unknown", new Object[0], "K", TR_FR, FONT);
+        ToastLayout.Toast unknown = ToastLayout.alert("xpack.flagged.unknown", new Object[0], TR_FR, FONT);
         assertTrue(unknown.describe(0).contains("Détection inconnue"), "phrase du chat coupée à défaut de version courte");
         fits(t);
         fits(unknown);

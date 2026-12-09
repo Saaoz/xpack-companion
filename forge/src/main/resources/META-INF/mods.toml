@@ -1,6 +1,7 @@
 modLoader = "javafml"
 loaderVersion = "[47,)"
 license = "MIT"
+issueTrackerURL = "https://github.com/Saaoz/xpack-companion/issues"
 
 [[mods]]
 modId = "xpack"
@@ -9,6 +10,7 @@ displayName = "XPack Companion"
 logoFile = "assets/xpack/icon.png"
 description = "Suit tes succès de modpacks sur XPack. Mod client optionnel : aucun modpack n'a besoin de le déclarer."
 authors = "XPack"
+displayURL = "https://xpack.saaoz.fr"
 # Client uniquement : un serveur sans le mod accepte le joueur, et inversement.
 displayTest = "IGNORE_ALL_VERSION"
 

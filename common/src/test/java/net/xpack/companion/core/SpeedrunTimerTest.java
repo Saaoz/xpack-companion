@@ -256,6 +256,30 @@ class SpeedrunTimerTest {
         assertFalse(other.isExitPaused());
     }
 
+    /** Sauvegarde périodique : l'état pris en plein run (sans pause de sortie) se relit comme une sortie du monde. */
+    @Test
+    void unInstantaneDePleinRunRevientEnPauseEtRepartAuDeplacement() {
+        timer.start();
+        play(40, 2_000);
+        SpeedrunTimer after = new SpeedrunTimer(() -> now); // « jeu rouvert » après une fermeture brutale
+        assertTrue(after.restore(timer.toJson())); // toJson pris pendant que le chrono tourne
+        assertEquals(SpeedrunTimer.State.PAUSED, after.state());
+        assertTrue(after.isExitPaused());
+        assertEquals(40 * 50, after.igtMs());
+        assertEquals(2_000, after.rtaMs());
+        now += 60_000; // chargement du monde : l'horloge avance, mais pas le chrono
+        for (int i = 0; i < 300; i++) after.gameTick();
+        assertEquals(40 * 50, after.igtMs(), "aucun tick compté tant que le chrono n'a pas repris");
+        assertEquals(2_000, after.rtaMs());
+        assertFalse(after.watchMovement(5, 70, 5, "minecraft:overworld")); // joueur immobile : toujours en pause
+        assertFalse(after.watchMovement(5, 70, 5, "minecraft:overworld"));
+        assertEquals(SpeedrunTimer.State.PAUSED, after.state());
+        assertFalse(after.watchMovement(6, 70, 5, "minecraft:overworld")); // premier déplacement : reprise
+        assertEquals(SpeedrunTimer.State.RUNNING, after.state());
+        after.gameTick();
+        assertEquals(41 * 50, after.igtMs());
+    }
+
     @Test
     void uneVraiePauseALaToucheReste_surveillee() {
         timer.start();
