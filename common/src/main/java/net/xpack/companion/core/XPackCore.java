@@ -39,7 +39,7 @@ public final class XPackCore {
      * {@code PRACTICE} : monde de test (créatif dès le départ, ou choisi par le joueur). Rien n'y est
      * envoyé et rien n'y est signalé : pour XPack, ce monde n'existe pas.
      */
-    public enum Status { DISABLED, UNLINKED, OFFLINE, COUNTED, NOT_COUNTED, PRACTICE, STARTED_LATE }
+    public enum Status { DISABLED, UNLINKED, OFFLINE, COUNTED, NOT_COUNTED, PRACTICE, STARTED_LATE, TRACKING_STOPPED }
 
     /** Liaison en cours (#34). {@code userCode} reste null tant que le serveur n'a pas répondu. */
     public static final class LinkState {
@@ -438,9 +438,14 @@ public final class XPackCore {
         if (tracking() && token != null) openSession();
     }
 
-    // ---- Suivi coupé en cours de partie (décision du propriétaire, 07/12/2026)
+    // ---- Suivi coupé en cours de partie (décisions du propriétaire, 07/12/2026 puis 09/12/2026)
     /** Début de la coupure du suivi dans ce monde (horodatage ISO), gardé avec le monde ; null sans coupure. */
     private String trackingPausedAt;
+    /**
+     * Début de la première coupure de l'envoi dans ce monde (ISO), gardé avec le monde ; null si l'envoi n'y a jamais été
+     * coupé. Définitif : à partir de là, plus rien de ce monde ne compte sur XPack, même après réactivation.
+     */
+    private String trackingStoppedAt;
     /** Temps de jeu (ticks) au début de la coupure. */
     private long trackingPausedTicks;
     /**
@@ -451,10 +456,12 @@ public final class XPackCore {
     private Map<String, Integer> pauseInventory;
 
     /**
-     * Couper l'envoi reste permis, mais une coupure en cours de partie est signalée au serveur à la reprise du suivi,
-     * quelle que soit sa durée (une triche F3+F4 tient en quelques secondes). Une information pour les modérateurs,
-     * jamais une sanction. Le début est gardé avec le monde : quitter la partie pendant la coupure ne l'efface pas.
-     * Ce qui est obtenu pendant la coupure est envoyé marqué ({@code duringPause}) et ne compte pas.
+     * Couper l'envoi reste permis (décision du 09/12/2026), mais c'est définitif pour le monde : à partir du début
+     * de la coupure, plus rien de ce monde ne compte, même après réactivation (le serveur l'applique aussi, à partir de
+     * l'événement {@code tracking_paused}). Ce n'est pas un signalement de triche. Les réglages demandent confirmation
+     * avant ({@link #sendingOffStopsWorld()}) ; un monde ouvert avec l'envoi déjà coupé suit la même règle. La coupure
+     * part à la reprise, quelle que soit sa durée ; son début est gardé avec le monde (quitter la partie ne l'efface pas).
+     * Ce qui est obtenu pendant la coupure est envoyé marqué ({@code duringPause}) et ne compte pas (#294).
      */
     private void notePause(boolean fromSettings) {
         if (world == null || practice || !Boolean.TRUE.equals(config.consented) || uuidMismatch) return;
@@ -462,11 +469,27 @@ public final class XPackCore {
             if (trackingPausedAt != null) return;
             trackingPausedAt = now();
             trackingPausedTicks = playtimeFloor();
+            boolean first = trackingStoppedAt == null;
+            if (first) {
+                trackingStoppedAt = trackingPausedAt;
+                invalidateRanked("tracking_off");
+            }
             saveWorld();
-            if (fromSettings) ui.notify("xpack.tracking.paused_noted");
+            if (first) {
+                ui.notify("xpack.tracking.paused_noted");
+                XPackEvents.dispatch(l -> l.onWorldTracking(new XPackEvents.WorldTracking(false, "stopped")));
+            }
         } else if (trackingPausedAt != null) {
             reportPause(playtimeFloor());
         }
+    }
+
+    /**
+     * Couper l'envoi maintenant arrêterait définitivement le compte de ce monde : les réglages demandent alors
+     * confirmation. Faux hors d'un monde, dans un monde de test, déjà arrêté, signalé ou commencé sans le mod.
+     */
+    public boolean sendingOffStopsWorld() {
+        return tracking() && trackingStoppedAt == null && !integrity.isFlagged() && !startedLate;
     }
 
     /** Coupure du suivi en cours dans ce monde (envoi pas encore réactivé). */
@@ -634,6 +657,7 @@ public final class XPackCore {
         playtimeFloor = store.playtime;
         trackingPausedAt = store.trackingPausedAt;
         trackingPausedTicks = store.trackingPausedTicks;
+        trackingStoppedAt = store.trackingStoppedAt;
         pauseInventory = store.pauseInventory;
         questsSavedAt = store.questsSavedAt;
         questsLeftAt = store.leftAt;
@@ -668,8 +692,9 @@ public final class XPackCore {
     /** Entrée dans un monde non « de test » : suivi réel (consentement, envoi activé, monde non signalé), ou signalé déjà. */
     private void announceJoin() {
         boolean flagged = integrity.isFlagged();
-        boolean tracked = tracking() && !flagged;
-        XPackEvents.dispatch(l -> l.onWorldTracking(new XPackEvents.WorldTracking(tracked, flagged ? "flagged" : "joined")));
+        boolean stopped = trackingStoppedAt != null;
+        boolean tracked = tracking() && !flagged && !stopped;
+        XPackEvents.dispatch(l -> l.onWorldTracking(new XPackEvents.WorldTracking(tracked, flagged ? "flagged" : stopped ? "stopped" : "joined")));
     }
 
     /**
@@ -760,6 +785,7 @@ public final class XPackCore {
         token = null;
         practice = false;
         trackingPausedAt = null;
+        trackingStoppedAt = null;
         pauseInventory = null;
         cheatsNoticeShown = false;
         startedLate = false;
@@ -2176,6 +2202,7 @@ public final class XPackCore {
     public Status status() {
         if (world != null && practice) return Status.PRACTICE;
         if (!active()) return Status.DISABLED;
+        if (world != null && trackingStoppedAt != null) return Status.TRACKING_STOPPED;
         if (startedLate) return Status.STARTED_LATE;
         if (integrity.isFlagged()) return Status.NOT_COUNTED;
         if (token == null) return Status.UNLINKED;
@@ -2205,6 +2232,7 @@ public final class XPackCore {
         s.ranked = ranked;
         s.trackingPausedAt = trackingPausedAt;
         s.trackingPausedTicks = trackingPausedTicks;
+        s.trackingStoppedAt = trackingStoppedAt;
         s.pauseInventory = pauseInventory;
         worldWriter.write(world.storeFile(), GSON.toJson(s));
     }
@@ -2251,6 +2279,8 @@ public final class XPackCore {
         /** Suivi coupé en cours de partie, pas encore signalé : début (ISO) et temps de jeu (ticks). */
         String trackingPausedAt;
         long trackingPausedTicks;
+        /** Début de la première coupure de l'envoi : ce monde ne compte plus à partir de là. Jamais effacé. */
+        String trackingStoppedAt;
         /** Objets de valeur de l'inventaire au début de la coupure (#294), comparés à la reprise. Jamais envoyé tel quel. */
         Map<String, Integer> pauseInventory;
         List<JsonObject> pending = new ArrayList<>();
@@ -2305,6 +2335,7 @@ public final class XPackCore {
             if (questsSavedAt < 0) questsSavedAt = 0;
             if (leftAt < 0) leftAt = 0;
             if (trackingPausedAt != null && (trackingPausedAt.length() > 64 || !trackingPausedAt.matches("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z"))) trackingPausedAt = null;
+            if (trackingStoppedAt != null && (trackingStoppedAt.length() > 64 || !trackingStoppedAt.matches("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z"))) trackingStoppedAt = null;
             if (trackingPausedTicks < 0) trackingPausedTicks = 0;
             if (pauseInventory != null) {
                 Map<String, Integer> kept2 = new HashMap<>();

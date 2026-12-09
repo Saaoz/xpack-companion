@@ -47,10 +47,23 @@ public final class SettingsScreen extends XScreen {
         int y = 50;
         addRenderableWidget(Widgets.onOff(Boolean.TRUE.equals(c.consented) && c.enabled,
                 x, y, 175, 20, Texts.tr("xpack.settings.sending"), v -> {
+                    // Couper l'envoi dans un monde comptabilisé est définitif pour ce monde : on demande d'abord.
+                    if (!v && core.sendingOffStopsWorld()) {
+                        minecraft.setScreen(new ConfirmScreen(ok -> {
+                            if (ok) {
+                                c.enabled = false;
+                                core.saveConfig();
+                            }
+                            minecraft.setScreen(this);
+                        }, Texts.tr("xpack.settings.sendingOffTitle"), Texts.tr("xpack.settings.sendingOffConfirm")));
+                        return;
+                    }
                     if (v) core.setConsent(true);
                     c.enabled = v;
                     core.saveConfig();
                 }));
+        // Speedrun à côté de l'envoi, à la place de l'ancienne touche K (#45) : le bas ne garde que « Terminé ».
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> minecraft.setScreen(new SpeedrunScreen(this)), x + 180, y, 130, 20));
         y += ROW;
         addRenderableWidget(Widgets.onOff(c.toasts, x, y, 100, 20, Texts.tr("xpack.settings.toasts"), v -> {
             c.toasts = v;
@@ -149,8 +162,7 @@ public final class SettingsScreen extends XScreen {
             support.active = core.canContactSupport();
             addRenderableWidget(support);
         }
-        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> minecraft.setScreen(new SpeedrunScreen(this)), width / 2 - 155, height - 28, 150, 20));
-        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 + 5, height - 28, 150, 20));
+        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height - 28, 200, 20));
     }
 
     /** Prochaine rareté jouée par « Écouter » : on passe de commun à légendaire, clic après clic. */

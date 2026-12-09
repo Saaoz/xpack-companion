@@ -559,6 +559,7 @@ public final class Client1710 {
                 break;
             case NOT_COUNTED:
             case STARTED_LATE:
+            case TRACKING_STOPPED:
                 color = 0xFF5555;
                 break;
             default:

@@ -1554,6 +1554,56 @@ class XPackCoreTest {
     }
 
     @Test
+    void couperLEnvoiArreteLeMondeDefinitivement() {
+        linkedAndJoined();
+        core.setPlaytime(1_000);
+        core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);
+        clock.millis += 60_000;
+        core.tick();
+        assertEquals(XPackCore.Status.COUNTED, core.status());
+        assertTrue(core.sendingOffStopsWorld(), "monde comptabilisé : les réglages demandent confirmation");
+        config.enabled = false;
+        core.saveConfig();
+        assertFalse(core.sendingOffStopsWorld(), "déjà arrêté : plus de confirmation");
+        config.enabled = true;
+        core.saveConfig();
+        assertEquals(XPackCore.Status.TRACKING_STOPPED, core.status(), "réactiver ne fait pas reprendre le compte");
+        // Toujours arrêté après être sorti puis revenu dans le monde.
+        core.onLeaveWorld();
+        api.reply(201, SESSION);
+        core.onJoinWorld(world());
+        assertEquals(XPackCore.Status.TRACKING_STOPPED, core.status());
+        assertFalse(core.sendingOffStopsWorld());
+        // Une deuxième coupure ne reprévient pas : le monde est déjà arrêté.
+        ui.notices.clear();
+        config.enabled = false;
+        core.saveConfig();
+        assertFalse(ui.notices.contains("xpack.tracking.paused_noted"));
+    }
+
+    @Test
+    void ouvrirUnMondeAvecLEnvoiCoupeLArreteAussi() {
+        linkedAndJoined();
+        core.onLeaveWorld();
+        config.enabled = false;
+        core.saveConfig(); // coupé depuis l'écran titre
+        assertFalse(ui.notices.contains("xpack.tracking.paused_noted"), "hors d'un monde : rien à prévenir");
+        core.onJoinWorld(world());
+        assertTrue(ui.notices.contains("xpack.tracking.paused_noted"), "le joueur est prévenu à l'entrée");
+        config.enabled = true;
+        api.reply(201, SESSION);
+        core.saveConfig();
+        assertEquals(XPackCore.Status.TRACKING_STOPPED, core.status());
+    }
+
+    @Test
+    void mondeDeTestPasDeConfirmation() {
+        linkedAndJoined();
+        core.markWorldPractice();
+        assertFalse(core.sendingOffStopsWorld());
+    }
+
+    @Test
     void envoiJamaisCoupeRienASignaler() {
         linkedAndJoined();
         core.onStats(Map.of("minecraft:custom/minecraft:play_time", 1_000), 1_000);

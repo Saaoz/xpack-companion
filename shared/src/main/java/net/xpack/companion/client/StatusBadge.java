@@ -33,6 +33,7 @@ public final class StatusBadge {
                 color = 0x888888;
                 break;
             case STARTED_LATE:
+            case TRACKING_STOPPED:
                 color = 0xFF5555;
                 break;
             default:

@@ -12,12 +12,12 @@ public final class LegacyUi implements Ui {
     private static final String PREFIX = Fmt.GREEN + "[XPack] " + Fmt.RESET;
 
     /** Question à deux boutons, montrée dès qu'aucun autre écran n'est ouvert (le chat, le chargement du monde). */
-    private static void ask(String title, List<PromptScreen.Section> sections, String yes, String no, boolean escapeAnswersNo, Consumer<Boolean> answer) {
+    static void ask(String title, List<PromptScreen.Section> sections, String yes, String no, boolean escapeAnswersNo, Consumer<Boolean> answer) {
         Minecraft mc = Minecraft.getMinecraft();
         Platform.defer(() -> mc.displayGuiScreen(new PromptScreen(title, sections, yes, no, escapeAnswersNo, answer)));
     }
 
-    private static List<PromptScreen.Section> text(String body) {
+    static List<PromptScreen.Section> text(String body) {
         return J8.listOf(new PromptScreen.Section(null, body));
     }
 
