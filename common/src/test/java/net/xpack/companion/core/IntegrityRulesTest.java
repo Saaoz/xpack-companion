@@ -32,13 +32,21 @@ class IntegrityRulesTest {
     }
 
     @Test
+    void teleportationAutoriseePartout() {
+        // Décision du 09/12/2026 : /tp et les commandes de téléportation des serveurs et mods ne sont pas de la triche.
+        for (String c : List.of("/tp ~ ~10 ~", "/minecraft:teleport Alex", "/tpa Ami", "/tpaccept", "/home base", "/sethome base", "/delhome base", "/spawn", "/back", "/warp shop")) {
+            assertEquals(IntegrityRules.Verdict.ALLOWED, rules.classify(c, List.of()), c);
+        }
+        assertEquals(List.of(), rules.dangerousAllowed(List.of("tp", "home")));
+    }
+
+    @Test
     void respecteLaListeDuModpack() {
-        List<String> cfg = List.of("home", "/back", "tp");
-        assertEquals(IntegrityRules.Verdict.ALLOWED, rules.classify("/home base", cfg));
-        assertEquals(IntegrityRules.Verdict.ALLOWED, rules.classify("/back", cfg));
-        assertEquals(IntegrityRules.Verdict.ALLOWED, rules.classify("/tp ~ ~10 ~", cfg));
+        List<String> cfg = List.of("ftbchunks", "/effect");
+        assertEquals(IntegrityRules.Verdict.ALLOWED, rules.classify("/ftbchunks claim", cfg));
+        assertEquals(IntegrityRules.Verdict.ALLOWED, rules.classify("/effect give @s speed", cfg));
         assertEquals(IntegrityRules.Verdict.CHEAT, rules.classify("/give @s dirt", cfg));
-        assertEquals(List.of("tp"), rules.dangerousAllowed(cfg));
+        assertEquals(List.of("effect"), rules.dangerousAllowed(cfg));
     }
 
     @Test
