@@ -50,7 +50,7 @@ final class SpeedrunClient {
     }
 
     private static boolean pressedOnce(Minecraft mc, int slot, InputConstants.Key key) {
-        boolean down = key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow().getWindow(), key.getValue());
+        boolean down = Versioned.isKeyDown(mc, key);
         boolean fresh = down && !HELD[slot];
         HELD[slot] = down;
         return fresh;
@@ -69,7 +69,7 @@ final class SpeedrunClient {
             // Pause due à la sortie du monde : le chrono repart tout seul au premier déplacement (il n'est pas perdu).
             boolean wasExitPaused = TIMER.isExitPaused();
             if (mc.player != null && mc.level != null
-                    && TIMER.watchMovement(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.level.dimension().location().toString())) {
+                    && TIMER.watchMovement(mc.player.getX(), mc.player.getY(), mc.player.getZ(), Versioned.dimensionName(mc.level))) {
                 MinecraftUi.say(Texts.tr("xpack.speedrun.lost"));
             } else if (wasExitPaused && TIMER.isRunning()) {
                 MinecraftUi.say(Texts.tr("xpack.speedrun.resumed"));
@@ -102,7 +102,7 @@ final class SpeedrunClient {
         boolean wasIdle = !TIMER.isRunning() && TIMER.state() != SpeedrunTimer.State.PAUSED;
         TIMER.toggle();
         MinecraftUi.say(Texts.tr(wasIdle ? "xpack.speedrun.started" : TIMER.isRunning() ? "xpack.speedrun.resumed" : "xpack.speedrun.paused"));
-        if (mc.player != null && mc.level != null) TIMER.watchMovement(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.level.dimension().location().toString()); // point de départ de la pause
+        if (mc.player != null && mc.level != null) TIMER.watchMovement(mc.player.getX(), mc.player.getY(), mc.player.getZ(), Versioned.dimensionName(mc.level)); // point de départ de la pause
     }
 
     /** Départ du chrono (touche de départ, ou apparition dans un monde neuf en départ automatique) : sans effet s'il tourne déjà. */
@@ -323,8 +323,7 @@ final class SpeedrunClient {
             java.nio.file.Path dir = XPackClient.gameDirectory().resolve("xpack-speedrun");
             SpeedrunExport.write(dir, run);
             mc.keyboardHandler.setClipboard(SpeedrunExport.text(run));
-            net.minecraft.network.chat.MutableComponent open = Texts.tr("xpack.speedrun.export.open").withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                    .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_FILE, dir.toAbsolutePath().toString())));
+            net.minecraft.network.chat.MutableComponent open = Texts.tr("xpack.speedrun.export.open").withStyle(s -> Versioned.clickOpenFile(s.withColor(ChatFormatting.AQUA).withUnderlined(true), dir.toAbsolutePath().toString()));
             MinecraftUi.say(Texts.tr("xpack.speedrun.export.done").append(" ").append(open));
         } catch (java.io.IOException e) {
             net.xpack.companion.core.XLog.warn("export du chrono non écrit", e);

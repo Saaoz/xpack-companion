@@ -8,8 +8,8 @@ import net.minecraft.client.gui.components.toasts.ToastComponent;
 abstract class XToast implements Toast {
     @Override
     public final Visibility render(PoseStack pose, ToastComponent toasts, long timeSinceLastVisible) {
-        return render(new Gfx(pose), toasts, timeSinceLastVisible);
+        return render(new Gfx(pose), new ToastHost(toasts), timeSinceLastVisible);
     }
 
-    abstract Visibility render(Gfx g, ToastComponent toasts, long timeSinceLastVisible);
+    abstract Visibility render(Gfx g, ToastHost host, long timeSinceLastVisible);
 }

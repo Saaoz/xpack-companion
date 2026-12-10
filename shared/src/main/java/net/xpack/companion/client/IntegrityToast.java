@@ -1,7 +1,6 @@
 package net.xpack.companion.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.world.item.ItemStack;
 import net.xpack.companion.core.ToastLayout;
 
@@ -34,7 +33,7 @@ final class IntegrityToast extends XToast {
     }
 
     @Override
-    public Visibility render(Gfx g, ToastComponent toasts, long timeSinceLastVisible) {
-        return ToastStyle.draw(g, toasts.getMinecraft().font, layout, icon, timeSinceLastVisible, Compat.toastTime(toasts, layout.durationMs));
+    public Visibility render(Gfx g, ToastHost host, long timeSinceLastVisible) {
+        return ToastStyle.draw(g, host.font(), layout, icon, timeSinceLastVisible, host.time(layout.durationMs));
     }
 }

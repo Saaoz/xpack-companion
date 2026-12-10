@@ -1,0 +1,54 @@
+// Point d'entrée Fabric 1.21.11. Même code commun que fabric/ (entrée Fabric et Mod Menu réutilisées
+// telles quelles) ; les appels Minecraft qui diffèrent sont dans shared/src/mc12111 (voir « Fabric 1.21.11 »
+// dans DEVELOPPEMENT.md). Sans Fabric API.
+apply plugin: "fabric-loom"
+
+base {
+    archivesName = "xpack-companion-fabric-${fabric12111_minecraft_version}"
+}
+
+loom {
+    mixin {
+        // Fabric Loom 1.13+ : le processeur d'annotations Mixin (refmap) n'est plus activé par défaut.
+        useLegacyMixinAp = true
+        defaultRefmapName = "xpack.refmap.json"
+    }
+}
+
+repositories {
+    // Mod Menu : bouton « Réglages » dans la liste des mods (facultatif à l'exécution).
+    maven { url = "https://maven.terraformersmc.com/releases/" }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${fabric12111_minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric12111_loader_version}"
+    modCompileOnly("com.terraformersmc:modmenu:${fabric12111_modmenu_version}") { transitive = false }
+}
+
+// Couches de code Minecraft, de la plus prioritaire à la moins prioritaire : un fichier d'une couche
+// remplace celui du même chemin dans les couches suivantes (shared/src/main = Minecraft 1.20 et plus).
+// mc1211 (1.21.1) n'est pas dans la liste : ses trois fichiers (Compat, ClientAdvancementsMixin, ClientPacketListenerMixin) sont
+// tous remplacés ici, et la 1.21.11 ne partage rien d'autre avec la 1.21.1 que ce qui est dans main.
+def couches = ["mc12111", "main"].collect { file("${rootDir}/shared/src/${it}/java") }
+
+sourceSets.main {
+    java.srcDirs += ["${rootDir}/fabric/src/main/java", "${rootDir}/common/src/main/java"] + couches
+    java.exclude { e ->
+        if (e.directory) return false
+        int i = couches.findIndexOf { e.file.toPath().startsWith(it.toPath()) }
+        return i > 0 && couches.take(i).any { new File(it, e.relativePath.pathString).exists() }
+    }
+    resources.srcDirs += ["${rootDir}/shared/src/main/resources"]
+}
+
+processResources {
+    from("${rootDir}/spec/integrity-rules.json") { into("xpack") }
+    inputs.property("version", project.version)
+    filesMatching("fabric.mod.json") {
+        expand("version": project.version)
+    }
+}
+
+apply from: "${rootDir}/gradle/build-info.gradle"

@@ -5,9 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 
 /**
  * Commandes /xpack : déclarées dans l'arbre du client pour les suggestions du chat, exécutées par
@@ -31,9 +29,8 @@ public final class XPackCommands {
         MinecraftUi.say(Texts.tr("xpack.command.help.title"));
         for (String sub : SUBCOMMANDS) {
             String command = "/xpack " + sub;
-            Component line = Game.literal("  " + command).withStyle(s -> s.withColor(ChatFormatting.AQUA)
-                            .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))
-                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Texts.tr("xpack.command.click"))))
+            Component line = Game.literal("  " + command).withStyle(s -> Versioned.hoverText(Versioned.clickSuggestCommand(s.withColor(ChatFormatting.AQUA), command),
+                            Texts.tr("xpack.command.click")))
                     .append(Game.literal(" — ").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Texts.tr("xpack.command." + sub).withStyle(ChatFormatting.GRAY));
             MinecraftUi.line(line);

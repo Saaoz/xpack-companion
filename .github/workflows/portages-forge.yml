@@ -1,6 +1,7 @@
 # Portages Forge : 1.19.2 et 1.18.2 (build racine), 1.16.5 (projet à part forge1165/) : construits et lancés ici, à part,
 # pour ne pas ralentir « Build » et « Runtime test » (qui les excluent avec -x :forgeXXXX:build).
 # Seulement quand le code qu'ils compilent change (filtres de chemins). Voir DEVELOPPEMENT.md, « Portages Forge ».
+# Fabric 1.21.11 (#28, fabric12111, build racine, Java 21) suit le même mécanisme : à part de « Build » et « Runtime test ».
 # Ajouter une version = une ligne dans chacune des deux matrices (et son dossier dans les chemins).
 # Un projet à part (forge1165) se construit dans son dossier (dir), avec son propre wrapper Gradle.
 name: Portages Forge
@@ -15,6 +16,7 @@ on:
       - "forge1192/**"
       - "forge1182/**"
       - "forge1165/**"
+      - "fabric12111/**"
       - "build.gradle"
       - "settings.gradle"
       - "gradle.properties"
@@ -28,6 +30,7 @@ on:
       - "forge1192/**"
       - "forge1182/**"
       - "forge1165/**"
+      - "fabric12111/**"
       - "build.gradle"
       - "settings.gradle"
       - "gradle.properties"
@@ -48,6 +51,7 @@ jobs:
         include:
           - { name: Forge 1.19.2, project: forge1192, dir: ".", task: ":forge1192:build" }
           - { name: Forge 1.18.2, project: forge1182, dir: ".", task: ":forge1182:build" }
+          - { name: Fabric 1.21.11, project: fabric12111, dir: ".", task: ":fabric12111:build" }
           # Projet à part (Architectury Loom), compilé en --release 8 : garde-fou « code partagé = Java 8 ».
           - { name: Forge 1.16.5, project: forge1165, dir: forge1165, task: build }
     steps:
@@ -77,6 +81,7 @@ jobs:
         include:
           - { name: Forge 1.19.2, project: forge1192, modloader: forge, mc: 1.19.2, java: 17 }
           - { name: Forge 1.18.2, project: forge1182, modloader: forge, mc: 1.18.2, java: 17 }
+          - { name: Fabric 1.21.11, project: fabric12111, modloader: fabric, mc: 1.21.11, java: 21 }
           - { name: Forge 1.16.5, project: forge1165, modloader: forge, mc: 1.16.5, java: 8 }
     steps:
       - uses: actions/setup-java@v4

@@ -28,4 +28,14 @@ public abstract class XScreen extends Screen {
     protected void background(Gfx g, int mouseX, int mouseY, float partialTick) {
         Compat.background(this, g.graphics(), mouseX, mouseY, partialTick);
     }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return keyDown(keyCode, scanCode, modifiers) || super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /** Touche pressée, avant le traitement du jeu ; vrai si l'écran l'a prise. La signature de {@code keyPressed} change selon la version : un écran redéfinit celle-ci. */
+    protected boolean keyDown(int keyCode, int scanCode, int modifiers) {
+        return false;
+    }
 }

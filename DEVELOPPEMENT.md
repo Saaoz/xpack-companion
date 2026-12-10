@@ -10,6 +10,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 |---|---|---|
 | Fabric (sans Fabric API) | 1.21.1 | `fabric/build/libs/xpack-companion-fabric-1.21.1-<version>.jar` |
 | Fabric (sans Fabric API) | 1.20 et 1.20.1 (Java 17) | `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar` |
+| Fabric (sans Fabric API) | 1.21.11 | `fabric12111/build/libs/xpack-companion-fabric-1.21.11-<version>.jar` (voir « Fabric 1.21.11 ») |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
 | Forge | 1.19.2 (Java 17) | `forge1192/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
@@ -64,9 +65,10 @@ Un mixin obligatoire dont le point d'injection ne correspond plus fait planter l
 common/    Logique pure Java, sans Minecraft : règles, intégrité, file, API, détection du modpack. Tests JUnit.
            Compilée en Java 21 pour 1.21.1 et en Java 17 pour Forge 1.20.1.
 shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mixins, écrans, toasts.
-           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 (dont Compat.java : les quelques appels qui changent)
+           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
 fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus bas. Réutilise les sources de fabric/ et shared/src/mc1201.
+fabric12111/ Fabric 1.21.11 : troisième sous-projet Fabric, voir « Fabric 1.21.11 » plus bas. Réutilise fabric/src/main/java et sa propre couche shared/src/mc12111.
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
 forge1192/ Point d'entrée Forge 1.19.2 (même outil). Son code Minecraft propre est dans shared/src/mc1192 (voir « Portages Forge »).
@@ -88,6 +90,7 @@ Les règles anti-triche viennent de `spec/integrity-rules.json`, le même fichie
 ./gradlew :forge:build          # jar Forge 1.20.1 seul (Windows : .\gradlew.bat :forge:build)
 ./gradlew :forge1192:build      # jar Forge 1.19.2 seul (aussi construit par ./gradlew build)
 ./gradlew :forge1182:build      # jar Forge 1.18.2 (et 1.18.1) seul
+./gradlew :fabric12111:build     # jar Fabric 1.21.11 seul (aussi construit par ./gradlew build)
 cd forge1165 && ./gradlew build   # jar Forge 1.16.5 (projet à part, pas construit par ./gradlew build)
 ```
 
@@ -301,3 +304,40 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 - Jar : `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar`. Mod Menu 7.2.2 (`fabric1201_modmenu_version`) ; sans Fabric API.
 - `fabric.mod.json` déclare `minecraft >=1.20 <1.20.2` (1.20 et 1.20.1 : correctif sans changement de code ni de mappings des cibles de mixin), `java >=17`.
 - Non vérifié en jeu (client 1.20 et 1.20.1, écran titre, monde, Mod Menu, toasts, bouton du menu pause) : à faire par le propriétaire.
+
+## Fabric 1.21.11 (#28)
+
+**Décision : troisième sous-projet Fabric `fabric12111/`, dans le build racine** (`settings.gradle`, `./gradlew build`), avec une couche de code Minecraft propre `shared/src/mc12111`. Jar : `fabric12111/build/libs/xpack-companion-fabric-1.21.11-<version>.jar`, sans Fabric API. Pas de NeoForge 1.21.11 ni de 1.21.2–1.21.10 pour l'instant.
+
+**Outils** (versions dans le `gradle.properties` racine, `fabric12111_…`) :
+- **Fabric Loom 1.13.6** (monté depuis 1.11.8 pour tout le build racine, pas de projet à part). Raison : Mod Menu 17 (le seul pour la 1.21.11, `>=1.21.11 <26`) est compilé avec Loom 1.13.6, et Loom refuse de remapper un mod construit par un Loom plus récent que lui. La montée n'a rien cassé dans `fabric`, `fabric1201`, `neoforge`, `forge`, `forge1192`, `forge1182` ni `forge1165` (qui a son propre Loom). Un seul changement de configuration : depuis Loom 1.13 le processeur d'annotations Mixin n'est plus actif par défaut, donc `loom { mixin { useLegacyMixinAp = true } }` dans `fabric`, `fabric1201` et `fabric12111` (sinon plus de refmap : `xpack.refmap.json` vérifié présent dans les trois jars).
+- Fabric Loader **0.18.4** à la compilation, `>=0.18.1` exigé par le jar (minimum de Fabric pour la 1.21.11) ; Mod Menu **17.0.1** (facultatif à l'exécution) ; Gradle 8.14.3 (celui du wrapper) ; Java 21 (compilation et lancement).
+- `fabric.mod.json` : `minecraft >=1.21.11 <1.21.12`, `java >=21`. La plage n'est pas élargie à 1.21.9 et 1.21.10 : le jeu y est différent (Mod Menu 16 et Loader 0.17 sur ces versions) et rien n'a été compilé contre elles.
+
+**Couches** : `fabric12111/build.gradle` compile `fabric/src/main/java` (entrée Fabric et Mod Menu, inchangées), `common`, `shared/src/main` et `shared/src/mc12111`, avec le remplacement par chemin des couches Forge (liste `couches = ["mc12111", "main"]`). `mc1211` (1.21.1) n'est pas dans la liste : ses trois fichiers (`Compat`, `ClientAdvancementsMixin`, `ClientPacketListenerMixin`) sont tous remplacés. Seuls `fabric.mod.json` et les deux `*.mixins.json` (niveau Java 21, un mixin de plus dans l'obligatoire) sont propres au projet.
+
+**Contenu de `shared/src/mc12111`** (seulement ce qui diffère de `main`) :
+- `Gfx` : `GuiGraphics.pose()` est une `Matrix3x2fStack` (2D : `pushMatrix`/`translate(x, y)`, le `z` est ignoré, l'ordre de dessin fait l'empilement) ; **un texte sans canal alpha est invisible depuis la 1.21.6** (avant, le jeu le rendait opaque) : `Gfx` ajoute l'alpha comme le faisait le jeu ; `label` passe par le collecteur de texte (`MultiLineLabel.visitLines`).
+- `XScreen` : `keyPressed(KeyEvent)` (voir `keyDown` plus bas) ; le fond est dessiné par le jeu avant `render`, `Compat.background` ne fait rien.
+- `XToast` et `ToastHost` : `Toast` est coupé en `update` (visibilité voulue) et `render(GuiGraphics, Font, long)` ; nos toasts décident de leur durée en dessinant, la visibilité demandée est celle du dernier dessin. `ToastComponent` devient `ToastManager`.
+- `Widgets` : `MultiLineEditBox.Builder`, `CycleButton.builder(affichage, valeur de départ)`, clic = `MouseButtonEvent`.
+- `Game` : `Identifier` à la place de `ResourceLocation`, `LevelLoadingScreen` (écran de chargement du terrain), `Screenshot.grab(…, échelle, …)`.
+- `Compat` : `Identifier`, plus de repère d'objet hors écran.
+- `Versioned` : événements de clic et de survol en `record` (`ClickEvent.RunCommand`, `HoverEvent.ShowText`…), `SharedConstants.getCurrentVersion().name()`, `ResourceKey.identifier()`, `GameProfile` en `record`, permissions par `PermissionSet` (`Permissions.COMMANDS_GAMEMASTER`, le niveau 2 d'avant), `Window.handle()`, `Minecraft.schedule` à la place de `tell`.
+- `ItemIcons` : **ne fait rien** (voir « Non porté »).
+- Mixins remplacés : `ClientAdvancementsMixin` (`Identifier`), `ClientPacketListenerMixin` (`sendUnsignedCommand` n'existe plus : `sendUnattendedCommand(String, Screen)`, utilisé par les liens cliquables du chat, y compris `/xpack support`), `GameRendererToastsMixin` (cible `ToastManager.render`, `nextStratum()` avant nos toasts et le chrono), `ToastComponentAccessor` (cible `ToastManager`).
+- **Mixin ajouté : `ClientCommonPacketListenerMixin` (obligatoire)**. En 1.21.11, F3+F4 et F3+N n'envoient plus `/gamemode …` mais directement `ServerboundChangeGameModePacket` : sans ce mixin, l'alerte anti-triche « commande de triche » ne se déclencherait plus pour ces deux raccourcis. Le paquet est présenté à l'anti-triche comme la commande `gamemode <mode>` qu'il remplace, avec la même alerte, et repart à la confirmation.
+
+**Ajouts à `shared/src/main`** (même comportement qu'avant pour les autres versions, vérifié par `./gradlew build` et `forge1165` en `--release 8`) :
+- `Versioned` (nouvelle charnière, remplacée seulement par `mc12111`, aucune autre couche n'a besoin d'en avoir une) : les appels de `XPackClient`, `SpeedrunClient`, `MinecraftUi`, `XPackCommands` qui ne s'écrivent plus pareil, extraits tels quels.
+- `ToastHost` (nouvelle charnière) : enveloppe `ToastComponent` pour que `XToast`, `XPackToasts` et les trois toasts ne nomment plus ce type ; `XToast` de `mc1192` et `GameRendererToastsMixin` (main et `mc1192`) appellent `new ToastHost(toasts)`.
+- `XScreen` (main, `mc1192`, `mc1182`, `mc1165`) : crochet `keyDown(keyCode, scanCode, modifiers)` ; `SpeedrunScreen` le redéfinit à la place de `keyPressed`, dont la signature a changé en 1.21.9.
+- `XPackClient` : deux variables de type `ResourceLocation` deviennent `Object` (elles ne servent qu'à `toString()`).
+
+**Non porté, à décider** : le rendu des icônes d'objets de mods (#189, `ItemIcons`). Depuis la 1.21.6 l'interface se dessine en deux temps (état de rendu puis `GuiRenderer`, qui ne cible que la cible principale) : l'ancien rendu dans une image n'a plus d'équivalent simple. Le client 1.21.11 ne répond donc à aucune demande d'icône ; le serveur garde celles qu'il lit dans les fichiers du modpack, les autres restent le losange du site. Rien n'est envoyé en plus : c'est seulement une réponse de moins.
+
+**Aucune nouvelle donnée envoyée** : tout le code qui envoie (`common/`, `XPackClient`) est commun et inchangé.
+
+**CI** : `fabric12111` est exclu de « Build » et de « Runtime test » (`-x :fabric12111:build`) et construit/lancé par `portages-forge.yml` (chemin `fabric12111/**`, lignes dans les deux matrices, scénario `XPACK SMOKE OK` avec MC-Runtime-Test 5.0.0, qui a un jar 1.21.11 Fabric). **Pas dans « Publish »** : à ajouter quand le propriétaire l'aura testé en jeu.
+
+**Non vérifié en jeu** (compilé, jar construit, refmap généré avec toutes les cibles de mixin résolues ; jamais lancé) : démarrage et écran titre, monde solo et multijoueur, Mod Menu, bouton ⚙ et badge du menu pause, écrans (réglages, support, équipe, speedrun, alertes), saisie multiligne du support, boutons à valeurs, couleur et netteté du texte, toasts (haut à droite via la file du jeu, autres coins, empilement avec les toasts du jeu), chrono du speedrun et sa touche de capture, `/xpack …` tapé ou cliqué dans le chat, alerte anti-triche sur `/give` tapé, cliqué et sur F3+F4 / F3+N, progrès et statistiques en temps réel, catalogue des progrès, détection du modpack.

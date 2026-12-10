@@ -3,7 +3,6 @@ package net.xpack.companion.client;
 import com.google.gson.JsonObject;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.xpack.companion.core.Diagnostics;
 import java.nio.charset.StandardCharsets;
@@ -17,13 +16,11 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.stats.Stat;
 import net.minecraft.stats.StatType;
 import net.minecraft.world.level.GameType;
@@ -104,7 +101,7 @@ public final class XPackClient {
     }
 
     static String minecraftVersion() {
-        return SharedConstants.getCurrentVersion().getName();
+        return Versioned.gameVersion();
     }
 
     static String loaderName() {
@@ -134,7 +131,7 @@ public final class XPackClient {
     }
 
     /** Appelé après le dessin des toasts du jeu (mixin) : les nôtres, s'ils sont dans un autre coin. */
-    public static void renderPlacedToasts(Gfx graphics, net.minecraft.client.gui.components.toasts.ToastComponent toasts) {
+    public static void renderPlacedToasts(Gfx graphics, ToastHost toasts) {
         placedToastsRender = true;
         XPackToasts.render(graphics, toasts);
         SpeedrunClient.render(graphics, core); // chrono du speedrun libre (#219), par-dessus le jeu et les menus
@@ -159,17 +156,17 @@ public final class XPackClient {
                 core.checkPresence();
                 break;
             case "team": case "equipe": case "équipe":
-                mc.tell(() -> mc.setScreen(new TeamScreen(null)));
+                Versioned.later(mc, () -> mc.setScreen(new TeamScreen(null)));
                 break;
             // Différé : le chat se ferme juste après l'envoi de la commande.
             case "support":
-                mc.tell(() -> mc.setScreen(new SupportScreen(null)));
+                Versioned.later(mc, () -> mc.setScreen(new SupportScreen(null)));
                 break;
             case "speedrun": case "chrono":
-                mc.tell(() -> mc.setScreen(new SpeedrunScreen(null)));
+                Versioned.later(mc, () -> mc.setScreen(new SpeedrunScreen(null)));
                 break;
             case "settings": case "reglages": case "réglages":
-                mc.tell(() -> mc.setScreen(new SettingsScreen(null)));
+                Versioned.later(mc, () -> mc.setScreen(new SettingsScreen(null)));
                 break;
             case "toast": case "essai": case "test":
                 core.previewToast(Texts.tr("xpack.toast.preview").getString());
@@ -184,15 +181,14 @@ public final class XPackClient {
     /** /xpack diagnostic : fichiers du lanceur (anonymisés) + modpack détecté, dans un dossier à envoyer. */
     private static void runDiagnostic(Minecraft mc) {
         ModpackDetector.ModpackInfo detected = ModpackDetector.detect(gameDir, modIds);
-        String summary = "XPack Companion " + modVersion + " (" + loader + "), Minecraft " + SharedConstants.getCurrentVersion().getName()
+        String summary = "XPack Companion " + modVersion + " (" + loader + "), Minecraft " + Versioned.gameVersion()
                 + "\nCommit du jar : " + Diagnostics.buildCommit()
                 + "\nModpack détecté : " + Diagnostics.describe(detected) + "\nMods chargés : " + modIds.size();
         MinecraftUi.say(Game.literal("Commit : " + Diagnostics.buildCommit()));
         try {
             Diagnostics.Result r = Diagnostics.write(gameDir, gameDir.resolve("xpack-diagnostic"), summary, modIds, Clock.systemUTC());
             String files = r.found().isEmpty() ? "-" : String.join(", ", r.found());
-            MutableComponent open = Texts.tr("xpack.diagnostic.open").withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, r.folder().toAbsolutePath().toString())));
+            MutableComponent open = Texts.tr("xpack.diagnostic.open").withStyle(s -> Versioned.clickOpenFile(s.withColor(ChatFormatting.AQUA).withUnderlined(true), r.folder().toAbsolutePath().toString()));
             MinecraftUi.say(Texts.tr("xpack.diagnostic.done", Diagnostics.describe(detected), files).append(" ").append(open));
         } catch (java.io.IOException e) {
             net.xpack.companion.core.XLog.warn("diagnostic non écrit", e);
@@ -243,12 +239,7 @@ public final class XPackClient {
                 core.onPlayerState(new XPackCore.PlayerState(mc.gameMode.getPlayerMode().getName(), abilities.invulnerable), playtime);
                 core.onCheatsAllowed(cheatsAllowed(mc));
                 // Jouer à plusieurs (#119, #126) : les autres joueurs de la liste du client (Tab).
-                java.util.Map<String, String> others = new java.util.HashMap<>();
-                for (net.minecraft.client.multiplayer.PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
-                    com.mojang.authlib.GameProfile profile = info.getProfile();
-                    if (!profile.getId().equals(mc.player.getUUID())) others.put(profile.getId().toString(), profile.getName());
-                }
-                core.setOtherPlayers(others);
+                core.setOtherPlayers(Versioned.otherPlayers(mc));
                 // Badge de difficulté (#116) : en solo comme en multijoueur, le client connaît la difficulté.
                 net.minecraft.client.multiplayer.ClientLevel.ClientLevelData data = mc.level.getLevelData();
                 String difficulty = data.isHardcore() ? "hardcore" : mc.level.getDifficulty().getKey();
@@ -304,7 +295,7 @@ public final class XPackClient {
             AbstractContainerMenu menu = container.getMenu();
             if (menu instanceof InventoryMenu) return "inventory";
             try {
-                ResourceLocation type = Game.menuId(menu.getType());
+                Object type = Game.menuId(menu.getType());
                 if (type != null) return type.toString();
             } catch (UnsupportedOperationException e) {
                 // Menu sans type enregistré (inventaire créatif…) : on garde le nom de l'écran.
@@ -397,10 +388,10 @@ public final class XPackClient {
             String address = data != null ? data.ip : "inconnu";
             storeFile = net.xpack.companion.core.ServerStore.fileFor(sha256(address.toLowerCase()).substring(0, 24), configDir);
             kind = "multiplayer";
-            cheatsAllowed = mc.player.hasPermissions(2);
+            cheatsAllowed = Versioned.canUseCommands(mc);
         }
         JsonObject fingerprint = new JsonObject();
-        fingerprint.addProperty("minecraft", SharedConstants.getCurrentVersion().getName());
+        fingerprint.addProperty("minecraft", Versioned.gameVersion());
         fingerprint.addProperty("loader", loader);
         fingerprint.addProperty("modsHash", ModpackDetector.modsHash(modIds));
         fingerprint.addProperty("modCount", modIds.size());
@@ -412,7 +403,7 @@ public final class XPackClient {
         // Horloge de playtimeTicks (#74) : le serveur ne prend pas le changement d'horloge pour un recul.
         fingerprint.addProperty("playtimeClock", server != null ? "world" : "player");
         return new XPackCore.WorldContext(storeFile, kind, Instant.now().toString(), cheatsAllowed, mc.player.getUUID().toString(),
-                mc.player.getGameProfile().getName(), ModpackDetector.detect(gameDir, modIds), fingerprint, creative);
+                Versioned.playerName(mc), ModpackDetector.detect(gameDir, modIds), fingerprint, creative);
     }
 
     // ------------------------------------------------------------------ crochets des mixins
@@ -475,14 +466,14 @@ public final class XPackClient {
     /** Commandes de triche possibles : monde ouvert au LAN avec les commandes, ou joueur opérateur. */
     private static boolean cheatsAllowed(Minecraft mc) {
         IntegratedServer server = mc.getSingleplayerServer();
-        return server != null ? Compat.allowCommands(server) : mc.player.hasPermissions(2);
+        return server != null ? Compat.allowCommands(server) : Versioned.canUseCommands(mc);
     }
 
     /** Même format que le site et le serveur : {@code minecraft:mined/minecraft:diamond_ore}. */
     static <T> String statKey(Stat<T> stat) {
         StatType<T> type = stat.getType();
-        ResourceLocation typeId = Game.statTypeId(type);
-        ResourceLocation valueId = type.getRegistry().getKey(stat.getValue());
+        Object typeId = Game.statTypeId(type);
+        Object valueId = type.getRegistry().getKey(stat.getValue());
         return typeId == null || valueId == null ? null : typeId + "/" + valueId;
     }
 

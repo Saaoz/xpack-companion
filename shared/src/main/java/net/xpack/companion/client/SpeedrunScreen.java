@@ -1,6 +1,5 @@
 package net.xpack.companion.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.components.Button;
@@ -185,15 +184,15 @@ public final class SpeedrunScreen extends XScreen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    protected boolean keyDown(int keyCode, int scanCode, int modifiers) {
         XPackCore core = XPackClient.core();
         if (capturing >= 0 && core != null) {
-            if (keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) SpeedrunClient.bindKey(core, capturing, InputConstants.getKey(keyCode, scanCode).getName());
+            if (keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) SpeedrunClient.bindKey(core, capturing, Versioned.keyName(keyCode, scanCode));
             capturing = -1;
             refreshKeyLabels(core);
             return true; // Échap annule le réglage sans fermer l'écran
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return false;
     }
 
     /** Un fichier LiveSplit (.lss) déposé sur l'écran : ses segments deviennent les étapes (#224). */
