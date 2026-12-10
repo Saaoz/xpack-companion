@@ -41,11 +41,12 @@ final class SpeedrunClient {
         TIMER.setBest(core.config().speedrunBest);
     }
 
-    private static InputConstants.Key key(String name, int fallback) {
+    /** Touche réglée par son nom ; à défaut, la touche {@code keypadDigit} du pavé numérique. */
+    private static InputConstants.Key key(String name, int keypadDigit) {
         try {
             return InputConstants.getKey(name);
         } catch (RuntimeException e) {
-            return InputConstants.Type.KEYSYM.getOrCreate(fallback);
+            return Versioned.keypad(keypadDigit);
         }
     }
 
@@ -62,7 +63,7 @@ final class SpeedrunClient {
         if (!inWorld || !core.config().speedrunEnabled) return; // désactivé par défaut : aucune touche, aucun chrono
         // Écran de chargement du terrain (entrée dans le monde, changement de dimension) : ni tick d'IGT, ni garde de
         // déplacement (la position n'est pas encore la bonne), donc pas de reprise avant que le jeu soit vraiment là.
-        if (!mc.isPaused() && !Game.isLoadingScreen(mc.screen)) {
+        if (!mc.isPaused() && !Game.isLoadingScreen(Screens.current(mc))) {
             TIMER.gameTick();
             // Pause du chrono (touche) : le jeu tourne, donc le joueur ne doit pas bouger (#220). Échap en solo fige
             // la partie : aucun déplacement possible, rien à surveiller.
@@ -81,15 +82,15 @@ final class SpeedrunClient {
         // Le moment du départ automatique : l'apparition dans un monde neuf (en solo), même si un écran est ouvert.
         // Consommé même si le départ est manuel.
         if (core.takeFreshSpawn() && mode.startAuto() && !TIMER.isRunning() && TIMER.state() != SpeedrunTimer.State.PAUSED) start(mc);
-        if (mc.screen != null) {
+        if (Screens.current(mc) != null) {
             java.util.Arrays.fill(HELD, true); // une touche tenue en sortant d'un écran ne déclenche rien
             return;
         }
-        if (pressedOnce(mc, 0, key(c.speedrunToggleKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_1))) pauseResume(mc);
-        if (pressedOnce(mc, 1, key(c.speedrunSplitKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_2))) split(core);
-        if (pressedOnce(mc, 2, key(c.speedrunStopKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_3)) && !mode.endAuto()) stop(core);
-        if (pressedOnce(mc, 3, key(c.speedrunResetKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_4))) reset();
-        if (pressedOnce(mc, 4, key(c.speedrunStartKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0)) && !mode.startAuto()) start(mc);
+        if (pressedOnce(mc, 0, key(c.speedrunToggleKey, 1))) pauseResume(mc);
+        if (pressedOnce(mc, 1, key(c.speedrunSplitKey, 2))) split(core);
+        if (pressedOnce(mc, 2, key(c.speedrunStopKey, 3)) && !mode.endAuto()) stop(core);
+        if (pressedOnce(mc, 3, key(c.speedrunResetKey, 4))) reset();
+        if (pressedOnce(mc, 4, key(c.speedrunStartKey, 0)) && !mode.startAuto()) start(mc);
     }
 
     // ------------------------------------------------------------------ actions (touches et écran /xpack speedrun)
@@ -445,7 +446,7 @@ final class SpeedrunClient {
 
     static void render(Gfx g, XPackCore core) {
         if (core == null || !core.config().speedrunEnabled || !core.config().speedrunHud) return;
-        if (Minecraft.getInstance().options.hideGui) return;
+        if (Screens.hideGui(Minecraft.getInstance())) return;
         draw(g, core.config(), liveLines(core));
     }
 

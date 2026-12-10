@@ -66,9 +66,11 @@ common/    Logique pure Java, sans Minecraft : règles, intégrité, file, API, 
            Compilée en Java 21 pour 1.21.1 et en Java 17 pour Forge 1.20.1.
 shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mixins, écrans, toasts.
            src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
+           src/mc2601 à mc2604 = Fabric 26.1 à 26.4, posées sur mc12111 (voir « Fabric 26.x »)
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
 fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus bas. Réutilise les sources de fabric/ et shared/src/mc1201.
 fabric12111/ Fabric 1.21.11 : troisième sous-projet Fabric, voir « Fabric 1.21.11 » plus bas. Réutilise fabric/src/main/java et sa propre couche shared/src/mc12111.
+fabric26/  Fabric 26.1 à 26.4 : projet Gradle à part (Gradle 9.8, Java 25), quatre jars, voir « Fabric 26.x » plus bas.
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
 forge1192/ Point d'entrée Forge 1.19.2 (même outil). Son code Minecraft propre est dans shared/src/mc1192 (voir « Portages Forge »).
@@ -92,9 +94,10 @@ Les règles anti-triche viennent de `spec/integrity-rules.json`, le même fichie
 ./gradlew :forge1182:build      # jar Forge 1.18.2 (et 1.18.1) seul
 ./gradlew :fabric12111:build     # jar Fabric 1.21.11 seul (aussi construit par ./gradlew build)
 cd forge1165 && ./gradlew build   # jar Forge 1.16.5 (projet à part, pas construit par ./gradlew build)
+cd fabric26 && ./gradlew build -Pfabric26_minecraft_version=26.4   # un jar Fabric 26.x (JDK 25 ; aussi 26.1.2, 26.2, 26.3)
 ```
 
-> **Attention : `./gradlew build` ne construit pas 1.16.5, 1.12.2 ni 1.7.10.** `forge1165/`, `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun de ces dossiers. Le plus simple : `scripts/jars-de-test.sh` (voir « Jars de test »).
+> **Attention : `./gradlew build` ne construit pas 1.16.5, 1.12.2, 1.7.10 ni Fabric 26.x.** `forge1165/`, `forge1122/`, `forge1710/` et `fabric26/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun de ces dossiers. Le plus simple : `scripts/jars-de-test.sh` (voir « Jars de test »).
 
 ### Série de tests locale
 
@@ -108,7 +111,7 @@ scripts/test-local.sh --jeu-seul # uniquement la partie en jeu
 
 Sous Windows, la lancer depuis Git Bash.
 
-La passe rapide cherche les **erreurs** avant qu'elles n'arrivent en jeu : marqueurs de fusion oubliés, clés de langue absentes d'une des deux langues ou citées par le code sans traduction (le bouton afficherait `xpack.settings.x` au lieu de son libellé), classes de mixin citées par un `mixins.json` mais inexistantes (le jeu ne démarre pas), tests unitaires du cœur, puis compilation de toutes les cibles (dont Forge 1.16.5, garde-fou du code partagé en Java 8). Les portages 1.12.2 et 1.7.10 sont ignorés avec un avertissement si les JDK qu'ils exigent (8 et 25) sont absents de la machine.
+La passe rapide cherche les **erreurs** avant qu'elles n'arrivent en jeu : marqueurs de fusion oubliés, clés de langue absentes d'une des deux langues ou citées par le code sans traduction (le bouton afficherait `xpack.settings.x` au lieu de son libellé), classes de mixin citées par un `mixins.json` mais inexistantes (le jeu ne démarre pas), tests unitaires du cœur, puis compilation de toutes les cibles (dont Forge 1.16.5, garde-fou du code partagé en Java 8). Les portages 1.12.2, 1.7.10 et Fabric 26.x sont ignorés avec un avertissement si les JDK qu'ils exigent (8 et 25) sont absents de la machine.
 
 La passe `--jeu` lance `:fabric:runSmoke` et surveille le journal :
 
@@ -129,7 +132,7 @@ Le premier lancement a besoin du réseau (le jeu télécharge ses ressources). T
 scripts/jars-de-test.sh
 ```
 
-Il lance `./gradlew build` à la racine (Fabric 1.21.1 et 1.20.1, NeoForge 1.21.1, Forge 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8) et `forge1710` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
+Il lance `./gradlew build` à la racine (Fabric 1.21.1 et 1.20.1, NeoForge 1.21.1, Forge 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8), `forge1710` (JDK 25) et les quatre jars de `fabric26` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
 
 Le commit est écrit dans chaque jar au build (`gradle/build-info.gradle`, appliqué par chaque loader : ressource `xpack/build-info.properties`, y compris en 1.12.2 et 1.7.10) et `/xpack diagnostic` l'affiche (« Commit : … ») et l'écrit dans le résumé du dossier produit. Le testeur compare avec le commit demandé. Un build sans git (archive) n'échoue pas : le commit vaut « inconnu ».
 
@@ -341,3 +344,47 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 **CI** : `fabric12111` est exclu de « Build » et de « Runtime test » (`-x :fabric12111:build`) et construit/lancé par `portages-forge.yml` (chemin `fabric12111/**`, lignes dans les deux matrices, scénario `XPACK SMOKE OK` avec MC-Runtime-Test 5.0.0, qui a un jar 1.21.11 Fabric). **Pas dans « Publish »** : à ajouter quand le propriétaire l'aura testé en jeu.
 
 **Non vérifié en jeu** (compilé, jar construit, refmap généré avec toutes les cibles de mixin résolues ; jamais lancé) : démarrage et écran titre, monde solo et multijoueur, Mod Menu, bouton ⚙ et badge du menu pause, écrans (réglages, support, équipe, speedrun, alertes), saisie multiligne du support, boutons à valeurs, couleur et netteté du texte, toasts (haut à droite via la file du jeu, autres coins, empilement avec les toasts du jeu), chrono du speedrun et sa touche de capture, `/xpack …` tapé ou cliqué dans le chat, alerte anti-triche sur `/give` tapé, cliqué et sur F3+F4 / F3+N, progrès et statistiques en temps réel, catalogue des progrès, détection du modpack.
+
+## Fabric 26.x (#29)
+
+**Décision : projet Gradle à part `fabric26/`** (comme `forge1165/` : son wrapper, ses versions lues dans le `gradle.properties` racine, `fabric26_…`), qui fabrique **quatre jars**, un par plage du jeu. Fabric seulement (pas de NeoForge ni de Forge 26.x pour l'instant).
+
+**Pourquoi un projet à part.** Depuis la 26.1 le jeu n'est plus obfusqué : plus de mappings ni de remappage. Fabric le prend en charge avec le plugin `net.fabricmc.fabric-loom` (Loom 1.19.7, sans remappage ; `fabric-loom-remap` reste pour les anciennes versions), qui exige **Gradle 9.8 et Java 25** pour faire tourner Gradle (métadonnées du plugin : API Gradle 9.8.0, JVM 25). Le build racine est sur Gradle 8.14.3 / Loom 1.13.6, qui ne sait pas lire un jeu non obfusqué : le monter en Gradle 9 toucherait tous les autres jars (ModDevGradle, Loom 1.13, Mod Menu 17 compilé par Loom 1.13…). `fabric26/` a donc son wrapper Gradle 9.8.2 (celui du mod d'exemple de Fabric) et se lance avec un JDK 25 (`JAVA_HOME`). Le code est compilé en `--release 25` ; la source partagée reste en Java 8 (contrôle : `forge1165`).
+
+**Quatre jars, pourquoi.** Chaque version 26.x casse des appels du mod, d'une façon qu'on ne peut pas écrire une seule fois pour deux versions voisines (même source compilée contre les deux) :
+
+| Jar | Minecraft (`fabric.mod.json`) | Couches | Compilé et vérifié contre |
+|---|---|---|---|
+| `xpack-companion-fabric-26.1.2-<version>.jar` | `>=26.1 <=26.1.2` | `mc2601`, `mc12111`, `main` | 26.1, 26.1.1, 26.1.2 : **classes identiques octet pour octet** |
+| `xpack-companion-fabric-26.2-<version>.jar` | `26.2` | `mc2602`, puis les mêmes | 26.2 |
+| `xpack-companion-fabric-26.3-<version>.jar` | `26.3` | `mc2603`, `mc2602`, puis les mêmes | 26.3 |
+| `xpack-companion-fabric-26.4-<version>.jar` | `26.4` | `mc2604`, `mc2603`, `mc2602`, puis les mêmes | 26.4 |
+
+- 26.1 → 26.2 : l'écran ouvert, l'interface masquée (F1), le chat et les toasts passent de `Minecraft` à `Minecraft.gui` (`gui.setScreen`, `gui.screen()`, `gui.hud`, `gui.toastManager()`) ; les toasts sont dessinés par `Gui` et non plus par `GameRenderer`.
+- 26.2 → 26.3 : la fenêtre passe de **GLFW à SDL3** (plus de `org.lwjgl.glfw` : codes de touches SDL, `InputConstants.Type.KEYBOARD`, `KeyEvent` sans `scancode`, `isKeyDown(int)`) ; `DisplayInfo`, `ClientAdvancements` et le paquet des progrès deviennent des `record` ; liens en `URI`.
+- 26.3 → 26.4 : `extractRenderState` des écrans ne reçoit plus que le `GuiGraphicsExtractor` (souris et fraction de tick dedans) ; sons en `Holder<SoundEvent>` ; `SharedSuggestionProvider` disparaît (arbre des commandes du client dans `SuggestionBox`) ; `AbstractWidget.visible` n'est plus public ; paquet de ramassage en `record`.
+- Nom du jar : sa plus haute version, comme `forge-1.18.2` (1.18.1–1.18.2) et `fabric-1.20.1` (1.20–1.20.1). Les plages ne sont pas élargies aux correctifs futurs (26.2.1…) : rien n'a été compilé contre eux.
+
+**Construire et contrôler** (JDK 25) : `cd fabric26 && ./gradlew build -Pfabric26_minecraft_version=<v>` avec `26.1.2`, `26.2`, `26.3` ou `26.4` (défaut du `gradle.properties` racine : 26.4). La version donnée choisit la plage, donc les couches et la plage écrite dans `fabric.mod.json` (`fabric26/build.gradle`, table `plages`). `-Pfabric26_minecraft_version=26.1` ou `26.1.1` compile le jar 26.1–26.1.2 contre ces versions : contrôle à refaire après toute modification de `shared/`, comme pour Forge 1.18.1. Les quatre jars sortent dans `fabric26/build/libs/`. Sans remappage, il n'y a ni refmap ni contrôle des cibles de mixin à la compilation : elles ont été vérifiées une à une avec `javap` sur le jeu de chaque version (méthode, signature, appel redirigé), y compris l'envoi de `ServerboundChangeGameModePacket` par F3+F4 / F3+N.
+
+**Outils** (`gradle.properties` racine) : Fabric Loader **0.20.1** à la compilation et `>=0.20.1` exigé par les jars (plus bas non vérifié) ; Mod Menu **21.0.2** en `compileOnly` (seule l'interface `ModMenuApi` sert, la même de Mod Menu 18 pour 26.1 à 22 pour 26.4) ; `java >=25` ; sans Fabric API ; mixins en `JAVA_25`, sans refmap.
+
+**Contenu des couches** (chacune ne contient que ce qui diffère de la précédente ; un fichier remplace celui du même chemin) :
+- `mc2601` (sur `mc12111`) : `Gfx`, `XScreen`, `XToast` (`GuiGraphics` devient `GuiGraphicsExtractor`, `render` devient `extractRenderState`, `drawString` devient `text`…) ; `Compat` (icône d'un progrès en `ItemStackTemplate`) ; `Versioned` (chat par `addClientSystemMessage`, difficulté par `getSerializedName`) ; mixins `GameRendererToastsMixin` (`GameRenderer.extractGui`) et `PauseBadgeMixin` (`extractRenderState`).
+- `mc2602` : `Screens`, `Game` (`isLocalServer`, cible de rendu de `GameRenderer` pour la capture d'écran du test), `ToastHost`, `Versioned` (chat de `gui.hud`) ; `GameRendererToastsMixin` vise `Gui.extractRenderState(DeltaTracker, boolean, boolean)` (même nom de mixin, toujours facultatif).
+- `mc2603` : `Versioned` (touches SDL : pavé numérique par `InputConstants.KEY_NUMPAD*`, Échap, `isKeyDown`, nom d'une touche sans construire de `KeyEvent`), `XScreen` (`keycode`), `Compat` (accesseurs de `record`, `URI`), `ClientAdvancementsMixin` (`progress()`, `added()`). Les noms de touches enregistrés (`key.keyboard.keypad.1`…) ne changent pas.
+- `mc2604` : `XScreen` et `PauseBadgeMixin` (rendu sans souris), `Screens` (`isVisible()`), `UiSounds` (`Holder.direct`), `ClientPacketListenerMixin` (`itemId()`…), `CommandTreeMixin` (vise `SuggestionBox.fromPacket` et hérite de `CommandBox` pour ajouter /xpack à son `dispatcher`).
+- Hérité sans changement de `mc12111` : `Widgets`, `ItemIcons` (**inerte**, comme en 1.21.11 : pas de rendu hors écran simple), `ClientCommonPacketListenerMixin` (alerte anti-triche sur F3+F4 / F3+N par le paquet de changement de mode), `ToastComponentAccessor`, `ClientPacketListenerMixin` (jusqu'à 26.3).
+
+**Ajouts à `shared/src/main`** (même comportement qu'avant pour toutes les autres versions ; vérifié par `./gradlew :common:test build` et `cd forge1165 && ./gradlew compileJava`) :
+- `Screens` (nouvelle charnière, publique) : `set`, `current`, `hideGui`, `isVisible`. Tous les `mc.setScreen(…)`, `minecraft.setScreen(…)`, `mc.screen`, `options.hideGui` de `main` passent par elle.
+- `UiSounds` (nouvelle charnière) : le son « défi accompli » et la lecture d'un son d'interface (`XPackSounds`).
+- `Versioned` (main et `mc12111`) : `chat`, `difficultyName`, `keypad`, `isEscape` ; `SpeedrunClient` et `SpeedrunScreen` ne nomment plus GLFW.
+- `XPackCommands.register` devient générique (`<S>`) et `CommandTreeMixin` lit `CommandDispatcher<?>` : même méthode pour Mixin (type effacé).
+- `XPackClient.translate` : `Language.getInstance().has` au lieu de `I18n.exists` (retiré en 26.2 ; c'est ce qu'il appelait).
+
+**Aucune nouvelle donnée envoyée** : le code qui envoie (`common/`, `XPackClient`) est le même ; seuls des appels au jeu changent de forme.
+
+**CI** (`portages-forge.yml`, dépôt public, aucun nouveau déclencheur : chemin `fabric26/**` ajouté aux filtres existants) : quatre lignes de construction (`dir: fabric26`, JDK 25, une par jar) et trois lancements du scénario `XPACK SMOKE OK` (26.1.2, 26.2, 26.3, JDK 25). MC-Runtime-Test 5.0.0 n'a pas encore de jar 26.4 : le jar 26.4 est seulement construit (ajouter la ligne quand il existera) ; pour 26.3, l'action doit aussi télécharger un HeadlessMC compatible SDL (non vérifié). Coût : sept tâches de plus à chaque PR ou push sur `main` qui touche `common/`, `shared/`, `spec/` ou les fichiers Gradle. **Pas dans « Publish »** : à ajouter quand le propriétaire les aura testés en jeu.
+
+**Non vérifié en jeu** (compilé, jars construits, cibles des mixins vérifiées par `javap` ; jamais lancé), pour chacun des quatre jars : démarrage et écran titre, monde solo et multijoueur, Mod Menu, bouton ⚙ et badge du menu pause, écrans (réglages, support, équipe, speedrun, alertes), saisie multiligne du support, boutons à valeurs, couleur et netteté du texte, toasts (dessinés par `Gui` depuis 26.2), chrono du speedrun, ses touches par défaut (pavé numérique, codes SDL en 26.3 et 26.4) et la capture d'une touche, `/xpack …` tapé, cliqué et proposé par les suggestions du chat (`SuggestionBox` en 26.4), alerte anti-triche sur `/give` tapé, cliqué et sur F3+F4 / F3+N, sons des succès (`Holder` en 26.4), progrès et statistiques en temps réel, catalogue des progrès, détection du modpack. Quilt non vérifié. Fabric Loader plus ancien que 0.20.1 non essayé.

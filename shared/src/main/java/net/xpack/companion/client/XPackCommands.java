@@ -4,7 +4,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -17,10 +16,14 @@ public final class XPackCommands {
 
     private XPackCommands() {}
 
-    public static void register(CommandDispatcher<SharedSuggestionProvider> dispatcher) {
+    /**
+     * Ajoute /xpack à l'arbre de commandes du client. Générique : le type des sources de suggestion a changé
+     * ({@code SharedSuggestionProvider}, absent de la 26.4), et seules ces commandes vides y sont déclarées.
+     */
+    public static <S> void register(CommandDispatcher<S> dispatcher) {
         // executes(…) ne sert qu'à l'analyse du chat (sinon « commande incomplète » en rouge).
-        LiteralArgumentBuilder<SharedSuggestionProvider> root = LiteralArgumentBuilder.<SharedSuggestionProvider>literal("xpack").executes(c -> 0);
-        for (String sub : SUBCOMMANDS) root.then(LiteralArgumentBuilder.<SharedSuggestionProvider>literal(sub).executes(c -> 0));
+        LiteralArgumentBuilder<S> root = LiteralArgumentBuilder.<S>literal("xpack").executes(c -> 0);
+        for (String sub : SUBCOMMANDS) root.then(LiteralArgumentBuilder.<S>literal(sub).executes(c -> 0));
         dispatcher.register(root);
     }
 

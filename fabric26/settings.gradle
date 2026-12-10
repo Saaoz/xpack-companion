@@ -1,0 +1,11 @@
+// Projet Gradle à part (Fabric 26.x) : Fabric Loom 1.19 (jeu non obfusqué, sans remappage) exige Gradle 9.8
+// et Java 25, alors que le build racine est sur Gradle 8.14 / Loom 1.13. Voir « Fabric 26.x » dans DEVELOPPEMENT.md.
+pluginManagement {
+    repositories {
+        maven { url = "https://maven.fabricmc.net/" }
+        maven { url = "https://maven-central.storage-download.googleapis.com/maven2/" }
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = "xpack-companion-fabric26"

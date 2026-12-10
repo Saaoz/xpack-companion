@@ -93,7 +93,7 @@ public final class TeamScreen extends XScreen {
             boolean unlinked = core != null && core.inWorld() && !core.isLinkedHere();
             lines.add(new Line(width / 2, height / 2 - 20, Texts.tr(unlinked ? "xpack.team.unlinked" : "xpack.team.unavailable")));
             if (unlinked) {
-                addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.open"), b -> minecraft.setScreen(new SettingsScreen(this)), width / 2 - 100, height / 2, 200, 20));
+                addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.open"), b -> Screens.set(minecraft, new SettingsScreen(this)), width / 2 - 100, height / 2, 200, 20));
             }
             addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, bottom, 200, 20));
             return;
@@ -163,9 +163,9 @@ public final class TeamScreen extends XScreen {
 
         if (team != null && team.inTeam()) {
             addRenderableWidget(Widgets.button(Texts.tr("xpack.team.leave").withStyle(ChatFormatting.RED), b ->
-                    minecraft.setScreen(new ConfirmScreen(ok -> {
+                    Screens.set(minecraft, new ConfirmScreen(ok -> {
                         if (ok) core.leaveTeam();
-                        minecraft.setScreen(this);
+                        Screens.set(minecraft, this);
                     }, Texts.tr("xpack.team.leaveConfirmTitle"), Texts.tr("xpack.team.leaveConfirm"))), x, bottom, 150, 20));
             addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, bottom, 150, 20));
         } else {
@@ -202,6 +202,6 @@ public final class TeamScreen extends XScreen {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        Screens.set(minecraft, parent);
     }
 }

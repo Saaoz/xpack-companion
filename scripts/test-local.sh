@@ -138,6 +138,21 @@ if [ "$RAPIDE" = 1 ]; then
     else
         avert "forge 1.7.10 ignoré : aucun JDK 25 trouvé (RetroFuturaGradle l'exige)"
     fi
+
+    titre "Compilation Fabric 26.x (un jar par plage)"
+    # Projet à part fabric26/ (Fabric Loom 1.19, Gradle 9.8) : exige un JDK 25. Une compilation par jar.
+    if [ -n "$jdk25" ]; then
+        for mc in 26.1.2 26.2 26.3 26.4; do
+            if (cd "$RACINE/fabric26" && JAVA_HOME="$jdk25" ./gradlew compileJava -Pfabric26_minecraft_version=$mc --offline -q >"$SORTIE/compil-fabric-$mc.log" 2>&1); then
+                ok "fabric $mc (JDK 25)"
+            else
+                echec "fabric $mc — voir $SORTIE/compil-fabric-$mc.log"
+                tail -15 "$SORTIE/compil-fabric-$mc.log"
+            fi
+        done
+    else
+        avert "fabric 26.x ignoré : aucun JDK 25 trouvé (Fabric Loom 1.19 l'exige)"
+    fi
 fi
 
 # --------------------------------------------------------------------- en jeu

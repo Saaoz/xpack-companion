@@ -94,6 +94,6 @@ public final class SpeedrunHudScreen extends XScreen {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        Screens.set(minecraft, parent);
     }
 }

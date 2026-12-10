@@ -2,7 +2,6 @@ package net.xpack.companion.mixin;
 
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
 import net.xpack.companion.client.XPackCommands;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,8 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ClientPacketListener.class)
 public abstract class CommandTreeMixin {
+    /** Type des sources laissé ouvert : il change selon la version (même méthode pour Mixin, qui ne voit que {@code CommandDispatcher}). */
     @Shadow
-    public abstract CommandDispatcher<SharedSuggestionProvider> getCommands();
+    public abstract CommandDispatcher<?> getCommands();
 
     /** Atteint uniquement sur le thread client (le premier passage relance la méthode sur ce thread). */
     @Inject(method = "handleCommands", at = @At("TAIL"))

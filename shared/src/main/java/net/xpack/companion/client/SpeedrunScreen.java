@@ -129,7 +129,7 @@ public final class SpeedrunScreen extends XScreen {
         exportButton.active = timer.state() == SpeedrunTimer.State.FINISHED;
         addRenderableWidget(Widgets.button(Texts.tr("xpack.speedrun.hud.open"), b -> {
             collectSteps(core); // les étapes saisies sont gardées avant de changer d'écran
-            minecraft.setScreen(new SpeedrunHudScreen(this));
+            Screens.set(minecraft, new SpeedrunHudScreen(this));
         }, width / 2 - 100, height - 28, 98, 20));
         doneButton = addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 + 2, height - 28, 98, 20));
         if (enabled) SpeedrunClient.fetchPackCategories(core, null); // catégories du modpack (#222), lecture seule
@@ -187,7 +187,7 @@ public final class SpeedrunScreen extends XScreen {
     protected boolean keyDown(int keyCode, int scanCode, int modifiers) {
         XPackCore core = XPackClient.core();
         if (capturing >= 0 && core != null) {
-            if (keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) SpeedrunClient.bindKey(core, capturing, Versioned.keyName(keyCode, scanCode));
+            if (!Versioned.isEscape(keyCode)) SpeedrunClient.bindKey(core, capturing, Versioned.keyName(keyCode, scanCode));
             capturing = -1;
             refreshKeyLabels(core);
             return true; // Échap annule le réglage sans fermer l'écran
@@ -270,6 +270,6 @@ public final class SpeedrunScreen extends XScreen {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        Screens.set(minecraft, parent);
     }
 }

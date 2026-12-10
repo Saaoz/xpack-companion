@@ -55,7 +55,7 @@ final class XPackToasts {
     /** Pile dans le coin choisi, après les toasts du jeu : depuis le bord haut ou bas, entrée et sortie par le côté. */
     static void render(Gfx g, ToastHost toasts) {
         // Interface masquée (F1) : comme les toasts du jeu.
-        if (placed.isEmpty() || Minecraft.getInstance().options.hideGui) return;
+        if (placed.isEmpty() || Screens.hideGui(Minecraft.getInstance())) return;
         String corner = corner();
         boolean left = corner.endsWith("_left");
         boolean bottom = corner.startsWith("bottom");

@@ -13,8 +13,9 @@ Thanks for your interest! This repository holds the source code of the XPack Com
 | Forge 1.16.5 | `cd forge1165 && ./gradlew build` | 21 (compiles with `--release 8`) |
 | Forge 1.12.2 | `cd forge1122 && ./gradlew setupDecompWorkspace build` | 8 |
 | Forge 1.7.10 | `cd forge1710 && ./gradlew build` | 25 for Gradle, 8 installed for compiling |
+| Fabric 26.x (one jar per range) | `cd fabric26 && ./gradlew build -Pfabric26_minecraft_version=26.4` (or `26.1.2`, `26.2`, `26.3`) | 25 |
 
-`./gradlew build` does **not** rebuild the 1.16.5, 1.12.2 and 1.7.10 jars: they are separate Gradle projects. Details are in [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (French).
+`./gradlew build` does **not** rebuild the 1.16.5, 1.12.2, 1.7.10 and Fabric 26.x jars: they are separate Gradle projects. Details are in [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (French).
 
 `scripts/test-local.sh` runs all of the above in one go, plus checks that catch what a build does not: missing translation keys (a button would show `xpack.settings.x` as its label), mixin classes named in a `mixins.json` but missing (the game will not start), and leftover merge markers. Add `--jeu` to launch the real client and watch it for a crash, an error, a freeze or an option that cannot be used. On Windows, run it from Git Bash.
 
@@ -65,8 +66,9 @@ Merci de ton intérêt ! Ce dépôt contient le code source du mod client XPack 
 | Forge 1.16.5 | `cd forge1165 && ./gradlew build` | 21 (compile en `--release 8`) |
 | Forge 1.12.2 | `cd forge1122 && ./gradlew setupDecompWorkspace build` | 8 |
 | Forge 1.7.10 | `cd forge1710 && ./gradlew build` | 25 pour Gradle, 8 installé pour compiler |
+| Fabric 26.x (un jar par plage) | `cd fabric26 && ./gradlew build -Pfabric26_minecraft_version=26.4` (ou `26.1.2`, `26.2`, `26.3`) | 25 |
 
-`./gradlew build` ne reconstruit **pas** les jars 1.16.5, 1.12.2 et 1.7.10 : ce sont des projets Gradle à part. Tous les détails sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
+`./gradlew build` ne reconstruit **pas** les jars 1.16.5, 1.12.2, 1.7.10 et Fabric 26.x : ce sont des projets Gradle à part. Tous les détails sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
 
 `scripts/test-local.sh` enchaîne tout ce qui précède, plus ce qu'une compilation ne voit pas : clés de langue manquantes (le bouton afficherait `xpack.settings.x` au lieu de son libellé), classe de mixin citée par un `mixins.json` mais inexistante (le jeu ne démarre pas), marqueurs de fusion oubliés. Avec `--jeu`, il lance le vrai client et le surveille : crash, erreur, gel, option inutilisable. Sous Windows, le lancer depuis Git Bash.
 

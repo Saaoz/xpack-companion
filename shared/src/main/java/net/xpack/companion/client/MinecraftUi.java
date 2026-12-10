@@ -14,21 +14,21 @@ final class MinecraftUi implements Ui {
     public void showCheatWarning(String command, Runnable onContinue) {
         Minecraft mc = Minecraft.getInstance();
         // Différé : l'écran de chat se ferme juste après l'envoi de la commande.
-        Versioned.later(mc, () -> mc.setScreen(new CheatWarningScreen(command, onContinue)));
+        Versioned.later(mc, () -> Screens.set(mc, new CheatWarningScreen(command, onContinue)));
     }
 
     @Override
     public void showCheatModeWarning(String mode, Runnable onDisable, Runnable onContinue) {
         SmokeTest.log("cheat mode warning " + mode);
         Minecraft mc = Minecraft.getInstance();
-        Versioned.later(mc, () -> mc.setScreen(new CheatModeWarningScreen(mode, onDisable, onContinue)));
+        Versioned.later(mc, () -> Screens.set(mc, new CheatModeWarningScreen(mode, onDisable, onContinue)));
     }
 
     @Override
     public void difficultyWarning(String from, String to, boolean canRevert) {
         SmokeTest.log("difficulty warning " + from + " > " + to);
         Minecraft mc = Minecraft.getInstance();
-        Versioned.later(mc, () -> mc.setScreen(new DifficultyWarningScreen(from, to, canRevert)));
+        Versioned.later(mc, () -> Screens.set(mc, new DifficultyWarningScreen(from, to, canRevert)));
     }
 
     @Override
@@ -44,7 +44,7 @@ final class MinecraftUi implements Ui {
             return;
         }
         // Différé : l'écran de chargement du monde se ferme au premier tick en jeu.
-        Versioned.later(mc, () -> mc.setScreen(new ConsentScreen(answer)));
+        Versioned.later(mc, () -> Screens.set(mc, new ConsentScreen(answer)));
     }
 
     @Override
@@ -123,6 +123,6 @@ final class MinecraftUi implements Ui {
     /** Ligne de chat sans préfixe (suite d'un message, ex. une commande de l'aide). */
     static void line(Component message) {
         Minecraft mc = Minecraft.getInstance();
-        Versioned.later(mc, () -> mc.gui.getChat().addMessage(message));
+        Versioned.later(mc, () -> Versioned.chat(mc, message));
     }
 }

@@ -36,6 +36,16 @@ final class Versioned {
         return InputConstants.getKey(keyCode, scanCode).getName();
     }
 
+    /** Touche {@code digit} (0 à 9) du pavé numérique : touches du chrono par défaut. */
+    static InputConstants.Key keypad(int digit) {
+        return InputConstants.Type.KEYSYM.getOrCreate(org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0 + digit);
+    }
+
+    /** Échap (code de touche reçu par un écran). */
+    static boolean isEscape(int keyCode) {
+        return keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
+    }
+
     /** Touche du clavier maintenue enfoncée à cet instant. */
     static boolean isKeyDown(Minecraft mc, InputConstants.Key key) {
         return key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow().getWindow(), key.getValue());
@@ -64,6 +74,16 @@ final class Versioned {
     /** Exécute plus tard sur le thread client (toujours mis en file : l'écran de chat se ferme d'abord). */
     static void later(Minecraft mc, Runnable task) {
         mc.tell(task);
+    }
+
+    /** Ligne ajoutée au chat par le client (pas un message du serveur). */
+    static void chat(Minecraft mc, Component message) {
+        mc.gui.getChat().addMessage(message);
+    }
+
+    /** Nom de la difficulté, ex. « normal » (badge de difficulté, #116). */
+    static String difficultyName(net.minecraft.world.Difficulty difficulty) {
+        return difficulty.getKey();
     }
 
     static Style clickRunCommand(Style style, String command) {

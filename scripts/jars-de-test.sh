@@ -9,7 +9,7 @@
 #
 #   scripts/jars-de-test.sh
 #
-# Un JDK manquant (8 pour 1.12.2, 25 pour 1.7.10) : la version est signalée et sautée.
+# Un JDK manquant (8 pour 1.12.2, 25 pour 1.7.10 et Fabric 26.x) : la version est signalée et sautée.
 set -u
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -96,6 +96,15 @@ if [ -n "$jdk25" ]; then
     construit "forge-1.7.10" "$RACINE/forge1710" bash -c "cd '$RACINE/forge1710' && JAVA_HOME='$jdk25' ./gradlew build $OFFLINE -q"
 else
     printf '\n== forge-1.7.10\n  ATTN  ignoré : aucun JDK 25 trouvé (RetroFuturaGradle l'"'"'exige)\n'
+    AVERTS=$((AVERTS + 1))
+fi
+# Fabric 26.x : projet à part fabric26/, un jar par plage du jeu (26.1–26.1.2, 26.2, 26.3, 26.4), JDK 25.
+if [ -n "$jdk25" ]; then
+    for mc in 26.1.2 26.2 26.3 26.4; do
+        construit "fabric-$mc" "$RACINE/fabric26" bash -c "cd '$RACINE/fabric26' && JAVA_HOME='$jdk25' ./gradlew build -Pfabric26_minecraft_version=$mc $OFFLINE -q"
+    done
+else
+    printf '\n== fabric-26.x\n  ATTN  ignoré : aucun JDK 25 trouvé (Fabric Loom 1.19 l'"'"'exige)\n'
     AVERTS=$((AVERTS + 1))
 fi
 

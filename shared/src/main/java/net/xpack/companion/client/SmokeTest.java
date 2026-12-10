@@ -88,14 +88,14 @@ final class SmokeTest {
      */
     private static void auditScreen(Minecraft mc, String name, Screen screen) {
         try {
-            mc.setScreen(screen);
+            Screens.set(mc, screen);
         } catch (RuntimeException | LinkageError e) {
             log("FAIL écran " + name + " : ouverture impossible (" + e + ")");
             return;
         }
         int widgets = 0;
         for (GuiEventListener child : screen.children()) {
-            if (!(child instanceof AbstractWidget) || !((AbstractWidget) child).visible) continue;
+            if (!(child instanceof AbstractWidget) || !Screens.isVisible((AbstractWidget) child)) continue;
             AbstractWidget w = (AbstractWidget) child;
             widgets++;
             String label = w.getMessage().getString();
@@ -153,8 +153,8 @@ final class SmokeTest {
         switch (step) {
             case WAIT_WORLD: {
                 // Premier lancement : écran de consentement (#40), accepté comme le ferait le joueur.
-                if (mc.screen instanceof ConsentScreen) {
-                    ConsentScreen consent = (ConsentScreen) mc.screen;
+                if (Screens.current(mc) instanceof ConsentScreen) {
+                    ConsentScreen consent = (ConsentScreen) Screens.current(mc);
                     if (!consentSeen) {
                         consentSeen = true;
                         log("consent screen shown");
@@ -191,7 +191,7 @@ final class SmokeTest {
                 break;
             }
             case EXPECT_WARNING: {
-                Screen screen = mc.screen;
+                Screen screen = Screens.current(mc);
                 if (screen instanceof CheatWarningScreen) {
                     CheatWarningScreen warning = (CheatWarningScreen) screen;
                     log("warning screen shown");
@@ -213,12 +213,12 @@ final class SmokeTest {
             }
             case WAIT_UPLOAD: {
                 log("status before quit=" + XPackClient.core().status());
-                mc.setScreen(new PauseScreen(true));
+                Screens.set(mc, new PauseScreen(true));
                 go(Step.PAUSE, 20);
                 break;
             }
             case PAUSE: {
-                log("pause screen=" + (mc.screen instanceof PauseScreen) + " badge=" + XPackClient.core().config().badge);
+                log("pause screen=" + (Screens.current(mc) instanceof PauseScreen) + " badge=" + XPackClient.core().config().badge);
                 shot(mc, "xpack-badge.png");
                 go(Step.AUDIT, 5);
                 break;
@@ -229,7 +229,7 @@ final class SmokeTest {
                 auditScreen(mc, "support", new SupportScreen(null));
                 auditScreen(mc, "team", new TeamScreen(null));
                 auditScreen(mc, "speedrun", new SpeedrunScreen(null));
-                mc.setScreen(null);
+                Screens.set(mc, null);
                 go(Step.QUIT, 5);
                 break;
             }

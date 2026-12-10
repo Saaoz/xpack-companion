@@ -156,17 +156,17 @@ public final class XPackClient {
                 core.checkPresence();
                 break;
             case "team": case "equipe": case "équipe":
-                Versioned.later(mc, () -> mc.setScreen(new TeamScreen(null)));
+                Versioned.later(mc, () -> Screens.set(mc, new TeamScreen(null)));
                 break;
             // Différé : le chat se ferme juste après l'envoi de la commande.
             case "support":
-                Versioned.later(mc, () -> mc.setScreen(new SupportScreen(null)));
+                Versioned.later(mc, () -> Screens.set(mc, new SupportScreen(null)));
                 break;
             case "speedrun": case "chrono":
-                Versioned.later(mc, () -> mc.setScreen(new SpeedrunScreen(null)));
+                Versioned.later(mc, () -> Screens.set(mc, new SpeedrunScreen(null)));
                 break;
             case "settings": case "reglages": case "réglages":
-                Versioned.later(mc, () -> mc.setScreen(new SettingsScreen(null)));
+                Versioned.later(mc, () -> Screens.set(mc, new SettingsScreen(null)));
                 break;
             case "toast": case "essai": case "test":
                 core.previewToast(Texts.tr("xpack.toast.preview").getString());
@@ -215,7 +215,7 @@ public final class XPackClient {
         SmokeTest.tick(mc, inWorld);
         SpeedrunClient.tick(mc, core, inWorld);
         // Début des crédits (poème final) : la run classée est terminée, comme sur speedrun.com (#225).
-        if (inWorld && mc.screen instanceof net.minecraft.client.gui.screens.WinScreen) {
+        if (inWorld && Screens.current(mc) instanceof net.minecraft.client.gui.screens.WinScreen) {
             if (!creditsSeen) {
                 creditsSeen = true;
                 core.onCredits(playtime(mc));
@@ -242,7 +242,7 @@ public final class XPackClient {
                 core.setOtherPlayers(Versioned.otherPlayers(mc));
                 // Badge de difficulté (#116) : en solo comme en multijoueur, le client connaît la difficulté.
                 net.minecraft.client.multiplayer.ClientLevel.ClientLevelData data = mc.level.getLevelData();
-                String difficulty = data.isHardcore() ? "hardcore" : mc.level.getDifficulty().getKey();
+                String difficulty = data.isHardcore() ? "hardcore" : Versioned.difficultyName(mc.level.getDifficulty());
                 core.onDifficulty(difficulty, mc.getSingleplayerServer() != null && !data.isDifficultyLocked() && !data.isHardcore(), playtime);
                 core.onResourcePacks(resourcePacks(mc), playtime);
                 // Mode triche de JEI/REI/EMI, mode édition de FTB Quests (#49).
@@ -275,7 +275,7 @@ public final class XPackClient {
         for (int i = 0; i < inventory.getContainerSize(); i++) count(counts, inventory.getItem(i));
         count(counts, Game.carried(mc.player));
         boolean nearPlayer = mc.level.players().stream().anyMatch(p -> p != mc.player && p.distanceToSqr(mc.player) < 64);
-        core.onInventory(counts, new ItemArrivals.Context(screenId(mc.screen), nearPlayer), playtime);
+        core.onInventory(counts, new ItemArrivals.Context(screenId(Screens.current(mc)), nearPlayer), playtime);
     }
 
     private static void count(Map<String, Integer> counts, ItemStack stack) {
@@ -367,7 +367,7 @@ public final class XPackClient {
 
     /** Texte du jeu pour une clé de traduction ; la clé telle quelle s'il ne la connaît pas. */
     private static String translate(String key) {
-        return key != null && net.minecraft.client.resources.language.I18n.exists(key) ? net.minecraft.client.resources.language.I18n.get(key) : key;
+        return key != null && net.minecraft.locale.Language.getInstance().has(key) ? net.minecraft.client.resources.language.I18n.get(key) : key;
     }
 
     private static XPackCore.WorldContext worldContext(Minecraft mc) {

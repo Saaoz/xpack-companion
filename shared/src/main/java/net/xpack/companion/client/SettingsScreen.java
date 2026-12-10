@@ -49,12 +49,12 @@ public final class SettingsScreen extends XScreen {
                 x, y, 175, 20, Texts.tr("xpack.settings.sending"), v -> {
                     // Couper l'envoi dans un monde comptabilisé est définitif pour ce monde : on demande d'abord.
                     if (!v && core.sendingOffStopsWorld()) {
-                        minecraft.setScreen(new ConfirmScreen(ok -> {
+                        Screens.set(minecraft, new ConfirmScreen(ok -> {
                             if (ok) {
                                 c.enabled = false;
                                 core.saveConfig();
                             }
-                            minecraft.setScreen(this);
+                            Screens.set(minecraft, this);
                         }, Texts.tr("xpack.settings.sendingOffTitle"), Texts.tr("xpack.settings.sendingOffConfirm")));
                         return;
                     }
@@ -63,7 +63,7 @@ public final class SettingsScreen extends XScreen {
                     core.saveConfig();
                 }));
         // Speedrun à côté de l'envoi, à la place de l'ancienne touche K (#45) : le bas ne garde que « Terminé ».
-        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> minecraft.setScreen(new SpeedrunScreen(this)), x + 180, y, 130, 20));
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> Screens.set(minecraft, new SpeedrunScreen(this)), x + 180, y, 130, 20));
         y += ROW;
         addRenderableWidget(Widgets.onOff(c.toasts, x, y, 100, 20, Texts.tr("xpack.settings.toasts"), v -> {
             c.toasts = v;
@@ -151,14 +151,14 @@ public final class SettingsScreen extends XScreen {
         if (core.inWorld()) {
             y += ROW;
             Button practice = Widgets.button(Texts.tr(core.isPracticeWorld() ? "xpack.settings.practiceOn" : "xpack.settings.practice"), b ->
-                    minecraft.setScreen(new ConfirmScreen(ok -> {
+                    Screens.set(minecraft, new ConfirmScreen(ok -> {
                         if (ok) core.markWorldPractice();
-                        minecraft.setScreen(this);
+                        Screens.set(minecraft, this);
                     }, Texts.tr("xpack.settings.practiceConfirmTitle"), Texts.tr("xpack.settings.practiceConfirm"))), x, y, 310, 20);
             practice.active = !core.isPracticeWorld();
             addRenderableWidget(practice);
             y += ROW;
-            Button support = Widgets.button(Texts.tr("xpack.settings.support"), b -> minecraft.setScreen(new SupportScreen(this)), x, y, 310, 20);
+            Button support = Widgets.button(Texts.tr("xpack.settings.support"), b -> Screens.set(minecraft, new SupportScreen(this)), x, y, 310, 20);
             support.active = core.canContactSupport();
             addRenderableWidget(support);
         }
@@ -206,6 +206,6 @@ public final class SettingsScreen extends XScreen {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        Screens.set(minecraft, parent);
     }
 }

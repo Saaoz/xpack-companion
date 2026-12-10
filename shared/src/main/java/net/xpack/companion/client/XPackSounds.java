@@ -3,7 +3,6 @@ package net.xpack.companion.client;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.xpack.companion.core.Config;
@@ -107,7 +106,7 @@ final class XPackSounds {
                 break;
             }
             case "fanfare": {
-                if (rank >= 3) note(0, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, rank == 4 ? 1.15f : 1.3f, volume * 0.7f);
+                if (rank >= 3) note(0, UiSounds.challengeComplete(), rank == 4 ? 1.15f : 1.3f, volume * 0.7f);
                 else note(0, SoundEvents.PLAYER_LEVELUP, 1.1f + rank * 0.15f, volume * 0.6f);
                 break;
             }
@@ -144,7 +143,7 @@ final class XPackSounds {
             note(9, Game.amethystChime(), semitones(lift + 16), volume * 0.8f);
         }
         if (rank == 4) {
-            note(8, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.3f, volume * 0.6f);
+            note(8, UiSounds.challengeComplete(), 1.3f, volume * 0.6f);
             note(10, SoundEvents.FIREWORK_ROCKET_TWINKLE, 1.0f, volume * 0.7f);
             note(12, SoundEvents.BELL_BLOCK, 0.8f, volume * 0.5f);
         }
@@ -158,7 +157,7 @@ final class XPackSounds {
         if ("off".equals(c.sound) || c.soundVolume <= 0) return;
         float volume = Math.min(c.soundVolume, 100) / 100f;
         pending.clear();
-        note(0, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, volume * 0.8f);
+        note(0, UiSounds.challengeComplete(), 1.0f, volume * 0.8f);
         SoundEvent chime = Game.noteChime();
         int[] run = {0, 4, 7, 12, 16, 19, 24};
         for (int i = 0; i < run.length; i++) note(10 + i * 2L, chime, semitones(run[i] - 12), volume);
@@ -172,7 +171,7 @@ final class XPackSounds {
         if (pending.isEmpty()) return;
         pending.removeIf(n -> {
             if (n.tick() > now) return false;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(n.sound(), n.pitch(), n.volume()));
+            UiSounds.play(mc, n.sound(), n.pitch(), n.volume());
             return true;
         });
     }
