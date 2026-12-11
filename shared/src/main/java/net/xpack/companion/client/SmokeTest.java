@@ -69,6 +69,8 @@ final class SmokeTest {
     /** Ticks passés dans l'étape courante : au-delà de {@link #STEP_DEADLINE}, le scénario est gelé. */
     private static int stepTicks;
     private static final int STEP_DEADLINE = 20 * 120; // 2 minutes par étape
+    /** Attente maximale de l'écran d'alerte après la commande de triche. */
+    private static final int WARNING_DEADLINE = 20 * 5;
     /** Attente avant de conclure que l'API XPack n'est pas là et de continuer hors ligne. */
     private static final int OFFLINE_GRACE = 20 * 20;
     /** Attente avant de conclure qu'aucune partie ne se chargera (laisse le temps au jeu de démarrer). */
@@ -259,6 +261,10 @@ final class SmokeTest {
                     shot(mc, "xpack-alerte-triche.png");
                     warning.confirmForTest();
                     go(Step.GRANT, 20);
+                } else if (stepTicks < WARNING_DEADLINE) {
+                    // L'écran s'ouvre au tick suivant la commande (Versioned.later), parfois plus tard sous charge :
+                    // vérifier une seule fois après 5 ticks échouait au hasard (Fabric 1.21.11, 11/12/2026).
+                    break;
                 } else {
                     log("FAIL no warning screen (screen=" + screen + ")");
                     go(Step.QUIT, 0);
