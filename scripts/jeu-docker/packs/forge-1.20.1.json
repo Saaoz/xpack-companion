@@ -1,0 +1,40 @@
+{
+  "commentaire": "Mini-modpack de test (#50). Mods tiers téléchargés au lancement (jamais commités), SHA-256 vérifié, cache dans le volume. FTB Quests n'est pas sur Modrinth : maven.ftb.dev (public, sans clé).",
+  "loader": "forge",
+  "mc": "1.20.1",
+  "modpack": {
+    "nom": "XPack Test Pack",
+    "version": "1.0.0"
+  },
+  "livre": "ftbquests-1.20",
+  "mods": [
+    {
+      "nom": "architectury-api",
+      "fichier": "architectury-9.2.14-forge.jar",
+      "url": "https://cdn.modrinth.com/data/lhGA9TYQ/versions/1MKTLiiG/architectury-9.2.14-forge.jar",
+      "sha256": "218b471d0b8a1f6cda14cfc1beb9eeb0df54304500acc6c5613d9b88ec65d9af",
+      "origine": "modrinth 9.2.14+forge"
+    },
+    {
+      "nom": "ftb-library-forge",
+      "fichier": "ftb-library-forge-2001.2.13.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-forge/2001.2.13/ftb-library-forge-2001.2.13.jar",
+      "sha256": "41810281b65336265cae2c88412022d02f2f0a3f28c66a06173d86f98acf14a7",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-teams-forge",
+      "fichier": "ftb-teams-forge-2001.3.2.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-forge/2001.3.2/ftb-teams-forge-2001.3.2.jar",
+      "sha256": "b1cb4d82ea9f137a87e12a7aaf3329619294b56f7d70337dfd557a76e10b6e07",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-quests-forge",
+      "fichier": "ftb-quests-forge-2001.4.22.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-quests-forge/2001.4.22/ftb-quests-forge-2001.4.22.jar",
+      "sha256": "9ea9d159a78a2724cfe0457b024680fdb52a2126eff9cfa5280a30578f647a68",
+      "origine": "maven.ftb.dev"
+    }
+  ]
+}

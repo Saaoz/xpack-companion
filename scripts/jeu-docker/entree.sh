@@ -62,6 +62,39 @@ patcher_mcrt() {
     (cd "$dossier/classes" && /opt/jdk/25/bin/jar uf "$abs" "$classe")
 }
 
+# Mini-modpack de test (#50) : si packs/<loader>-<mc>.json existe, on y installe les mods de quêtes (version fixée,
+# SHA-256 vérifié, téléchargés au lancement et gardés dans le cache ; rien de tiers n'est commité), un manifeste de
+# modpack (modrinth.index.json : nom + version, comme un vrai lanceur) et le petit livre de quêtes de test.
+# Sans manifeste (pas de version de FTB Quests pour cette version), le jar du mod est lancé seul. Pas de repli
+# silencieux : un téléchargement ou une somme fausse arrête le lancement (code 6, « ERREUR OUTIL »).
+PACK_JSON="/opt/xpack/packs/$LOADER-$MC.json"
+installer_pack() {
+    [ -f "$PACK_JSON" ] || { echo non > /out/pack.txt; return 0; }
+    mkdir -p "$CACHE/packs" run/config
+    local ligne fichier url somme
+    while IFS='|' read -r fichier url somme; do
+        [ -n "$fichier" ] || continue
+        if ! { [ -s "$CACHE/packs/$fichier" ] && echo "$somme  $CACHE/packs/$fichier" | sha256sum -c - >/dev/null 2>&1; }; then
+            echo "[jeu-docker] pack : téléchargement $fichier"
+            curl -fsSL "$url" -o "$CACHE/packs/$fichier.part" || { rm -f "$CACHE/packs/$fichier.part"; echo "[jeu-docker] ERREUR OUTIL : téléchargement impossible : $url"; return 6; }
+            if ! echo "$somme  $CACHE/packs/$fichier.part" | sha256sum -c - >/dev/null 2>&1; then
+                rm -f "$CACHE/packs/$fichier.part"; echo "[jeu-docker] ERREUR OUTIL : SHA-256 différent pour $fichier"; return 6
+            fi
+            mv "$CACHE/packs/$fichier.part" "$CACHE/packs/$fichier"
+        fi
+        cp "$CACHE/packs/$fichier" run/mods/
+        echo "$fichier" >> /out/pack-mods.txt
+    done < <(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const x of m.mods)console.log(x.fichier+"|"+x.url+"|"+x.sha256)' "$PACK_JSON")
+    # Manifeste de modpack (format .mrpack décompressé, lu par ModpackDetector.modrinth).
+    node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));require("fs").writeFileSync("run/modrinth.index.json",JSON.stringify({formatVersion:1,game:"minecraft",versionId:m.modpack.version,name:m.modpack.nom,files:[],dependencies:{minecraft:m.mc}},null,2)+"\n")' "$PACK_JSON"
+    local livre; livre="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).livre||"")' "$PACK_JSON")"
+    if [ -n "$livre" ] && [ -d "/opt/xpack/packs/livres/$livre" ]; then
+        mkdir -p run/config/ftbquests && rm -rf run/config/ftbquests/quests && cp -r "/opt/xpack/packs/livres/$livre" run/config/ftbquests/quests
+        echo "$livre" > /out/pack-livre.txt
+    fi
+    echo oui > /out/pack.txt
+}
+
 case "$CMD" in
 preparer)
     telecharger_mcrt; r=$?
@@ -82,6 +115,9 @@ lancer)
     fi
     if ! telecharger_mcrt; then exit 3; fi
     cp "$MCRT_JAR" run/mods/mc-runtime-test.jar
+    rm -f /out/pack.txt /out/pack-mods.txt /out/pack-livre.txt
+    installer_pack; rp=$?
+    if [ "$rp" != 0 ]; then exit "$rp"; fi
     if ! patcher_mcrt run/mods/mc-runtime-test.jar; then
         echo "[jeu-docker] ERREUR OUTIL : MC-Runtime-Test n'a pas pu être adapté au scénario complet"; exit 4
     fi
@@ -132,20 +168,22 @@ OPT
         done
     ) &
     SURVEILLANT=$!
+    JVM_QUETES=""; [ -f /out/pack-livre.txt ] && JVM_QUETES=" -Dxpack.smoke.quests=true"
     echo "[jeu-docker] lancement $LOADER $MC (JDK $JDK, délai ${DELAI}s)"
     timeout -k 30 "$DELAI" xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX +render -noreset" \
         "$HMC_JAVA" -Dhmc.xvfb.check=true -jar headlessmc.jar launch --offline \
-        --jvm "-Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dxpack.smoke.ci=true" "$LOADER" "$MC"
+        --jvm "-Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dxpack.smoke.ci=true$JVM_QUETES" "$LOADER" "$MC"
     code=$?
     kill "$SURVEILLANT" 2>/dev/null
     kill "$FAUSSE_API" 2>/dev/null
     # Ce que la fausse API a reçu, contrôlé par fausse-api/verifier.js (lu par le verdict de lancer.sh).
     if [ "$(cat /out/scenario-complet.txt 2>/dev/null)" = oui ]; then
-        node /opt/xpack/fausse-api/verifier.js /out/api-recue.jsonl > /out/verification-api.txt 2>&1
+        node /opt/xpack/fausse-api/verifier.js /out/api-recue.jsonl $([ -f /out/pack-livre.txt ] && echo quetes) > /out/verification-api.txt 2>&1
     fi
     echo "[jeu-docker] code de sortie : $code"
     # Récupération des journaux pour l'hôte.
     mkdir -p /out
+    for m in run/saves/*/ftbquests; do [ -d "$m" ] && cp -r "$m" /out/ftbquests-monde 2>/dev/null; done
     [ -d run/logs ] && cp -r run/logs /out/ 2>/dev/null
     [ -d run/crash-reports ] && cp -r run/crash-reports /out/ 2>/dev/null
     [ -d run/screenshots ] && cp -r run/screenshots /out/captures 2>/dev/null

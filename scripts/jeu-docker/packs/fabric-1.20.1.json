@@ -1,0 +1,47 @@
+{
+  "commentaire": "Mini-modpack de test (#50). Mods tiers téléchargés au lancement (jamais commités), SHA-256 vérifié, cache dans le volume. FTB Quests n'est pas sur Modrinth : maven.ftb.dev (public, sans clé).",
+  "loader": "fabric",
+  "mc": "1.20.1",
+  "modpack": {
+    "nom": "XPack Test Pack",
+    "version": "1.0.0"
+  },
+  "livre": "ftbquests-1.20",
+  "mods": [
+    {
+      "nom": "fabric-api",
+      "fichier": "fabric-api-0.92.13+1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/yrEIcolH/fabric-api-0.92.13%2B1.20.1.jar",
+      "sha256": "a3800ddf4f17e659702a3dd3df7cf8422d7362be257bbe56770b530487f682ca",
+      "origine": "modrinth 0.92.13+1.20.1"
+    },
+    {
+      "nom": "architectury-api",
+      "fichier": "architectury-9.2.14-fabric.jar",
+      "url": "https://cdn.modrinth.com/data/lhGA9TYQ/versions/WbL7MStR/architectury-9.2.14-fabric.jar",
+      "sha256": "bd7a7032bedb2ff96c6991a846a44c857336a51442a105f5859017e8ba9d1321",
+      "origine": "modrinth 9.2.14+fabric"
+    },
+    {
+      "nom": "ftb-library-fabric",
+      "fichier": "ftb-library-fabric-2001.2.13.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-fabric/2001.2.13/ftb-library-fabric-2001.2.13.jar",
+      "sha256": "5329b85aa8cb719fffa769eb21ea39a8a1fba0b8ea1405d4b86c32de1edd4eb0",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-teams-fabric",
+      "fichier": "ftb-teams-fabric-2001.3.2.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-fabric/2001.3.2/ftb-teams-fabric-2001.3.2.jar",
+      "sha256": "1d85a7b258997084c9831208310de34d2c3f95136d5414f70225456899c0913c",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-quests-fabric",
+      "fichier": "ftb-quests-fabric-2001.4.22.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-quests-fabric/2001.4.22/ftb-quests-fabric-2001.4.22.jar",
+      "sha256": "eebcb08e9ed9d70788c4b8192d3b5b74b2b896b936159847a7a7ea1491c80cbb",
+      "origine": "maven.ftb.dev"
+    }
+  ]
+}
