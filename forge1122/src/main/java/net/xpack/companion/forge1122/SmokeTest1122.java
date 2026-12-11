@@ -6,6 +6,8 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.server.integrated.IntegratedServer;
+import net.xpack.companion.core.XPackCore;
+import net.xpack.companion.legacy.PromptScreen;
 import net.xpack.companion.legacy.SettingsScreen;
 import net.xpack.companion.legacy.SupportScreen;
 import net.xpack.companion.legacy.TeamScreen;
@@ -30,10 +32,8 @@ final class SmokeTest1122 {
     private static boolean decided;
     private static boolean release;
     private static boolean held;
-    private static boolean granted;
     private static boolean detected;
     private static boolean done;
-    private static int wait;
     private static int auditIndex;
     private static boolean auditShown;
     private static int problems;
@@ -52,73 +52,137 @@ final class SmokeTest1122 {
         }
     }
 
+    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, WAIT_UPLOAD, PAUSE, AUDIT, QUIT, DONE }
+
+    private static Step step = Step.WAIT_WORLD;
+    private static int stepTicks;
+    private static int wait;
+    private static boolean warningSeen;
+
+    private static void go(Step next, int delay) {
+        step = next;
+        wait = delay;
+        stepTicks = 0;
+    }
+
     static void tick(Minecraft mc, boolean inWorld) {
-        if (!CI || done) return;
+        if (!CI || step == Step.DONE) return;
         if (!decided && Client1122.core() != null) {
             decided = true;
             release = Client1122.core().config().usesLocalServer();
             if (release) log("scénario complet (jar de release 1.12.2, API locale)");
         }
         if (!release) return;
-        if (!inWorld) return;
-        if (!held) {
+        if (inWorld && !held) {
             held = true;
-            System.setProperty(HOLD, "true");
+            System.setProperty(HOLD, "true"); // MC-Runtime-Test attend la fin du scénario
         }
-        wait++;
-        IntegratedServer server = mc.getIntegratedServer();
-        if (!granted) {
-            if (wait < 100 || server == null || mc.currentScreen != null) return; // laisse le jeu et l'écran de consentement se régler
-            granted = true;
-            server.addScheduledTask(() -> server.getCommandManager().executeCommand(server, "advancement grant @a only " + ADVANCEMENT));
-            log("advancement grant " + ADVANCEMENT);
-            wait = 0;
+        stepTicks++;
+        if (wait > 0) {
+            wait--;
             return;
         }
-        if (!detected) {
-            if (wait > 20 * 30) fail("progrès non détecté");
+        if (stepTicks > 20 * 120 && step != Step.QUIT) {
+            log("FAIL étape " + step + " gelée");
+            go(Step.QUIT, 0);
             return;
         }
-        // Audit des écrans, un par groupe de ticks.
-        if (auditIndex < SCREENS.length) {
-            if (!auditShown) {
-                if (wait < 20) return;
-                GuiScreen s = auditIndex == 0 ? new SettingsScreen(null) : auditIndex == 1 ? new SupportScreen(null) : new TeamScreen(null);
-                mc.displayGuiScreen(s);
-                auditShown = true;
-                wait = 0;
-            } else if (wait >= 10) {
-                audit(mc, SCREENS[auditIndex]);
-                mc.displayGuiScreen(null);
-                auditShown = false;
-                auditIndex++;
-                wait = 0;
+        switch (step) {
+            case WAIT_WORLD:
+                if (inWorld && mc.currentScreen == null && Client1122.core().status() != XPackCore.Status.OFFLINE) {
+                    log("in world, status=" + Client1122.core().status());
+                    go(Step.SEND_CHEAT, 40);
+                } else if (inWorld && stepTicks > 20 * 20) {
+                    log("hors ligne : API XPack absente, suite du scénario sans vérifier l'envoi");
+                    go(Step.SEND_CHEAT, 40);
+                }
+                break;
+            case SEND_CHEAT: {
+                XPackCore.Status status = Client1122.core().status();
+                if (status == XPackCore.Status.DISABLED || status == XPackCore.Status.UNLINKED || status == XPackCore.Status.OFFLINE) {
+                    log("alerte de triche non vérifiée : monde non suivi (status=" + status + ")");
+                    go(Step.GRANT, 5);
+                    break;
+                }
+                // Forge ne publie ClientChatEvent que depuis l'écran de chat : on passe par le même crochet que lui.
+                net.minecraftforge.client.event.ClientChatEvent chat = new net.minecraftforge.client.event.ClientChatEvent("/give @s minecraft:diamond 64");
+                if (!net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(chat)) mc.player.sendChatMessage(chat.getMessage());
+                go(Step.EXPECT_WARNING, 5);
+                break;
             }
-            return;
-        }
-        // Menu pause : le badge est dessiné par le mod à l'ouverture.
-        if (mc.currentScreen == null && wait == 1) {
-            mc.displayGuiScreen(new GuiIngameMenu());
-            return;
-        }
-        if (mc.currentScreen instanceof GuiIngameMenu && wait == 12) {
-            log("pause screen shown");
-            mc.displayGuiScreen(null);
-            return;
-        }
-        if (wait > 14) {
-            if (problems > 0) log("FAIL: " + problems + " problème(s) d'écran");
-            log("scénario terminé");
-            done = true;
-            System.clearProperty(HOLD);
+            case EXPECT_WARNING:
+                if (mc.currentScreen instanceof PromptScreen) {
+                    if (!warningSeen) {
+                        warningSeen = true;
+                        log("warning screen shown");
+                        wait = 40;
+                        break;
+                    }
+                    ((PromptScreen) mc.currentScreen).confirmForTest();
+                    go(Step.GRANT, 20);
+                } else if (stepTicks > 20 * 5) {
+                    log("FAIL no warning screen (screen=" + mc.currentScreen + ")");
+                    problems++;
+                    go(Step.QUIT, 0);
+                }
+                break;
+            case GRANT: {
+                log("integrity=" + Client1122.core().integrity().status());
+                IntegratedServer server = mc.getIntegratedServer();
+                if (server == null || mc.currentScreen != null) {
+                    if (stepTicks > 20 * 10) fail("pas de serveur intégré pour accorder le progrès");
+                    break;
+                }
+                server.addScheduledTask(() -> server.getCommandManager().executeCommand(server, "advancement grant @a only " + ADVANCEMENT));
+                log("advancement grant " + ADVANCEMENT);
+                go(Step.WAIT_UPLOAD, 20 * 15); // au moins deux envois périodiques
+                break;
+            }
+            case WAIT_UPLOAD:
+                if (!detected) {
+                    if (stepTicks > 20 * 30) fail("progrès non détecté");
+                    break;
+                }
+                log("status before quit=" + Client1122.core().status());
+                mc.displayGuiScreen(new GuiIngameMenu());
+                go(Step.PAUSE, 20);
+                break;
+            case PAUSE:
+                log("pause screen=" + (mc.currentScreen instanceof GuiIngameMenu) + " badge=" + Client1122.core().config().badge);
+                mc.displayGuiScreen(null);
+                go(Step.AUDIT, 5);
+                break;
+            case AUDIT:
+                if (auditShown) {
+                    audit(mc, SCREENS[auditIndex]);
+                    auditShown = false;
+                    auditIndex++;
+                    wait = 5;
+                } else if (auditIndex < SCREENS.length) {
+                    mc.displayGuiScreen(auditIndex == 0 ? new SettingsScreen(null) : auditIndex == 1 ? new SupportScreen(null) : new TeamScreen(null));
+                    auditShown = true;
+                    wait = 20;
+                } else {
+                    mc.displayGuiScreen(null);
+                    if (problems > 0) log("FAIL: " + problems + " problème(s) d'écran");
+                    go(Step.QUIT, 5);
+                }
+                break;
+            case QUIT:
+                log("quitting");
+                step = Step.DONE;
+                System.clearProperty(HOLD);
+                mc.shutdown();
+                break;
+            default:
+                break;
         }
     }
 
     private static void fail(String why) {
         log("FAIL: " + why);
         problems++;
-        done = true;
-        System.clearProperty(HOLD);
+        go(Step.QUIT, 0);
     }
 
     private static void audit(Minecraft mc, String name) {
