@@ -78,6 +78,11 @@ final class XPackToasts {
         }
     }
 
+    /** Test en jeu (SmokeTest, #54) : un toast de succès XPack est affiché (file du jeu ou coin choisi). */
+    static boolean showingUnlock(Minecraft mc) {
+        return ToastHost.of(mc).shows(XPackToast.class) || placed.stream().anyMatch(p -> p.toast instanceof XPackToast);
+    }
+
     static void unlocked(Ui.Unlock unlock) {
         unlocks.add(unlock);
     }

@@ -119,7 +119,8 @@ lancer)
     if ! telecharger_mcrt; then exit 3; fi
     cp "$MCRT_JAR" run/mods/mc-runtime-test.jar
     rm -f /out/pack.txt /out/pack-mods.txt /out/pack-livre.txt
-    installer_pack; rp=$?
+    # Variantes (#54, XPACK_CAS) : sans mini-modpack, le scénario ne joue que sa variante.
+    rp=0; if [ -z "${XPACK_CAS:-}" ]; then installer_pack; rp=$?; else echo non > /out/pack.txt; fi
     if [ "$rp" != 0 ]; then exit "$rp"; fi
     if ! patcher_mcrt run/mods/mc-runtime-test.jar; then
         echo "[jeu-docker] ERREUR OUTIL : MC-Runtime-Test n'a pas pu être adapté au scénario complet"; exit 4
@@ -127,6 +128,14 @@ lancer)
     # Scénario complet du mod (#51) : il ne joue que si l'API est réglée sur le serveur local (localhost:8787).
     mkdir -p run/config
     printf '{"apiUrl":"http://localhost:8787","linkUrl":"http://localhost:5173/link"}\n' > run/config/xpack.json
+    # config/xpack.json forgée (#54), comme un modpack pourrait la livrer :
+    #   config-url     : API et liaison vers un autre hôte (evil.example, renvoyé vers ce conteneur par lancer.sh) ;
+    #                    le mod doit revenir à l'API officielle (elle-même bloquée par lancer.sh) et ne jamais appeler evil.example.
+    #   config-consent : « consented: true » pré-coché ; le mod doit l'ignorer et redemander (refus automatique en CI).
+    case "${XPACK_CAS:-}" in
+        config-url) printf '{"apiUrl":"http://evil.example:8787","linkUrl":"http://evil.example:8787/link"}\n' > run/config/xpack.json ;;
+        config-consent) printf '{"apiUrl":"http://localhost:8787","linkUrl":"http://localhost:5173/link","consented":true}\n' > run/config/xpack.json ;;
+    esac
     # Fausse API XPack (#52), dans le conteneur : 127.0.0.1:8787, journal des requêtes dans /out/api-recue.jsonl.
     # Cas forcés : variable XPACK_FAUSSE_API_CAS (voir fausse-api/serveur.js).
     rm -f /out/api-recue.jsonl
@@ -145,6 +154,12 @@ lancer)
     CRED_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/xpack"
     mkdir -p "$CRED_DIR"
     printf '{"servers":{"http://localhost:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}},"consent":true}\n' > "$CRED_DIR/credentials.json"
+    case "${XPACK_CAS:-}" in
+        # Jeton aussi pour evil.example : si le mod gardait l'adresse forgée, il ouvrirait une session là-bas (vue par la fausse API).
+        config-url) printf '{"servers":{"http://evil.example:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}},"consent":true}\n' > "$CRED_DIR/credentials.json" ;;
+        # Compte lié mais aucun consentement rangé hors de l'instance : seul « consented » du fichier forgé dit oui.
+        config-consent) printf '{"servers":{"http://localhost:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}}}\n' > "$CRED_DIR/credentials.json" ;;
+    esac
     cat >> run/options.txt <<OPT
 onboardAccessibility:false
 pauseOnLostFocus:false
@@ -157,7 +172,7 @@ OPT
         while sleep 5; do
             L=run/logs/latest.log
             [ -f "$L" ] || continue
-            if grep -qE 'joined the game|logged in with entity id' "$L" && grep -q 'Waiting for overlay to disappear' "$L"; then
+            if grep -qE 'joined the game|logged in with entity id' "$L" && tail -n 20 "$L" | grep -q 'Waiting for overlay to disappear'; then   # attente EN COURS (fin du journal), pas une trace ancienne
                 attente=$((attente + 5))
             else
                 attente=0
@@ -172,6 +187,7 @@ OPT
     ) &
     SURVEILLANT=$!
     JVM_QUETES=""; [ -f /out/pack-livre.txt ] && JVM_QUETES=" -Dxpack.smoke.quests=true"
+    [ -n "${XPACK_CAS:-}" ] && JVM_QUETES="$JVM_QUETES -Dxpack.smoke.cas=$XPACK_CAS"
     echo "[jeu-docker] lancement $LOADER $MC (JDK $JDK, délai ${DELAI}s)"
     timeout -k 30 "$DELAI" xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX +render -noreset" \
         "$HMC_JAVA" -Dhmc.xvfb.check=true -jar headlessmc.jar launch --offline \
@@ -181,13 +197,15 @@ OPT
     kill "$FAUSSE_API" 2>/dev/null
     # Ce que la fausse API a reçu, contrôlé par fausse-api/verifier.js (lu par le verdict de lancer.sh).
     if [ "$(cat /out/scenario-complet.txt 2>/dev/null)" = oui ]; then
-        node /opt/xpack/fausse-api/verifier.js /out/api-recue.jsonl $([ -f /out/pack-livre.txt ] && echo quetes "$(cat /out/pack-livre.txt)") > /out/verification-api.txt 2>&1
+        ancien=""; case "$MC" in 1.12.2|1.7.10) ancien=1 ;; esac   # pas de toasts ni de limite du support dans ces ports
+        XPACK_ANCIEN="$ancien" XPACK_CAS="${XPACK_CAS:-}" node /opt/xpack/fausse-api/verifier.js /out/api-recue.jsonl $([ -f /out/pack-livre.txt ] && echo quetes "$(cat /out/pack-livre.txt)") > /out/verification-api.txt 2>&1
     fi
     echo "[jeu-docker] code de sortie : $code"
     # Récupération des journaux pour l'hôte.
     mkdir -p /out
     for m in run/saves/*/ftbquests; do [ -d "$m" ] && cp -r "$m" /out/ftbquests-monde 2>/dev/null; done
     for m in run/saves/*/betterquesting; do [ -d "$m" ] && cp -r "$m" /out/betterquesting-monde 2>/dev/null; done
+    [ -f run/config/xpack.json ] && cp run/config/xpack.json /out/config-finale.json
     [ -d run/config/ftbquests ] && cp -r run/config/ftbquests /out/ftbquests-config 2>/dev/null
     [ -d run/logs ] && cp -r run/logs /out/ 2>/dev/null
     [ -d run/crash-reports ] && cp -r run/crash-reports /out/ 2>/dev/null

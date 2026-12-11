@@ -328,6 +328,18 @@ public final class XPackClient {
         if (entity instanceof ItemEntity) core.onItemPickup(itemId(((ItemEntity) entity).getItem()), amount);
     }
 
+    /**
+     * Test en jeu (SmokeTest, #54) : sortie puis retour dans le même monde, côté mod seulement (le monde de Minecraft reste
+     * chargé). Le mod repasse par onLeaveWorld puis onJoinWorld : ce qu'il a rangé avec le monde est relu.
+     */
+    static void rejoinForTest(Minecraft mc) {
+        stopQuests();
+        SpeedrunClient.onLeaveWorld(core);
+        core.onLeaveWorld();
+        SmokeTest.log("left world (test)");
+        join(mc);
+    }
+
     private static void join(Minecraft mc) {
         playerPlaytime = -1;
         ticksSinceStats = 0;
