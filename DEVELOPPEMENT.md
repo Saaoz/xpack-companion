@@ -404,7 +404,7 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 
 ## Fabric 1.21.4 (#28)
 
-**Décision : cinquième sous-projet Fabric `fabric12104/`, dans le build racine.** Jar : `fabric12104/build/libs/xpack-companion-fabric-1.21.4-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.4 <1.21.5`. Sans Fabric API. Mod Menu 13.0.2, Loader 0.18.4, Java 21 (`fabric12104_…` dans `gradle.properties`). Pas de jar pour 1.21.2, 1.21.3 ni 1.21.5 à 1.21.8 pour l'instant.
+**Décision : cinquième sous-projet Fabric `fabric12104/`, dans le build racine.** Jar : `fabric12104/build/libs/xpack-companion-fabric-1.21.4-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.4 <1.21.5`. Sans Fabric API. Mod Menu 13.0.2, Loader 0.18.4, Java 21 (`fabric12104_…` dans `gradle.properties`). Les autres 1.21.x ont leur sous-projet : `fabric12103` (1.21.2–1.21.3), `fabric12105` (1.21.5), `fabric12108` (1.21.6–1.21.8), `fabric12110` (1.21.9–1.21.10).
 
 **Couches** : `["mc12104", "mc1211", "main"]` : la 1.21.4 garde la pile de pose `PoseStack` et le dessin de la 1.21.1 (`main`), mais a déjà le `ToastManager` et l'interface `Toast` « mise à jour / dessin » de la 1.21.11. `shared/src/mc12104` ne contient donc que :
 - `XToast`, `ToastHost`, `ToastComponentAccessor` : copies de `mc12111` (le nom `ToastManager`, `Toast.update/render`).
