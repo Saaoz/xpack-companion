@@ -11,6 +11,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | Fabric (sans Fabric API) | 1.21.1 | `fabric/build/libs/xpack-companion-fabric-1.21.1-<version>.jar` |
 | Fabric (sans Fabric API) | 1.20 et 1.20.1 (Java 17) | `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar` |
 | Fabric (sans Fabric API) | 1.21.11 | `fabric12111/build/libs/xpack-companion-fabric-1.21.11-<version>.jar` (voir « Fabric 1.21.11 ») |
+| Fabric (sans Fabric API) | 1.21.9 à 1.21.10 | `fabric12110/build/libs/xpack-companion-fabric-1.21.10-<version>.jar` (voir « Fabric 1.21.9 à 1.21.10 ») |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
 | Forge | 1.19.2 (Java 17) | `forge1192/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
@@ -65,11 +66,12 @@ Un mixin obligatoire dont le point d'injection ne correspond plus fait planter l
 common/    Logique pure Java, sans Minecraft : règles, intégrité, file, API, détection du modpack. Tests JUnit.
            Compilée en Java 21 pour 1.21.1 et en Java 17 pour Forge 1.20.1.
 shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mixins, écrans, toasts.
-           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
+           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12110 = 1.21.9-1.21.10 (posée sur mc12111) · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
            src/mc2601 à mc2604 = Fabric 26.1 à 26.4, posées sur mc12111 (voir « Fabric 26.x »)
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
 fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus bas. Réutilise les sources de fabric/ et shared/src/mc1201.
 fabric12111/ Fabric 1.21.11 : troisième sous-projet Fabric, voir « Fabric 1.21.11 » plus bas. Réutilise fabric/src/main/java et sa propre couche shared/src/mc12111.
+fabric12110/ Fabric 1.21.9 à 1.21.10 : un jar, voir « Fabric 1.21.9 à 1.21.10 » plus bas. Couches shared/src/mc12110, mc12111, main.
 fabric26/  Fabric 26.1 à 26.4 : projet Gradle à part (Gradle 9.8, Java 25), quatre jars, voir « Fabric 26.x » plus bas.
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
@@ -374,6 +376,23 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 **CI** : `fabric12111` est exclu de « Build » et de « Runtime test » (`-x :fabric12111:build`) et construit/lancé par `portages-forge.yml` (chemin `fabric12111/**`, lignes dans les deux matrices, scénario `XPACK SMOKE OK` avec MC-Runtime-Test 5.0.0, qui a un jar 1.21.11 Fabric). **Pas dans « Publish »** : à ajouter quand le propriétaire l'aura testé en jeu.
 
 **Non vérifié en jeu** (compilé, jar construit, refmap généré avec toutes les cibles de mixin résolues ; jamais lancé) : démarrage et écran titre, monde solo et multijoueur, Mod Menu, bouton ⚙ et badge du menu pause, écrans (réglages, support, équipe, speedrun, alertes), saisie multiligne du support, boutons à valeurs, couleur et netteté du texte, toasts (haut à droite via la file du jeu, autres coins, empilement avec les toasts du jeu), chrono du speedrun et sa touche de capture, `/xpack …` tapé ou cliqué dans le chat, alerte anti-triche sur `/give` tapé, cliqué et sur F3+F4 / F3+N, progrès et statistiques en temps réel, catalogue des progrès, détection du modpack.
+
+## Fabric 1.21.9 à 1.21.10 (#28)
+
+**Décision : quatrième sous-projet Fabric `fabric12110/`, dans le build racine, un seul jar pour 1.21.9 et 1.21.10.** Jar : `fabric12110/build/libs/xpack-companion-fabric-1.21.10-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.9 <1.21.11`. Sans Fabric API. Outils : Loom et Loader du build racine (0.18.4), Mod Menu 16.0.1, Java 21 (`fabric12110_…` dans `gradle.properties`).
+
+**Un jar pour deux versions** : le sous-projet compile sans erreur contre 1.21.10 **et** contre 1.21.9 (`-Pfabric12110_minecraft_version=1.21.9`) avec les mêmes sources, y compris toutes les cibles de mixin. Il n'y a pas de test en jeu automatique pour la 1.21.9 (le test Docker tourne en 1.21.10).
+
+**Couches** : `["mc12110", "mc12111", "main"]`. La 1.21.9 a apporté les événements de saisie (`MouseButtonEvent`, `KeyEvent`), la pile 2D `Matrix3x2fStack` et l'interface « extraite » : tout ce que la couche `mc12111` fait pour cela vaut déjà pour 1.21.9 et 1.21.10 (`XScreen`, `XToast`, `ToastHost`, `ItemIcons`, mixins de toasts et d'alerte F3+F4 / F3+N). La 1.21.11 n'ajoute que quelques renommages, que `mc12110` défait.
+
+**Contenu de `shared/src/mc12110`** (uniquement ce qui diffère de `mc12111`) :
+- `Compat`, `Game`, `ClientAdvancementsMixin` : `ResourceLocation` à la place de `Identifier` (renommé en 1.21.11).
+- `Versioned` : `dimension().location()` (au lieu de `identifier()`) et `player.hasPermissions(2)` (au lieu de `permissions().hasPermission(...)`).
+- `Widgets` : `CycleButton.builder(display).withValues(...).withInitialValue(...)` (la valeur de départ dans le builder est née en 1.21.11).
+- `Gfx` : texte sur plusieurs lignes par `MultiLineLabel.render(g, Align.CENTER, x, y, 9, true, couleur)` (`TextAlignment` et `visitLines` n'existent qu'en 1.21.11).
+- `ClientPacketListenerMixin` : sans `@Nullable` de jspecify (absent du classpath de 1.21.10).
+
+**Aucune nouvelle donnée envoyée** : code qui envoie inchangé. **Non publié** : pas dans « Publish » ni dans les workflows ; à ajouter après les tests en jeu du propriétaire.
 
 ## Fabric 26.x (#29)
 
