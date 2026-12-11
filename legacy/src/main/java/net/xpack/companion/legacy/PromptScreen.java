@@ -10,7 +10,7 @@ import org.lwjgl.input.Keyboard;
  * Écran de question à deux boutons, avec un texte long passé à la ligne (le « oui / non » du jeu
  * ne montre qu'une ligne). Sert au consentement, aux alertes de triche et à la difficulté.
  */
-final class PromptScreen extends LegacyGuiScreen {
+public final class PromptScreen extends LegacyGuiScreen {
     private static final int YES = 1, NO = 2;
 
     /** Un paragraphe : titre facultatif en gras, puis le texte. */
@@ -48,6 +48,11 @@ final class PromptScreen extends LegacyGuiScreen {
         int y = height - 40;
         buttonList.add(new GuiButton(NO, width / 2 - 155, y, 150, 20, no));
         buttonList.add(new GuiButton(YES, width / 2 + 5, y, 150, 20, Fmt.GREEN + yes));
+    }
+
+    /** Réponse « oui » simulée (scénario de test {@code SmokeTest}, jamais utilisée pour le consentement : refusé d'office en CI). */
+    public void confirmForTest() {
+        choose(true);
     }
 
     private void choose(boolean value) {
