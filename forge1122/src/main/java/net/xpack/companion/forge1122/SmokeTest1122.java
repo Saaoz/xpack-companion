@@ -28,6 +28,10 @@ final class SmokeTest1122 {
     private static final String HOLD = "xpack.mcrt.hold";
     private static final Logger LOG = LogManager.getLogger("xpack");
     private static final String[] SCREENS = {"settings", "support", "team"};
+    /** Mini-modpack BetterQuesting de test (#50) : scripts/jeu-docker installe le livre et passe cette propriété. */
+    private static final boolean QUESTS = Boolean.getBoolean("xpack.smoke.quests");
+    private static final String QUEST_DIRT = "betterquesting:quest/11";
+    private static final String QUEST_COBBLE = "betterquesting:quest/12";
 
     private static boolean decided;
     private static boolean release;
@@ -52,7 +56,7 @@ final class SmokeTest1122 {
         }
     }
 
-    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, WAIT_UPLOAD, PAUSE, AUDIT, QUIT, DONE }
+    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, WAIT_UPLOAD, PAUSE, QUESTS_SEEN, AUDIT, QUIT, DONE }
 
     private static Step step = Step.WAIT_WORLD;
     private static int stepTicks;
@@ -118,6 +122,7 @@ final class SmokeTest1122 {
                         wait = 40;
                         break;
                     }
+                    shot(mc, "xpack-alerte-triche.png");
                     ((PromptScreen) mc.currentScreen).confirmForTest();
                     go(Step.GRANT, 20);
                 } else if (stepTicks > 20 * 5) {
@@ -135,6 +140,11 @@ final class SmokeTest1122 {
                 }
                 server.addScheduledTask(() -> server.getCommandManager().executeCommand(server, "advancement grant @a only " + ADVANCEMENT));
                 log("advancement grant " + ADVANCEMENT);
+                if (QUESTS) {
+                    // Livre BetterQuesting de test : deux quêtes d'objet à faire réussir par le serveur intégré, jamais la troisième.
+                    log("quêtes de test : terre et pierre taillée données par le serveur");
+                    server.addScheduledTask(() -> { server.getCommandManager().executeCommand(server, "give @a minecraft:dirt 4"); server.getCommandManager().executeCommand(server, "give @a minecraft:cobblestone 4"); });
+                }
                 go(Step.WAIT_UPLOAD, 20 * 15); // au moins deux envois périodiques
                 break;
             }
@@ -149,11 +159,30 @@ final class SmokeTest1122 {
                 break;
             case PAUSE:
                 log("pause screen=" + (mc.currentScreen instanceof GuiIngameMenu) + " badge=" + Client1122.core().config().badge);
+                shot(mc, "xpack-badge.png");
                 mc.displayGuiScreen(null);
-                go(Step.AUDIT, 5);
+                if (QUESTS) {
+                    // La pause a sauvegardé le monde : BetterQuesting a écrit QuestProgress.json. On attend que le mod ait lu les deux
+                    // quêtes AVANT l'audit, qui coupe l'envoi (sinon elles partiraient marquées duringPause).
+                    log("quêtes de test : en attente de la sauvegarde");
+                    go(Step.QUESTS_SEEN, 20);
+                } else {
+                    go(Step.AUDIT, 5);
+                }
                 break;
+            case QUESTS_SEEN: {
+                boolean dirt = Client1122.core().seen(QUEST_DIRT), cobble = Client1122.core().seen(QUEST_COBBLE);
+                if (dirt && cobble) {
+                    log("quêtes de test vues par le mod avant l'audit");
+                    go(Step.AUDIT, 20 * 8); // laisse partir l'envoi groupé (toutes les 5 s)
+                } else if (stepTicks > 20 * 45) {
+                    fail("quêtes de test non vues après 45 s (terre=" + dirt + ", pierre=" + cobble + ")");
+                }
+                break;
+            }
             case AUDIT:
                 if (auditShown) {
+                    shot(mc, "xpack-ecran-" + SCREENS[auditIndex] + ".png");
                     audit(mc, SCREENS[auditIndex]);
                     auditShown = false;
                     auditIndex++;
@@ -176,6 +205,16 @@ final class SmokeTest1122 {
                 break;
             default:
                 break;
+        }
+    }
+
+    /** Capture dans {@code screenshots/} : galerie de scripts/jeu-docker (#53). Une capture ratée ne fait pas échouer le scénario. */
+    private static void shot(Minecraft mc, String name) {
+        try {
+            net.minecraft.util.ScreenShotHelper.saveScreenshot(mc.gameDir, name, mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            log("screenshot " + name);
+        } catch (RuntimeException e) {
+            log("capture " + name + " impossible : " + e);
         }
     }
 

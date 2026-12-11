@@ -18,7 +18,7 @@ export MSYS_NO_PATHCONV=1   # Git Bash ne doit pas réécrire les chemins « /ca
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ICI="$RACINE/scripts/jeu-docker"
-IMAGE="xpack-jeu-docker:8"       # à incrémenter quand le Dockerfile ou entree.sh change
+IMAGE="xpack-jeu-docker:9"       # à incrémenter quand le Dockerfile ou entree.sh change
 VOLUME="xpack-jeu-cache"
 DELAI="${XPACK_DELAI_S:-600}"
 MEMOIRE="${XPACK_MEMOIRE:-6g}"
@@ -208,7 +208,7 @@ for jar in "${JARS[@]}"; do
             if [ -f "$pack_manifeste" ]; then
                 [ "$pack_installe" = oui ] || ajoute "mini-modpack de test non installé (pack.txt : $pack_installe)"
                 [ -f "$dest/sortie-conteneur/pack-livre.txt" ] || ajoute "livre de quêtes de test non installé"
-                grep -q "ftb-quests-" "$dest/sortie-conteneur/pack-mods.txt" 2>/dev/null || ajoute "mod FTB Quests absent du dossier mods"
+                grep -qE "ftb-quests-|BetterQuesting-" "$dest/sortie-conteneur/pack-mods.txt" 2>/dev/null || ajoute "mod de quêtes (FTB Quests ou BetterQuesting) absent du dossier mods"
                 grep -qF "[SMOKE] quêtes de test : en attente de la sauvegarde" "$log" || ajoute "étape des quêtes de test non jouée (« quêtes de test : monde sauvegardé » absent)"
             fi
             [ -n "$echecs_scenario" ] && ajoute "scénario : $(echo "$echecs_scenario" | cut -c1-200)"
@@ -229,7 +229,7 @@ for jar in "${JARS[@]}"; do
             else
                 n="$(grep -cF '[SMOKE]' "$log")"; nreq="$(wc -l < "$dest/api-recue.jsonl" 2>/dev/null || echo 0)"
                 verdict="RÉUSSI"; detail="scénario complet ($n étapes [SMOKE], aucun FAIL, monde COUNTED), alerte de triche affichée et confirmée, fausse API : integrity /give + progrès reçus ($nreq requêtes) + XPACK SMOKE OK"
-                if [ -f "$pack_manifeste" ]; then detail="$detail ; mini-modpack $(tr '\n' ' ' < "$dest/sortie-conteneur/pack-mods.txt" | cut -c1-200) : modpack reconnu, catalogue de quêtes + quêtes terre/pierre terminées reçus, netherite jamais envoyée"; else detail="$detail ; sans mini-modpack (pas de manifeste packs/$id.json : pas de FTB Quests pour cette version)"; fi
+                if [ -f "$pack_manifeste" ]; then detail="$detail ; mini-modpack $(tr '\n' ' ' < "$dest/sortie-conteneur/pack-mods.txt" | cut -c1-200) : modpack reconnu, catalogue de quêtes + quêtes terre/pierre terminées reçus, 3e quête jamais envoyée"; else detail="$detail ; sans mini-modpack (pas de manifeste packs/$id.json : pas de FTB Quests pour cette version)"; fi
             fi
             [ -n "$exc" ] && detail="$detail ; ATTN exception citant xpack : $(echo "$exc" | head -1 | cut -c1-120)"
         elif [ "$scenario" = oui ]; then

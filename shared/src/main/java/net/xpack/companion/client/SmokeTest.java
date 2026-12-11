@@ -56,7 +56,7 @@ final class SmokeTest {
     private static int ciWait = 20;
     private static boolean ciGranted;
 
-    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, QUESTS_WAIT, WAIT_UPLOAD, PAUSE, AUDIT, QUIT, DONE }
+    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, QUESTS_WAIT, WAIT_UPLOAD, PAUSE, QUESTS_SEEN, AUDIT, QUIT, DONE }
 
     private static Step step = Step.WAIT_WORLD;
     private static int wait;
@@ -82,6 +82,8 @@ final class SmokeTest {
      * Aucun consentement n'est accepté, aucune triche n'est envoyée par le client : ce sont des commandes du serveur intégré.
      */
     private static final boolean QUESTS = Boolean.getBoolean("xpack.smoke.quests");
+    private static final String QUEST_DIRT = "ftbquests:quest/1A2B3C4D5E6F0011";
+    private static final String QUEST_COBBLE = "ftbquests:quest/1A2B3C4D5E6F0012";
 
     private SmokeTest() {}
 
@@ -336,7 +338,25 @@ final class SmokeTest {
             case PAUSE: {
                 log("pause screen=" + (Screens.current(mc) instanceof PauseScreen) + " badge=" + XPackClient.core().config().badge);
                 shot(mc, "xpack-badge.png");
-                go(Step.AUDIT, QUESTS ? 20 * 20 : 5); // livre de quêtes de test : le temps de voir le fichier écrit par la sauvegarde de la pause
+                if (QUESTS) {
+                    // La pause a sauvegardé : FTB Quests a écrit la progression. On reprend la partie et on attend que le mod ait lu
+                    // les deux quêtes AVANT l'audit, qui coupe l'envoi (sinon elles partiraient marquées duringPause).
+                    Screens.set(mc, null);
+                    go(Step.QUESTS_SEEN, 20);
+                } else {
+                    go(Step.AUDIT, 5);
+                }
+                break;
+            }
+            case QUESTS_SEEN: {
+                boolean dirt = XPackClient.core().seen(QUEST_DIRT), cobble = XPackClient.core().seen(QUEST_COBBLE);
+                if (dirt && cobble) {
+                    log("quêtes de test vues par le mod avant l'audit");
+                    go(Step.AUDIT, 20 * 8); // laisse partir l'envoi groupé (toutes les 5 s)
+                } else if (stepTicks > 20 * 45) {
+                    log("FAIL quêtes de test non vues après 45 s (terre=" + dirt + ", pierre=" + cobble + ")");
+                    go(Step.AUDIT, 5);
+                }
                 break;
             }
             case AUDIT: {

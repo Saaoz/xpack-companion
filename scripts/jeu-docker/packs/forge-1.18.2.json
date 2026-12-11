@@ -1,0 +1,47 @@
+{
+  "commentaire": "Mini-modpack de test (#50). Mods tiers téléchargés au lancement (jamais commités), SHA-256 vérifié, cache dans le volume. FTB Quests n'est pas sur Modrinth : maven.ftb.dev (public, sans clé). Item Filters pour cette version n'est ni sur Modrinth ni sur un maven public : CDN public de CurseForge (mediafilez.forgecdn.net, sans clé), fichier fixé par son numéro.",
+  "loader": "forge",
+  "mc": "1.18.2",
+  "livre": "ftbquests-1.20",
+  "modpack": {
+    "nom": "XPack Test Pack",
+    "version": "1.0.0"
+  },
+  "mods": [
+    {
+      "nom": "architectury-api",
+      "fichier": "architectury-4.12.94-forge.jar",
+      "url": "https://cdn.modrinth.com/data/lhGA9TYQ/versions/3ChyUkZQ/architectury-4.12.94-forge.jar",
+      "sha256": "e5fee3917f1abd665a3a4402358d9e65cd988964c1b099a522baa22056234397",
+      "origine": "modrinth 4.12.94+forge"
+    },
+    {
+      "nom": "item-filters",
+      "fichier": "item-filters-forge-1802.2.8-build.50.jar",
+      "url": "https://mediafilez.forgecdn.net/files/4553/322/item-filters-forge-1802.2.8-build.50.jar",
+      "sha256": "61eb98855748e5f01706e838c72ba35f27077bdb0a48f6ea36c964dd2311ce36",
+      "origine": "curseforge 309674, fichier 4553322"
+    },
+    {
+      "nom": "ftb-library-forge",
+      "fichier": "ftb-library-forge-1802.3.12-build.726.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-forge/1802.3.12-build.726/ftb-library-forge-1802.3.12-build.726.jar",
+      "sha256": "a320e9bbb0c1e620a61b5db6365a29bb3124d099cced7c97799ea88abed32b92",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-teams-forge",
+      "fichier": "ftb-teams-forge-1802.2.11-build.152.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-forge/1802.2.11-build.152/ftb-teams-forge-1802.2.11-build.152.jar",
+      "sha256": "bedc3088ca4bf4d2a0eae559b2915105c866e038661e333f3933cfcca5af6410",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-quests-forge",
+      "fichier": "ftb-quests-forge-1802.3.16-build.479.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-quests-forge/1802.3.16-build.479/ftb-quests-forge-1802.3.16-build.479.jar",
+      "sha256": "afa75a675dd8d70da0964bef07f9cf5d17a96d43314232c1a32003c13670f2e1",
+      "origine": "maven.ftb.dev"
+    }
+  ]
+}

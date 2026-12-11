@@ -1181,6 +1181,11 @@ public final class XPackCore {
         }
     }
 
+    /** Test de bout en bout (#50) : ce progrès ou cette quête a déjà été vu dans ce monde. Lecture seule. */
+    public boolean seen(String key) {
+        return knownAdvancements.contains(key);
+    }
+
     public Set<String> trackedStats() {
         return J8.copyOfSet(trackedStats);
     }

@@ -1,0 +1,47 @@
+{
+  "commentaire": "Mini-modpack de test (#50). Mods tiers téléchargés au lancement (jamais commités), SHA-256 vérifié, cache dans le volume. FTB Quests n'est pas sur Modrinth : maven.ftb.dev (public, sans clé). Item Filters pour cette version n'est ni sur Modrinth ni sur un maven public : CDN public de CurseForge (mediafilez.forgecdn.net, sans clé), fichier fixé par son numéro.",
+  "loader": "forge",
+  "mc": "1.16.5",
+  "livre": "ftbquests-1.20",
+  "modpack": {
+    "nom": "XPack Test Pack",
+    "version": "1.0.0"
+  },
+  "mods": [
+    {
+      "nom": "architectury-api",
+      "fichier": "architectury-1.32.68.jar",
+      "url": "https://cdn.modrinth.com/data/lhGA9TYQ/versions/Zw57dVyl/architectury-1.32.68.jar",
+      "sha256": "e240c66919e3920d864de30138f0790072fdd72e3a27b69ba2865ab92153fba3",
+      "origine": "modrinth 1.32.68+forge"
+    },
+    {
+      "nom": "item-filters",
+      "fichier": "item-filters-forge-1605.2.5-build.9.jar",
+      "url": "https://mediafilez.forgecdn.net/files/3376/819/item-filters-forge-1605.2.5-build.9.jar",
+      "sha256": "5855abf2b4c42dfaac7590bcd22c2f6cab05ad33ee403e62eec2816f01663f05",
+      "origine": "curseforge 309674, fichier 3376819"
+    },
+    {
+      "nom": "ftb-library-forge",
+      "fichier": "ftb-library-forge-1605.3.5-build.724.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-forge/1605.3.5-build.724/ftb-library-forge-1605.3.5-build.724.jar",
+      "sha256": "53e2fedb5709a9f0c4171409e980cf3a44597e6c65ae7de847a1fa666d7b5127",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-teams-forge",
+      "fichier": "ftb-teams-forge-1605.3.0-build.157.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-forge/1605.3.0-build.157/ftb-teams-forge-1605.3.0-build.157.jar",
+      "sha256": "f229515a617f45366684bc630e5802a7afd80d462d2056eee04e07d601f854bd",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-quests-forge",
+      "fichier": "ftb-quests-forge-1605.3.7-build.199.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-quests-forge/1605.3.7-build.199/ftb-quests-forge-1605.3.7-build.199.jar",
+      "sha256": "4042e9b94cd5d00625396ab1e565f6cf094f41d68da2ce466f78918673e9a815",
+      "origine": "maven.ftb.dev"
+    }
+  ]
+}

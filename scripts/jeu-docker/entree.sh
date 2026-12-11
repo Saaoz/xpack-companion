@@ -88,8 +88,11 @@ installer_pack() {
     # Manifeste de modpack (format .mrpack décompressé, lu par ModpackDetector.modrinth).
     node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));require("fs").writeFileSync("run/modrinth.index.json",JSON.stringify({formatVersion:1,game:"minecraft",versionId:m.modpack.version,name:m.modpack.nom,files:[],dependencies:{minecraft:m.mc}},null,2)+"\n")' "$PACK_JSON"
     local livre; livre="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).livre||"")' "$PACK_JSON")"
+    # Dossier du livre dans le jeu : config/ftbquests/quests (FTB Quests, défaut) ou config/betterquesting (BetterQuesting :
+    # DefaultQuests.json, copié par le mod dans chaque nouveau monde).
+    local cible; cible="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).livreCible||"config/ftbquests/quests")' "$PACK_JSON")"
     if [ -n "$livre" ] && [ -d "/opt/xpack/packs/livres/$livre" ]; then
-        mkdir -p run/config/ftbquests && rm -rf run/config/ftbquests/quests && cp -r "/opt/xpack/packs/livres/$livre" run/config/ftbquests/quests
+        mkdir -p "run/$(dirname "$cible")" && rm -rf "run/$cible" && cp -r "/opt/xpack/packs/livres/$livre" "run/$cible"
         echo "$livre" > /out/pack-livre.txt
     fi
     echo oui > /out/pack.txt
@@ -178,12 +181,13 @@ OPT
     kill "$FAUSSE_API" 2>/dev/null
     # Ce que la fausse API a reçu, contrôlé par fausse-api/verifier.js (lu par le verdict de lancer.sh).
     if [ "$(cat /out/scenario-complet.txt 2>/dev/null)" = oui ]; then
-        node /opt/xpack/fausse-api/verifier.js /out/api-recue.jsonl $([ -f /out/pack-livre.txt ] && echo quetes) > /out/verification-api.txt 2>&1
+        node /opt/xpack/fausse-api/verifier.js /out/api-recue.jsonl $([ -f /out/pack-livre.txt ] && echo quetes "$(cat /out/pack-livre.txt)") > /out/verification-api.txt 2>&1
     fi
     echo "[jeu-docker] code de sortie : $code"
     # Récupération des journaux pour l'hôte.
     mkdir -p /out
     for m in run/saves/*/ftbquests; do [ -d "$m" ] && cp -r "$m" /out/ftbquests-monde 2>/dev/null; done
+    for m in run/saves/*/betterquesting; do [ -d "$m" ] && cp -r "$m" /out/betterquesting-monde 2>/dev/null; done
     [ -d run/config/ftbquests ] && cp -r run/config/ftbquests /out/ftbquests-config 2>/dev/null
     [ -d run/logs ] && cp -r run/logs /out/ 2>/dev/null
     [ -d run/crash-reports ] && cp -r run/crash-reports /out/ 2>/dev/null
