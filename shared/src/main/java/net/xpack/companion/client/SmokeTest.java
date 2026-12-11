@@ -56,7 +56,7 @@ final class SmokeTest {
     private static int ciWait = 20;
     private static boolean ciGranted;
 
-    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, QUESTS_WAIT, WAIT_UPLOAD, PAUSE, QUESTS_SEEN, TOASTS, SUPPORT, AUDIT,
+    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, QUESTS_WAIT, WAIT_UPLOAD, PAUSE, QUESTS_SEEN, TOASTS, INPUTS, SUPPORT, ALERT, CHAT_LINK, AUDIT,
         STOP_OPEN, STOP_CONFIRM, STOP_DURING, STOP_RESUME, STOP_REJOIN, QUIT, DONE }
 
     private static Step step = Step.WAIT_WORLD;
@@ -94,6 +94,12 @@ final class SmokeTest {
      */
     private static final String CAS = System.getProperty("xpack.smoke.cas", "");
     private static final boolean CAS_PAUSE = "pause".equals(CAS);
+    /**
+     * « alerte » : monde propre que le serveur intégré passe en créatif ; le mod le détecte seul (premier signalement), affiche
+     * l'alerte et écrit dans le chat le lien « [Contacter le support] », que {@link SmokeInputs} clique à la souris.
+     */
+    private static final boolean CAS_ALERTE = "alerte".equals(CAS);
+    private static boolean alertAsked;
 
     /** Toasts de succès (#54) : un progrès accordé par coin, la fausse API répond « unlocked » pour chacun. */
     private static final String[] TOAST_CORNERS = {"top_right", "top_left", "bottom_right", "bottom_left"};
@@ -272,7 +278,7 @@ final class SmokeTest {
                 if (inWorld && XPackClient.core().status() != net.xpack.companion.core.XPackCore.Status.OFFLINE) {
                     log("in world, status=" + XPackClient.core().status());
                     // Cas « pause » (#54) : monde propre, sans triche, pour la coupure de l'envoi. Sinon : toasts, puis la triche.
-                    go(release && CAS_PAUSE ? Step.STOP_OPEN : release ? Step.TOASTS : Step.SEND_CHEAT, 40);
+                    go(release && CAS_PAUSE ? Step.STOP_OPEN : release && CAS_ALERTE ? Step.ALERT : release ? Step.TOASTS : Step.SEND_CHEAT, 40);
                 } else if (inWorld && stepTicks > OFFLINE_GRACE) {
                     // Sans l'API XPack (dépôt privé), le statut reste OFFLINE : on continue quand même.
                     // Tout ce qui ne dépend pas du serveur reste vérifié : alerte de triche, écrans,
@@ -399,7 +405,7 @@ final class SmokeTest {
                     if (server == null) log("FAIL toasts : pas de serveur intégré");
                     config.toastPosition = toastCornerBefore;
                     XPackClient.core().saveConfig();
-                    go(Step.SEND_CHEAT, 20 * 6); // le dernier toast repart avant l'alerte de triche
+                    go(SmokeInputs.available() ? Step.INPUTS : Step.SEND_CHEAT, 20 * 6); // le dernier toast repart avant la suite
                     break;
                 }
                 String corner = TOAST_CORNERS[toastIndex];
@@ -477,6 +483,51 @@ final class SmokeTest {
                 supportIndex++;
                 supportScreen = null;
                 go(Step.SUPPORT, 10);
+                break;
+            }
+            case INPUTS: {
+                // Vraies entrées clavier et souris (xdotool, image Docker seulement) : commandes tapées, complétion, touches,
+                // Mod Menu, F3+F4 annulé. Avant la triche : F3+F4 doit encore déclencher l'alerte.
+                stepTicks = 0; // chaque action a sa propre limite (20 s)
+                if (SmokeInputs.tick(mc, "principal")) go(Step.SEND_CHEAT, 10);
+                break;
+            }
+            case ALERT: {
+                net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+                if (!alertAsked) {
+                    alertAsked = true;
+                    if (server == null) {
+                        log("FAIL alerte : pas de serveur intégré");
+                        go(Step.QUIT, 0);
+                        break;
+                    }
+                    server.execute(() -> Game.runServerCommand(server, "gamemode creative @a"));
+                    log("alerte : mode créatif donné par le serveur");
+                    break;
+                }
+                String integrity = String.valueOf(XPackClient.core().integrity().status());
+                if (!integrity.equals("SIGNALE")) {
+                    if (stepTicks > 20 * 15) {
+                        log("FAIL alerte : créatif non détecté en 15 s (integrity=" + integrity + ")");
+                        go(Step.QUIT, 0);
+                    }
+                    break;
+                }
+                if (wait == 0 && stepTicks < 1000) {
+                    log("alerte automatique : integrity=" + integrity + ", raisons=" + XPackClient.core().integrity().reasons());
+                    stepTicks = 1000;
+                    wait = 20; // toast d'alerte affiché, puis capture
+                    break;
+                }
+                shot(mc, "xpack-alerte-auto.png");
+                if (server != null) server.execute(() -> Game.runServerCommand(server, "gamemode survival @a"));
+                go(SmokeInputs.available() ? Step.CHAT_LINK : Step.QUIT, 20);
+                break;
+            }
+            case CHAT_LINK: {
+                // Cas « alerte » : le lien « [Contacter le support] » du chat, cliqué à la souris.
+                stepTicks = 0;
+                if (SmokeInputs.tick(mc, "lien")) go(Step.QUIT, 20 * 3);
                 break;
             }
             case STOP_OPEN: {

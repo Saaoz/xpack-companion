@@ -39,6 +39,13 @@ if (CAS === "config-consent") {
   verif(envois.length === 0, "aucune session ni événement envoyé sans consentement (" + envois.length + " requête(s) /v1/sessions)");
   process.exit(manque ? 1 : 0);
 }
+if (CAS === "alerte") {
+  // Cas « alerte » (#54) : le mod détecte seul le mode créatif et le signale, sans commande tapée.
+  const integrite = evenements.filter((e) => e.type === "integrity");
+  verif(integrite.some((e) => e.reason === "creative"), "événement integrity { reason: creative } reçu (" + integrite.map((e) => e.reason).join(", ") + ")");
+  verif(!lignes.some((l) => l.methode === "POST" && l.chemin === "/v1/support/reports"), "aucune demande au support (le lien ouvre l'écran, rien n'est envoyé)");
+  process.exit(manque ? 1 : 0);
+}
 if (CAS === "pause") {
   // Cas « pause » (#54) : envoi coupé puis rétabli dans un monde propre. Aucune triche ici.
   const ev = (t) => evenements.filter((e) => e.type === t);

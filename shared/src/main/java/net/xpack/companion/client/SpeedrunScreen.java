@@ -181,6 +181,11 @@ public final class SpeedrunScreen extends XScreen {
         return Texts.tr(timer.state() == SpeedrunTimer.State.RUNNING ? "xpack.speedrun.pause.button" : timer.state() == SpeedrunTimer.State.PAUSED ? "xpack.speedrun.resume.button" : "xpack.speedrun.start.button");
     }
 
+    /** Bouton de la touche {@code slot} (0 à 4), ou null s'il n'est pas affiché (tests Docker, {@link SmokeInputs}). */
+    net.minecraft.client.gui.components.AbstractWidget keyButtonForTest(int slot) {
+        return keyButtons[slot];
+    }
+
     private Component keyLabel(XPackCore core, int slot) {
         Component key = capturing == slot ? Texts.tr("xpack.speedrun.key.press") : Game.literal(SpeedrunClient.keyName(core.config(), slot));
         return Texts.tr(KEY_LABELS[slot], key);

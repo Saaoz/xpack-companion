@@ -6,7 +6,8 @@
 #   dossier-de-jars   dossier produit par scripts/jars-de-test.sh (défaut : le plus récent build/test-jars/*/)
 #   --parallele N     nombre de clients en même temps (défaut 2)
 #   --seulement motif ne lance que les jars dont le nom contient motif (ex. forge-1.20 ou 26.2)
-#   --cas nom         variante du scénario (#54) : pause (coupure de l'envoi), config-url, config-consent (config forgée) ;
+#   --cas nom         variante du scénario (#54) : pause (coupure de l'envoi), alerte (détection automatique + lien du chat),
+#                     config-url, config-consent (config forgée) ;
 #                     sortie dans <sha>-cas-<nom>/ ; 1.12.2 et 1.7.10 ne les jouent pas (NON GÉRÉ)
 #
 # Variables : XPACK_DELAI_S (délai maximal par version, défaut 600), XPACK_MEMOIRE (mémoire par client, défaut 6g),
@@ -20,7 +21,7 @@ export MSYS_NO_PATHCONV=1   # Git Bash ne doit pas réécrire les chemins « /ca
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ICI="$RACINE/scripts/jeu-docker"
-IMAGE="xpack-jeu-docker:11"       # à incrémenter quand le Dockerfile ou entree.sh change
+IMAGE="xpack-jeu-docker:12"       # à incrémenter quand le Dockerfile ou entree.sh change
 VOLUME="xpack-jeu-cache"
 DELAI="${XPACK_DELAI_S:-600}"
 MEMOIRE="${XPACK_MEMOIRE:-6g}"
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
         --parallele) PARALLELE="${2:?nombre attendu}"; shift 2 ;;
         --seulement) MOTIF="${2:?motif attendu}"; shift 2 ;;
         --cas) CAS="${2:?nom attendu}"; shift 2
-            case "$CAS" in pause|config-url|config-consent) ;; *) echo "Cas inconnu : $CAS (pause, config-url, config-consent)"; exit 2 ;; esac ;;
+            case "$CAS" in pause|alerte|config-url|config-consent) ;; *) echo "Cas inconnu : $CAS (pause, alerte, config-url, config-consent)"; exit 2 ;; esac ;;
         --aide|-h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
         -*) echo "Option inconnue : $1 (voir --aide)"; exit 2 ;;
         *) DOSSIER="$1"; shift ;;
@@ -226,6 +227,13 @@ for jar in "${JARS[@]}"; do
                     [ "$apres" = "after rejoin status=TRACKING_STOPPED" ] || ajoute "monde pas arrêté après sortie et retour (${apres:-pas de ligne after rejoin})"
                     grep -qF '[SMOKE] quitting' "$log" || ajoute "scénario pas allé au bout (code $code)"
                     ok="coupure confirmée (capture), progrès pendant la coupure envoyé duringPause, blocs de diamant via pause, tracking_paused reçu, monde TRACKING_STOPPED après sortie et retour (simulés côté mod)" ;;
+                alerte)
+                    grep -qE '\[SMOKE\] in world, status=COUNTED' "$log" || ajoute "monde non comptabilisé au départ"
+                    grep -qF '[SMOKE] alert xpack.flagged.creative' "$log" || ajoute "pas d'alerte automatique pour le mode créatif"
+                    grep -qF '[Contacter le support]' "$log" || grep -qF '[Contact support]' "$log" || ajoute "lien du support absent du chat"
+                    grep -qF 'entrée OK : lien « [Contacter le support] » cliqué dans le chat' "$log" || ajoute "clic sur le lien du chat non vérifié"
+                    grep -qF '[SMOKE] quitting' "$log" || ajoute "scénario pas allé au bout (code $code)"
+                    ok="mode créatif détecté seul, alerte (capture), lien « [Contacter le support] » du chat cliqué à la souris → écran du support" ;;
                 config-url)
                     [ "$joint" -gt 0 ] || ajoute "monde non rejoint (code $code)"
                     ok="adresse d'API forgée ignorée : aucune requête vers evil.example" ;;
@@ -266,6 +274,13 @@ for jar in "${JARS[@]}"; do
                 nt="$(grep -cF '[SMOKE] toast affiché' "$log")"
                 [ "$nt" -ge 4 ] || ajoute "toasts de succès : $nt coin(s) sur 4"
                 grep -qF '[SMOKE] support 3 : xpack.support.limitedNoTime' "$log" || ajoute "limite du support pas vérifiée jusqu'au bout"
+                # Vraies entrées clavier et souris (xdotool, #54) : commandes tapées, complétion, touches, F3+F4, Mod Menu.
+                entrees="$(grep -oE 'entrées réelles \(principal\) : [0-9]+ OK, [0-9]+ échec' "$log" | head -1)"
+                if [ -z "$entrees" ]; then ajoute "vraies entrées clavier et souris non jouées"
+                else
+                    n_ok="$(echo "$entrees" | grep -oE '[0-9]+ OK' | grep -oE '[0-9]+')"
+                    [ "$n_ok" -ge 12 ] || ajoute "vraies entrées : seulement $n_ok vérifiées"
+                fi
             fi
             if [ ! -f "$verif_api" ]; then
                 ajoute "requêtes reçues par la fausse API non contrôlées (verification-api.txt absent)"
@@ -276,7 +291,7 @@ for jar in "${JARS[@]}"; do
                 verdict="ÉCHEC"; detail="scénario complet : $raisons"; ECHECS=$((ECHECS + 1))
             else
                 n="$(grep -cF '[SMOKE]' "$log")"; nreq="$(wc -l < "$dest/api-recue.jsonl" 2>/dev/null || echo 0)"
-                verdict="RÉUSSI"; detail="scénario complet ($n étapes [SMOKE], aucun FAIL, monde COUNTED), alerte de triche affichée et confirmée$([ -z "$ancien" ] && echo ", 4 toasts de succès, limite du support (200 puis 429 avec et sans délai)"), fausse API : integrity /give + progrès reçus ($nreq requêtes) + XPACK SMOKE OK"
+                verdict="RÉUSSI"; detail="scénario complet ($n étapes [SMOKE], aucun FAIL, monde COUNTED), alerte de triche affichée et confirmée$([ -z "$ancien" ] && echo ", 4 toasts de succès, limite du support (200 puis 429 avec et sans délai), $(grep -oE 'entrées réelles \(principal\) : [0-9]+ OK' "$log" | head -1 | grep -oE '[0-9]+ OK') entrées réelles (commandes tapées, complétion, touches, F3+F4$(grep -qF 'entrée OK : Mod Menu' "$log" && echo ", Mod Menu"))"), fausse API : integrity /give + progrès reçus ($nreq requêtes) + XPACK SMOKE OK"
                 if [ -f "$pack_manifeste" ]; then detail="$detail ; mini-modpack $(tr '\n' ' ' < "$dest/sortie-conteneur/pack-mods.txt" | cut -c1-200) : modpack reconnu, catalogue de quêtes + quêtes terre/pierre terminées reçus, 3e quête jamais envoyée"; else detail="$detail ; sans mini-modpack (pas de manifeste packs/$id.json : pas de FTB Quests pour cette version)"; fi
             fi
             [ -n "$exc" ] && detail="$detail ; ATTN exception citant xpack : $(echo "$exc" | head -1 | cut -c1-120)"
