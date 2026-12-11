@@ -1,0 +1,47 @@
+{
+  "commentaire": "Mini-modpack de test (#50). Mods tiers téléchargés au lancement (jamais commités), SHA-256 vérifié, cache dans le volume. FTB Quests n'est pas sur Modrinth : maven.ftb.dev (public, sans clé).",
+  "loader": "forge",
+  "mc": "1.19.2",
+  "livre": "ftbquests-1.20",
+  "modpack": {
+    "nom": "XPack Test Pack",
+    "version": "1.0.0"
+  },
+  "mods": [
+    {
+      "nom": "architectury-api",
+      "fichier": "architectury-6.6.92-forge.jar",
+      "url": "https://cdn.modrinth.com/data/lhGA9TYQ/versions/96L7fC9l/architectury-6.6.92-forge.jar",
+      "sha256": "61c2482c0bfaa8a917f042edd7b8d73107005602115bcdbb4638ec817dd56fa7",
+      "origine": "modrinth 6.6.92+forge"
+    },
+    {
+      "nom": "item-filters",
+      "fichier": "item-filters-forge-1902.2.9-build.51.jar",
+      "url": "https://cdn.modrinth.com/data/1KLyhGRz/versions/pG1yr0GB/item-filters-forge-1902.2.9-build.51.jar",
+      "sha256": "13a114c695dd7297a085cc421ee8f0f8a2bfea98e8b936c0eb1d83d70fe1cd06",
+      "origine": "modrinth 1902.2.9-build.51"
+    },
+    {
+      "nom": "ftb-library-forge",
+      "fichier": "ftb-library-forge-1902.4.2-build.701.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-forge/1902.4.2-build.701/ftb-library-forge-1902.4.2-build.701.jar",
+      "sha256": "a3e14e6f62a122bbbacc6af1a31831bf3d6c915d46eac357c389c7b623cb93d5",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-teams-forge",
+      "fichier": "ftb-teams-forge-1902.2.14-build.165.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-forge/1902.2.14-build.165/ftb-teams-forge-1902.2.14-build.165.jar",
+      "sha256": "65b4754bb2f5f95da9c5110e3a00ae94bc1a31c22160771bffe252343d6f9d2d",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-quests-forge",
+      "fichier": "ftb-quests-forge-1902.5.10-build.497.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-quests-forge/1902.5.10-build.497/ftb-quests-forge-1902.5.10-build.497.jar",
+      "sha256": "d63bc71e810bb353146cc6872a4952de610ec8b95ab2a00f630a1d2ffbbb560c",
+      "origine": "maven.ftb.dev"
+    }
+  ]
+}
