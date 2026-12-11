@@ -104,7 +104,9 @@ final class SmokeTest1122 {
                     go(Step.GRANT, 5);
                     break;
                 }
-                mc.player.sendChatMessage("/give @s minecraft:diamond 64");
+                // Forge ne publie ClientChatEvent que depuis l'écran de chat : on passe par le même crochet que lui.
+                net.minecraftforge.client.event.ClientChatEvent chat = new net.minecraftforge.client.event.ClientChatEvent("/give @s minecraft:diamond 64");
+                if (!net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(chat)) mc.player.sendChatMessage(chat.getMessage());
                 go(Step.EXPECT_WARNING, 5);
                 break;
             }
