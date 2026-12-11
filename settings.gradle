@@ -12,4 +12,4 @@ rootProject.name = "xpack-companion"
 include("common", "fabric", "neoforge", "forge")
 // Portages Forge plus anciens, un sous-projet par version (DEVELOPPEMENT.md, « Portages Forge »).
 include("forge1192", "forge1182")
-include("fabric1201", "fabric12111", "fabric12110", "fabric12104", "fabric12108")
+include("fabric1201", "fabric12111", "fabric12110", "fabric12104", "fabric12105", "fabric12108")
