@@ -1,0 +1,40 @@
+{
+  "commentaire": "Mini-modpack de test (#56). Mods tiers téléchargés au lancement (jamais commités), SHA-256 vérifié, cache dans le volume. FTB Quests 26.x écrit ses livres en .json5. FTB Quests n'est pas sur Modrinth : maven.ftb.dev (public, sans clé).",
+  "loader": "fabric",
+  "mc": "26.1.2",
+  "livre": "ftbquests-26",
+  "modpack": {
+    "nom": "XPack Test Pack",
+    "version": "1.0.0"
+  },
+  "mods": [
+    {
+      "nom": "fabric-api",
+      "fichier": "fabric-api-0.155.4+26.1.2.jar",
+      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/1Tj1Vv5F/fabric-api-0.155.4%2B26.1.2.jar",
+      "sha256": "f040cd5cc5c0f8f904eb0129157006f7fc260c5b64a44965bcd2c72ae7b624a6",
+      "origine": "modrinth 0.155.4+26.1.2"
+    },
+    {
+      "nom": "ftb-library-fabric",
+      "fichier": "ftb-library-fabric-26.1.2.12.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-fabric/26.1.2.12/ftb-library-fabric-26.1.2.12.jar",
+      "sha256": "880962add00f48007db15e9d351b15db7cf5b8e850cf57e88aa30bd5bbb782ab",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-teams-fabric",
+      "fichier": "ftb-teams-fabric-26.1.2.5.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-fabric/26.1.2.5/ftb-teams-fabric-26.1.2.5.jar",
+      "sha256": "71669d49104e5cf1426b0c0e959801d322e0ba1f6a2705a8e1a90d4a2bab0595",
+      "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "ftb-quests-fabric",
+      "fichier": "ftb-quests-fabric-26.1.2.10.jar",
+      "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-quests-fabric/26.1.2.10/ftb-quests-fabric-26.1.2.10.jar",
+      "sha256": "fc029bc9d25a7f284439ba07285fa5dd20691a08c1a839e214a2e26bbdae5702",
+      "origine": "maven.ftb.dev"
+    }
+  ]
+}

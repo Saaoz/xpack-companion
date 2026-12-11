@@ -184,6 +184,7 @@ OPT
     # Récupération des journaux pour l'hôte.
     mkdir -p /out
     for m in run/saves/*/ftbquests; do [ -d "$m" ] && cp -r "$m" /out/ftbquests-monde 2>/dev/null; done
+    [ -d run/config/ftbquests ] && cp -r run/config/ftbquests /out/ftbquests-config 2>/dev/null
     [ -d run/logs ] && cp -r run/logs /out/ 2>/dev/null
     [ -d run/crash-reports ] && cp -r run/crash-reports /out/ 2>/dev/null
     [ -d run/screenshots ] && cp -r run/screenshots /out/captures 2>/dev/null

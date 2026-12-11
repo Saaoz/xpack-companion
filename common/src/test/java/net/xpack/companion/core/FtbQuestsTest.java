@@ -216,5 +216,8 @@ class FtbQuestsTest {
         Path progress = FtbQuests.progressFile(world, PLAYER);
         assertTrue(progress.getFileName().toString().endsWith(".json5"));
         assertEquals(Map.of(FtbQuests.PREFIX + "27F62C4B42B16015", 1_730_000_000_000L), FtbQuests.readCompleted(progress, null));
+        // 26.x : identifiants décimaux dans la progression (vu en jeu)
+        Files.writeString(world.resolve("ftbquests").resolve(PLAYER + ".json5"), "{ completed: { \"1885667171979165714\": 1796968819173, }, }");
+        assertEquals(Map.of(FtbQuests.PREFIX + "1A2B3C4D5E6F0012", 1_796_968_819_173L), FtbQuests.readCompleted(progress, null));
     }
 }

@@ -263,6 +263,9 @@ public final class FtbQuests {
         if (completed == null || !completed.isJsonObject()) return out;
         for (Map.Entry<String, JsonElement> e : completed.getAsJsonObject().entrySet()) {
             String id = PREFIX + e.getKey().toUpperCase(Locale.ROOT);
+            // FTB Quests 26.x (#56) : identifiants de quête en décimal (long signé) dans la progression .json5.
+            String dec = decimalVersHex(e.getKey());
+            if (dec != null && (known == null ? e.getKey().length() != 16 && file.getFileName().toString().endsWith(".json5") : (!known.contains(id) && known.contains(PREFIX + dec)))) id = PREFIX + dec;
             if (known != null && !known.contains(id)) continue;
             long at = 0;
             try {
@@ -273,6 +276,16 @@ public final class FtbQuests {
             out.put(id, at);
         }
         return out;
+    }
+
+    /** « 1885667171979165730 » → « 1A2B3C4D5E6F0012 » (16 chiffres hexadécimaux), ou null si ce n'est pas un entier décimal. */
+    static String decimalVersHex(String key) {
+        if (key == null || !key.matches("-?\\d{1,19}")) return null;
+        try {
+            return String.format(Locale.ROOT, "%016X", Long.parseLong(key));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     // ------------------------------------------------------------------ source pour QuestWatcher
