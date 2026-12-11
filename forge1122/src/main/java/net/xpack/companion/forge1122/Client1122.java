@@ -212,6 +212,7 @@ public final class Client1122 {
                 mc.getConnection().sendPacket(new CPacketClientStatus(CPacketClientStatus.State.REQUEST_STATS));
             }
         }
+        SmokeTest1122.tick(mc, inWorld);
         core.tick();
     }
 
@@ -331,6 +332,7 @@ public final class Client1122 {
                 if (e.getValue().isDone()) done.add(e.getKey().toString());
             }
             if (!done.isEmpty()) core.onAdvancements(done, reset, playtime(mc));
+            SmokeTest1122.onAdvancements(done);
             // Progrès nouvellement visibles (multijoueur) : le catalogue envoyé à XPack s'enrichit (#80).
             if (reset || added) refreshCatalog(mc);
         }));

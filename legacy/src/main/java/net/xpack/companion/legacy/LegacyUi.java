@@ -43,6 +43,11 @@ public final class LegacyUi implements Ui {
 
     @Override
     public void askConsent(Consumer<Boolean> answer) {
+        // Test de CI (-Dxpack.smoke.ci, API locale) : jamais accepté par le code, refusé tout de suite (#53).
+        if (Boolean.getBoolean("xpack.smoke.ci") && Platform.core() != null && Platform.core().config().usesLocalServer()) {
+            answer.accept(false);
+            return;
+        }
         ask(Lang.tr("xpack.consent.title"),
                 J8.listOf(new PromptScreen.Section(Lang.tr("xpack.consent.sentTitle"), Lang.tr("xpack.consent.sent")),
                         new PromptScreen.Section(Lang.tr("xpack.consent.neverTitle"), Lang.tr("xpack.consent.never")),

@@ -56,7 +56,7 @@ final class SmokeTest {
     private static int ciWait = 20;
     private static boolean ciGranted;
 
-    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, WAIT_UPLOAD, PAUSE, AUDIT, QUIT, DONE }
+    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, QUESTS_WAIT, WAIT_UPLOAD, PAUSE, AUDIT, QUIT, DONE }
 
     private static Step step = Step.WAIT_WORLD;
     private static int wait;
@@ -75,6 +75,13 @@ final class SmokeTest {
     private static final int OFFLINE_GRACE = 20 * 20;
     /** Attente avant de conclure qu'aucune partie ne se chargera (laisse le temps au jeu de démarrer). */
     private static final int NO_WORLD_GRACE = 20 * 60;
+    /**
+     * Mini-modpack de test (#50) : {@code scripts/jeu-docker} lance le jeu avec le petit livre FTB Quests de test et cet argument.
+     * Lu seulement en mode {@link #release} (jar de release gardé, API locale) : le serveur intégré donne alors les objets de
+     * deux quêtes (terre, pierre taillée), jamais la troisième, puis attend la sauvegarde de l'écran pause (FTB Quests écrit alors la progression).
+     * Aucun consentement n'est accepté, aucune triche n'est envoyée par le client : ce sont des commandes du serveur intégré.
+     */
+    private static final boolean QUESTS = Boolean.getBoolean("xpack.smoke.quests");
 
     private SmokeTest() {}
 
@@ -294,12 +301,30 @@ final class SmokeTest {
                     // Monde créé par MC-Runtime-Test, commandes de triche peut-être coupées : le serveur intégré
                     // accorde les progrès lui-même (comme ciTick).
                     server.execute(() -> Game.runServerCommand(server, "advancement grant @a only minecraft:story/mine_stone"));
+                    if (QUESTS) {
+                        // Livre FTB Quests de test (#50) : deux quêtes d'objet à faire réussir par le serveur intégré.
+                        log("quêtes de test : terre et pierre taillée données par le serveur");
+                        server.execute(() -> {
+                            Game.runServerCommand(server, "give @a minecraft:dirt 4");
+                            Game.runServerCommand(server, "give @a minecraft:cobblestone 4");
+                        });
+                        go(Step.QUESTS_WAIT, 20 * 8); // laisse FTB Quests voir l'inventaire
+                        break;
+                    }
                 } else {
                     // Le monde est déjà signalé : plus d'alerte, la commande part directement.
                     Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/root");
                     Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/mine_stone");
                 }
                 go(Step.WAIT_UPLOAD, 20 * 15); // laisse passer au moins deux envois périodiques et une demande de stats
+                break;
+            }
+            case QUESTS_WAIT: {
+                // FTB Quests écrit la progression de l'équipe quand le serveur sauvegarde, ce que fait l'écran pause (« Saving and
+                // pausing game ») ; /save-all demande un niveau de permission que cette commande serveur n'a pas. Le mod relit le
+                // fichier toutes les 5 s : l'étape PAUSE attend donc plus longtemps quand le livre de test est là.
+                log("quêtes de test : en attente de la sauvegarde");
+                go(Step.WAIT_UPLOAD, 20 * 5);
                 break;
             }
             case WAIT_UPLOAD: {
@@ -311,7 +336,7 @@ final class SmokeTest {
             case PAUSE: {
                 log("pause screen=" + (Screens.current(mc) instanceof PauseScreen) + " badge=" + XPackClient.core().config().badge);
                 shot(mc, "xpack-badge.png");
-                go(Step.AUDIT, 5);
+                go(Step.AUDIT, QUESTS ? 20 * 20 : 5); // livre de quêtes de test : le temps de voir le fichier écrit par la sauvegarde de la pause
                 break;
             }
             case AUDIT: {
