@@ -61,6 +61,11 @@ final class SmokeTest {
     private static Step step = Step.WAIT_WORLD;
     private static int wait;
     private static boolean consentSeen;
+    private static boolean warningSeen;
+    /** Écran du mod en cours d'audit (0 à 3) ; {@link #auditShown} : il est ouvert, sa capture reste à prendre. */
+    private static int auditIndex;
+    private static boolean auditShown;
+    private static final String[] AUDIT_SCREENS = {"settings", "support", "team", "speedrun"};
     /** Ticks passés dans l'étape courante : au-delà de {@link #STEP_DEADLINE}, le scénario est gelé. */
     private static int stepTicks;
     private static final int STEP_DEADLINE = 20 * 120; // 2 minutes par étape
@@ -245,7 +250,13 @@ final class SmokeTest {
                 Screen screen = Screens.current(mc);
                 if (screen instanceof CheatWarningScreen) {
                     CheatWarningScreen warning = (CheatWarningScreen) screen;
-                    log("warning screen shown");
+                    if (!warningSeen) {
+                        warningSeen = true;
+                        log("warning screen shown");
+                        wait = 40; // laisse l'écran s'afficher avant la capture
+                        return;
+                    }
+                    shot(mc, "xpack-alerte-triche.png");
                     warning.confirmForTest();
                     go(Step.GRANT, 20);
                 } else {
@@ -282,11 +293,25 @@ final class SmokeTest {
                 break;
             }
             case AUDIT: {
-                // En dernier : l'audit presse des boutons et change donc des réglages.
-                auditScreen(mc, "settings", new SettingsScreen(null));
-                auditScreen(mc, "support", new SupportScreen(null));
-                auditScreen(mc, "team", new TeamScreen(null));
-                auditScreen(mc, "speedrun", new SpeedrunScreen(null));
+                // En dernier : l'audit presse des boutons et change donc des réglages. Un écran à la fois : on le laisse
+                // s'afficher une seconde, puis on prend sa capture (galerie de scripts/jeu-docker, #52).
+                if (auditShown) {
+                    shot(mc, "xpack-ecran-" + AUDIT_SCREENS[auditIndex] + ".png");
+                    auditShown = false;
+                    auditIndex++;
+                    wait = 10;
+                    break;
+                }
+                if (auditIndex < AUDIT_SCREENS.length) {
+                    String name = AUDIT_SCREENS[auditIndex];
+                    Screen screen = name.equals("settings") ? new SettingsScreen(null)
+                            : name.equals("support") ? new SupportScreen(null)
+                            : name.equals("team") ? new TeamScreen(null) : new SpeedrunScreen(null);
+                    auditScreen(mc, name, screen);
+                    auditShown = true;
+                    wait = 20;
+                    break;
+                }
                 Screens.set(mc, null);
                 go(Step.QUIT, 5);
                 break;

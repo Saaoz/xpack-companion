@@ -85,18 +85,34 @@ lancer)
     if ! patcher_mcrt run/mods/mc-runtime-test.jar; then
         echo "[jeu-docker] ERREUR OUTIL : MC-Runtime-Test n'a pas pu être adapté au scénario complet"; exit 4
     fi
-    # Scénario complet du mod (#51) : il ne joue que si l'API est réglée sur le serveur local. Personne n'écoute sur
-    # localhost:8787 tant que la fausse API (#52) n'existe pas : le mod reste hors ligne et le scénario le dit.
+    # Scénario complet du mod (#51) : il ne joue que si l'API est réglée sur le serveur local (localhost:8787).
     mkdir -p run/config
     printf '{"apiUrl":"http://localhost:8787","linkUrl":"http://localhost:5173/link"}\n' > run/config/xpack.json
+    # Fausse API XPack (#52), dans le conteneur : 127.0.0.1:8787, journal des requêtes dans /out/api-recue.jsonl.
+    # Cas forcés : variable XPACK_FAUSSE_API_CAS (voir fausse-api/serveur.js).
+    rm -f /out/api-recue.jsonl
+    if [ ! -f /opt/xpack/fausse-api/serveur.js ]; then echo "[jeu-docker] ERREUR OUTIL : fausse API absente"; exit 5; fi
+    node /opt/xpack/fausse-api/serveur.js > /out/fausse-api.log 2>&1 &
+    FAUSSE_API=$!
+    for _ in $(seq 1 20); do curl -fs http://127.0.0.1:8787/v1/health >/dev/null 2>&1 && break; sleep 0.5; done
+    if ! curl -fs http://127.0.0.1:8787/v1/health >/dev/null 2>&1; then
+        echo "[jeu-docker] ERREUR OUTIL : la fausse API ne répond pas (voir fausse-api.log)"; exit 5
+    fi
+    rm -f /out/api-recue.jsonl   # les requêtes de la sonde ci-dessus ne comptent pas
+    # Compte lié + consentement donné, rangés HORS de l'instance (Credentials.defaultLocation(), comme pour un joueur qui
+    # a déjà dit oui sur ce PC, décision du propriétaire du 11/12/2026). Le mod garde ses gardes : rien n'est contourné.
+    # Joueur hors ligne de HeadlessMC : pseudo « Offline », UUID 22689332-a7fd-4191-9600-b0fe1135ee34 (fixes, vus dans
+    # --username / --uuid de toutes les versions). Jeton factice : la fausse API accepte tout jeton non vide.
+    CRED_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/xpack"
+    mkdir -p "$CRED_DIR"
+    printf '{"servers":{"http://localhost:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}},"consent":true}\n' > "$CRED_DIR/credentials.json"
     cat >> run/options.txt <<OPT
 onboardAccessibility:false
 pauseOnLostFocus:false
 OPT
-    # Jars sans scénario smoke.ci (1.12.2, 1.7.10) : l'écran de consentement du mod reste ouvert et MC-Runtime-Test
-    # attend sans fin qu'il se ferme (« Waiting for overlay to disappear »). Le consentement est rangé hors de
-    # l'instance volontairement (#40) : on ne le pré-remplit pas. Une fois le monde rejoint et l'attente installée
-    # depuis 60 s, on arrête le client et on le note dans /out/arret-ecran-mod.txt (le verdict le dit).
+    # Filet de sécurité : si un écran du mod reste ouvert (MC-Runtime-Test attend alors sans fin « Waiting for overlay to
+    # disappear »), une fois le monde rejoint et l'attente installée depuis 60 s, on arrête le client et on le note dans
+    # /out/arret-ecran-mod.txt (le verdict le dit). Le consentement étant pré-rempli ci-dessus, ce cas ne devrait plus arriver.
     (
         attente=0
         while sleep 5; do
@@ -122,6 +138,11 @@ OPT
         --jvm "-Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dxpack.smoke.ci=true" "$LOADER" "$MC"
     code=$?
     kill "$SURVEILLANT" 2>/dev/null
+    kill "$FAUSSE_API" 2>/dev/null
+    # Ce que la fausse API a reçu, contrôlé par fausse-api/verifier.js (lu par le verdict de lancer.sh).
+    if [ "$(cat /out/scenario-complet.txt 2>/dev/null)" = oui ]; then
+        node /opt/xpack/fausse-api/verifier.js /out/api-recue.jsonl > /out/verification-api.txt 2>&1
+    fi
     echo "[jeu-docker] code de sortie : $code"
     # Récupération des journaux pour l'hôte.
     mkdir -p /out

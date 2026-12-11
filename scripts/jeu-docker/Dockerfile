@@ -43,6 +43,12 @@ ENV XPACK_MCRT_VERSION=5.0.0 \
     LIBGL_ALWAYS_SOFTWARE=1 \
     GALLIUM_DRIVER=llvmpipe
 
+# Node (dépôt Ubuntu) : fausse API XPack (fausse-api/, #52), lancée dans le conteneur avant le client.
+# Couche à part, après le JDK : changer cette ligne ne retélécharge pas les JDK.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends nodejs \
+ && rm -rf /var/lib/apt/lists/*
+
 COPY entree.sh /opt/xpack/entree.sh
 RUN chmod +x /opt/xpack/entree.sh
 ENTRYPOINT ["/opt/xpack/entree.sh"]

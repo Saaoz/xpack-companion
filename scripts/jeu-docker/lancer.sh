@@ -7,8 +7,10 @@
 #   --parallele N     nombre de clients en même temps (défaut 2)
 #   --seulement motif ne lance que les jars dont le nom contient motif (ex. forge-1.20 ou 26.2)
 #
-# Variables : XPACK_DELAI_S (délai maximal par version, défaut 600), XPACK_MEMOIRE (mémoire par client, défaut 6g).
-# Sortie : scripts/.sortie/jeu-docker/<sha>/<version>/ (journaux, rapports de plantage) et resume.txt (tableau).
+# Variables : XPACK_DELAI_S (délai maximal par version, défaut 600), XPACK_MEMOIRE (mémoire par client, défaut 6g),
+# XPACK_FAUSSE_API_CAS (cas forcés de la fausse API, voir fausse-api/serveur.js ; vide par défaut).
+# Sortie : scripts/.sortie/jeu-docker/<sha>/<version>/ (journaux, rapports de plantage, api-recue.jsonl = requêtes reçues par
+# la fausse API, captures/), resume.txt (tableau) et galerie.html (version x capture, ouvrable hors ligne).
 # Premier lancement : télécharge Minecraft, les loaders et MC-Runtime-Test dans le volume Docker « xpack-jeu-cache ».
 # Code de sortie : 0 si aucune version n'est en ÉCHEC ou ERREUR OUTIL, 1 sinon.
 set -u
@@ -16,7 +18,7 @@ export MSYS_NO_PATHCONV=1   # Git Bash ne doit pas réécrire les chemins « /ca
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ICI="$RACINE/scripts/jeu-docker"
-IMAGE="xpack-jeu-docker:5"       # à incrémenter quand le Dockerfile ou entree.sh change
+IMAGE="xpack-jeu-docker:6"       # à incrémenter quand le Dockerfile ou entree.sh change
 VOLUME="xpack-jeu-cache"
 DELAI="${XPACK_DELAI_S:-600}"
 MEMOIRE="${XPACK_MEMOIRE:-6g}"
@@ -28,7 +30,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --parallele) PARALLELE="${2:?nombre attendu}"; shift 2 ;;
         --seulement) MOTIF="${2:?motif attendu}"; shift 2 ;;
-        --aide|-h|--help) sed -n '2,12p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
+        --aide|-h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
         -*) echo "Option inconnue : $1 (voir --aide)"; exit 2 ;;
         *) DOSSIER="$1"; shift ;;
     esac
@@ -125,6 +127,7 @@ lance_une() {
     local nom="xpack-jeu-$SHA-$id-$$"
     timeout $((DELAI + 180)) docker run --rm --name "$nom" --memory "$MEMOIRE" \
         -v "$VOLUME:/cache" -v "$(chemin_docker "$jar"):/jar/mod.jar:ro" -v "$(chemin_docker "$dest/sortie-conteneur"):/out" \
+        -v "$(chemin_docker "$ICI/fausse-api"):/opt/xpack/fausse-api:ro" -e "XPACK_FAUSSE_API_CAS=${XPACK_FAUSSE_API_CAS:-}" \
         "$IMAGE" lancer "$LOADER" "$MC" "$jdk" "$DELAI" /jar/mod.jar >"$dest/console.txt" 2>&1
     local code=$?
     [ "$code" = 124 ] && docker rm -f "$nom" >/dev/null 2>&1
@@ -135,6 +138,7 @@ lance_une() {
     [ -d "$dest/sortie-conteneur/crash-reports" ] && cp -r "$dest/sortie-conteneur/crash-reports" "$dest/" 2>/dev/null
     ls "$dest"/sortie-conteneur/hs_err_pid*.log >/dev/null 2>&1 && cp "$dest"/sortie-conteneur/hs_err_pid*.log "$dest/" 2>/dev/null
     [ -d "$dest/sortie-conteneur/captures" ] && cp -r "$dest/sortie-conteneur/captures" "$dest/" 2>/dev/null
+    [ -f "$dest/sortie-conteneur/api-recue.jsonl" ] && cp "$dest/sortie-conteneur/api-recue.jsonl" "$dest/" 2>/dev/null
     printf '  %-18s fini en %s s (code %s)\n' "$id" "$(cat "$dest/duree.txt")" "$code"
 }
 
@@ -191,18 +195,29 @@ for jar in "${JARS[@]}"; do
         complet="$(cat "$dest/sortie-conteneur/scenario-complet.txt" 2>/dev/null || echo non)"
         echecs_scenario="$(grep -F '[SMOKE] FAIL' "$log" | sed 's/.*\[SMOKE\] FAIL //' | head -3 | tr '\n' ';')"
         if [ "$complet" = oui ]; then
-            # Scénario complet (#51) : triche + alerte, progrès, écran pause, audit des écrans du mod.
-            if [ -n "$echecs_scenario" ]; then
-                verdict="ÉCHEC"; detail="scénario complet : $(echo "$echecs_scenario" | cut -c1-200)"; ECHECS=$((ECHECS + 1))
-            elif ! grep -qF '[SMOKE] quitting' "$log"; then
-                verdict="ÉCHEC"; detail="scénario complet pas allé au bout (pas de « [SMOKE] quitting »), code $code"; ECHECS=$((ECHECS + 1))
-            elif ! grep -q 'XPACK SMOKE OK' "$log"; then
-                verdict="ÉCHEC"; detail="scénario complet fini mais progrès non détecté (« XPACK SMOKE OK » absent)"; ECHECS=$((ECHECS + 1))
+            # Scénario complet (#51, #52) : triche + alerte, progrès, écran pause, audit des écrans du mod, et ce que la
+            # fausse API a reçu. Une vérification absente = ÉCHEC avec sa raison, jamais « réussi » sans preuve.
+            raisons=""
+            ajoute() { raisons="${raisons}${raisons:+ ; }$1"; }
+            verif_api="$dest/sortie-conteneur/verification-api.txt"
+            [ -n "$echecs_scenario" ] && ajoute "scénario : $(echo "$echecs_scenario" | cut -c1-200)"
+            grep -qF '[SMOKE] quitting' "$log" || ajoute "scénario pas allé au bout (pas de « [SMOKE] quitting »), code $code"
+            grep -q 'XPACK SMOKE OK' "$log" || ajoute "progrès non détecté (« XPACK SMOKE OK » absent)"
+            if ! grep -qE '\[SMOKE\] in world, status=COUNTED' "$log"; then
+                ajoute "monde non suivi (attendu « in world, status=COUNTED » : $(grep -oE '\[SMOKE\] (in world, status=[A-Z_]*|hors ligne)' "$log" | head -1 | cut -c1-80))"
+            fi
+            grep -qF '[SMOKE] warning screen shown' "$log" || ajoute "écran d'alerte de triche non affiché (« [SMOKE] warning screen shown » absent)"
+            grep -qF 'alerte de triche non vérifiée' "$log" && ajoute "alerte de triche non vérifiée (monde non suivi)"
+            if [ ! -f "$verif_api" ]; then
+                ajoute "requêtes reçues par la fausse API non contrôlées (verification-api.txt absent)"
+            elif grep -q '^MANQUE' "$verif_api"; then
+                ajoute "fausse API : $(grep '^MANQUE' "$verif_api" | sed 's/^MANQUE: //' | head -3 | tr '\n' ';' | cut -c1-240)"
+            fi
+            if [ -n "$raisons" ]; then
+                verdict="ÉCHEC"; detail="scénario complet : $raisons"; ECHECS=$((ECHECS + 1))
             else
-                n="$(grep -cF '[SMOKE]' "$log")"
-                verdict="RÉUSSI"; detail="scénario complet ($n étapes [SMOKE], aucun FAIL) + XPACK SMOKE OK"
-                grep -qF 'hors ligne : API XPack absente' "$log" && detail="$detail ; hors ligne (envoi non vérifié, #52)"
-                grep -qF 'alerte de triche non vérifiée' "$log" && detail="$detail ; alerte de triche non vérifiée (monde non suivi, #52)"
+                n="$(grep -cF '[SMOKE]' "$log")"; nreq="$(wc -l < "$dest/api-recue.jsonl" 2>/dev/null || echo 0)"
+                verdict="RÉUSSI"; detail="scénario complet ($n étapes [SMOKE], aucun FAIL, monde COUNTED), alerte de triche affichée et confirmée, fausse API : integrity /give + progrès reçus ($nreq requêtes) + XPACK SMOKE OK"
             fi
             [ -n "$exc" ] && detail="$detail ; ATTN exception citant xpack : $(echo "$exc" | head -1 | cut -c1-120)"
         elif [ "$scenario" = oui ]; then
@@ -218,7 +233,8 @@ for jar in "${JARS[@]}"; do
             # Pas de scénario dans ce jar : on ne prouve que le démarrage, et on le dit.
             if [ "$joint" -gt 0 ] && { [ "$code" = 0 ] || [ -n "$arret" ]; } && [ -z "$exc" ]; then
                 verdict="DÉMARRAGE SEUL"; detail="monde rejoint, pas de plantage, aucune exception citant xpack ; ce jar n'a pas de scénario smoke.ci (rien de plus n'est vérifié)"
-                [ -n "$arret" ] && detail="$detail ; client arrêté par le script : MC-Runtime-Test attendait la fermeture de l'écran de consentement du mod"
+                [ -n "$arret" ] && detail="$detail ; client arrêté par le script : un écran du mod est resté ouvert (MC-Runtime-Test attendait sa fermeture)"
+                if grep -q '"chemin":"/v1/sessions","jeton":true' "$dest/api-recue.jsonl" 2>/dev/null; then detail="$detail ; la fausse API a vu s'ouvrir une session (compte lié et consentement pré-remplis)"; fi
             else
                 verdict="ÉCHEC"; ECHECS=$((ECHECS + 1))
                 if [ -n "$exc" ]; then detail="exception citant xpack : $(echo "$exc" | head -1 | cut -c1-120)"
@@ -230,11 +246,57 @@ for jar in "${JARS[@]}"; do
     printf '%-20s %-4s %-18s %-7s %s\n' "$id" "$jdk" "$verdict" "${duree}s" "$detail" >> "$RESUME"
 done
 
+# ---------------------------------------------------------------- galerie : version x capture (#52)
+# Une page statique (liens relatifs, aucune ressource externe) pour juger le rendu sans lancer chaque version :
+# texte net, pas de « %s » ni de clé brute, rien hors de l'écran. Ouvrable hors ligne.
+GALERIE="$SORTIE/galerie.html"
+html() { local t="$1"; t="${t//&/&amp;}"; t="${t//</&lt;}"; t="${t//>/&gt;}"; t="${t//\"/&quot;}"; printf '%s' "$t"; }
+# Colonnes : les captures connues dans l'ordre du scénario, puis toute autre trouvée.
+COLONNES=(xpack-alerte-triche.png xpack-badge.png xpack-ecran-settings.png xpack-ecran-support.png xpack-ecran-team.png xpack-ecran-speedrun.png)
+for jar in "${JARS[@]}"; do
+    nom_version "$jar"
+    for png in "$SORTIE/$LOADER-$MC"/captures/*.png; do
+        [ -e "$png" ] || continue
+        p="$(basename "$png")"
+        trouve=0; for c in "${COLONNES[@]}"; do [ "$c" = "$p" ] && trouve=1; done
+        [ "$trouve" = 1 ] || COLONNES+=("$p")
+    done
+done
+{
+    echo '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Galerie des captures — '"$(html "$SHA")"'</title>'
+    echo '<style>body{font:14px system-ui,sans-serif;margin:16px;background:#1b1b1f;color:#e6e6e6}table{border-collapse:collapse}th,td{border:1px solid #444;padding:6px;vertical-align:top}'
+    echo 'th{background:#2a2a30;position:sticky;top:0}td img{width:320px;display:block;image-rendering:auto}td.vide{color:#777;text-align:center}'
+    echo '.v{font-weight:bold;white-space:nowrap}.RÉUSSI{color:#7ddc7d}.ÉCHEC,.ERREUR{color:#ff7b7b}.autre{color:#e0c060}small{display:block;max-width:320px;color:#aaa}</style></head><body>'
+    echo '<h1>Captures du client sans écran — jars '"$(html "$SHA")"'</h1>'
+    echo '<p>Une ligne par version, une colonne par étape du scénario. Cliquer une image l'"'"'ouvre en taille réelle. Verdicts : <code>resume.txt</code>.</p>'
+    echo '<table><tr><th>Version</th>'
+    for c in "${COLONNES[@]}"; do echo "<th>$(html "${c%.png}")</th>"; done
+    echo '</tr>'
+    for jar in "${JARS[@]}"; do
+        nom_version "$jar"
+        id="$LOADER-$MC"
+        verdict_ligne="$(grep -E "^$id " "$RESUME" | head -1)"
+        v="$(echo "$verdict_ligne" | awk '{print $3}')"
+        case "$v" in RÉUSSI) cls="RÉUSSI" ;; ÉCHEC) cls="ÉCHEC" ;; ERREUR) cls="ERREUR" ;; *) cls="autre" ;; esac
+        echo "<tr><td class=\"v $cls\">$(html "$id")<small>$(html "$(echo "$verdict_ligne" | awk '{$1="";$2="";print}' | cut -c1-160)")</small></td>"
+        for c in "${COLONNES[@]}"; do
+            if [ -e "$SORTIE/$id/captures/$c" ]; then
+                echo "<td><a href=\"$id/captures/$c\"><img loading=\"lazy\" src=\"$id/captures/$c\" alt=\"$(html "$id $c")\"></a></td>"
+            else
+                echo '<td class="vide">—</td>'
+            fi
+        done
+        echo '</tr>'
+    done
+    echo '</table></body></html>'
+} > "$GALERIE"
+
 fin_total=$(date +%s)
 {
     echo
     printf 'Durée totale : %s s\n' $((fin_total - debut_total))
-    echo "Journaux et rapports de plantage : $SORTIE/<version>/"
+    echo "Journaux et rapports de plantage : $SORTIE/<version>/ ; requêtes de la fausse API : <version>/api-recue.jsonl"
+    echo "Galerie des captures : $GALERIE"
     echo "RÉUSSI = scénario du mod vu dans le journal. DÉMARRAGE SEUL = le jeu démarre avec le mod, rien de plus."
     echo "NON GÉRÉ = pas testé. ERREUR OUTIL = l'outillage a échoué avant le mod."
 } >> "$RESUME"
