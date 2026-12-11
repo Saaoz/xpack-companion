@@ -21,6 +21,9 @@ AVERTS=0
 # Cherche un JDK d'une version donnée ; renvoie vide s'il n'y en a pas (même détection que test-local.sh).
 trouve_jdk() {
     local version="$1" c
+    # Runner GitHub : actions/setup-java exporte JAVA_HOME_<version>_X64.
+    local var="JAVA_HOME_${version}_X64"
+    if [ -n "${!var:-}" ] && [ -x "${!var}/bin/java" ]; then echo "${!var}"; return; fi
     for c in "/c/Program Files/Eclipse Adoptium"/jdk-"$version"* "/c/Program Files/Java"/jdk-"$version"* \
              /usr/lib/jvm/*"-$version"-* /usr/lib/jvm/java-"$version"-*; do
         if [ -x "$c/bin/java" ] || [ -x "$c/bin/java.exe" ]; then echo "$c"; return; fi
