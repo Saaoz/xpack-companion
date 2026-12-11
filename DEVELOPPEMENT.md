@@ -14,6 +14,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | Fabric (sans Fabric API) | 1.21.9 à 1.21.10 | `fabric12110/build/libs/xpack-companion-fabric-1.21.10-<version>.jar` (voir « Fabric 1.21.9 à 1.21.10 ») |
 | Fabric (sans Fabric API) | 1.21.4 | `fabric12104/build/libs/xpack-companion-fabric-1.21.4-<version>.jar` (voir « Fabric 1.21.4 ») |
 | Fabric (sans Fabric API) | 1.21.5 | `fabric12105/build/libs/xpack-companion-fabric-1.21.5-<version>.jar` (voir « Fabric 1.21.5 ») |
+| Fabric (sans Fabric API) | 1.21.2 à 1.21.3 | `fabric12103/build/libs/xpack-companion-fabric-1.21.3-<version>.jar` (un seul jar, voir « Fabric 1.21.2 à 1.21.3 ») |
 | Fabric (sans Fabric API) | 1.21.6 à 1.21.8 | `fabric12108/build/libs/xpack-companion-fabric-1.21.8-<version>.jar` (un seul jar, voir « Fabric 1.21.6 à 1.21.8 ») |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
@@ -69,7 +70,7 @@ Un mixin obligatoire dont le point d'injection ne correspond plus fait planter l
 common/    Logique pure Java, sans Minecraft : règles, intégrité, file, API, détection du modpack. Tests JUnit.
            Compilée en Java 21 pour 1.21.1 et en Java 17 pour Forge 1.20.1.
 shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mixins, écrans, toasts.
-           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12104 = 1.21.4 · src/mc12105 = 1.21.5 (posée sur mc12104) · src/mc12106 = 1.21.6-1.21.8 (posée sur mc12110) · src/mc12110 = 1.21.9-1.21.10 (posée sur mc12111) · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
+           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12104 = 1.21.4 · src/mc12105 = 1.21.5 (posée sur mc12104) · (1.21.2-1.21.3 réutilisent mc12104) src/mc12106 = 1.21.6-1.21.8 (posée sur mc12110) · src/mc12110 = 1.21.9-1.21.10 (posée sur mc12111) · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
            src/mc2601 à mc2604 = Fabric 26.1 à 26.4, posées sur mc12111 (voir « Fabric 26.x »)
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
 fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus bas. Réutilise les sources de fabric/ et shared/src/mc1201.
@@ -77,6 +78,7 @@ fabric12111/ Fabric 1.21.11 : troisième sous-projet Fabric, voir « Fabric 1.21
 fabric12110/ Fabric 1.21.9 à 1.21.10 : un jar, voir « Fabric 1.21.9 à 1.21.10 » plus bas. Couches shared/src/mc12110, mc12111, main.
 fabric12104/ Fabric 1.21.4 : voir « Fabric 1.21.4 » plus bas. Couches shared/src/mc12104, mc1211, main.
 fabric12105/ Fabric 1.21.5 : voir « Fabric 1.21.5 » plus bas. Couches shared/src/mc12105, mc12104, mc1211, main.
+fabric12103/ Fabric 1.21.2 à 1.21.3 : un jar, voir « Fabric 1.21.2 à 1.21.3 » plus bas. Couches shared/src/mc12104, mc1211, main (aucune couche propre).
 fabric12108/ Fabric 1.21.6 à 1.21.8 : un jar, voir « Fabric 1.21.6 à 1.21.8 » plus bas. Couches shared/src/mc12106, mc12110, mc12111, main.
 fabric26/  Fabric 26.1 à 26.4 : projet Gradle à part (Gradle 9.8, Java 25), quatre jars, voir « Fabric 26.x » plus bas.
 neoforge/  Point d'entrée NeoForge.
@@ -419,6 +421,14 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 **Décision : sous-projet Fabric `fabric12105/`, dans le build racine.** Jar : `fabric12105/build/libs/xpack-companion-fabric-1.21.5-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.5 <1.21.6`. Sans Fabric API. Mod Menu 14.0.0, Loader 0.18.4, Java 21 (`fabric12105_…` dans `gradle.properties`).
 
 **Couches** : `["mc12105", "mc12104", "mc1211", "main"]` : pour le code du mod, la 1.21.5 est identique à la 1.21.4, sauf les événements de clic et de survol du chat, devenus des `record`. `shared/src/mc12105` ne contient donc que `Versioned` (celle de `mc12104` avec `ClickEvent.RunCommand`, `SuggestCommand`, `OpenFile` et `HoverEvent.ShowText`). Mixins et fichiers JSON comme en 1.21.4.
+
+**Aucune nouvelle donnée envoyée.** **Non publié** : pas dans « Publish » ni dans les workflows.
+
+## Fabric 1.21.2 à 1.21.3 (#28)
+
+**Décision : sous-projet Fabric `fabric12103/`, dans le build racine, un seul jar pour 1.21.2 et 1.21.3.** Jar : `fabric12103/build/libs/xpack-companion-fabric-1.21.3-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.2 <1.21.4`. Sans Fabric API. Mod Menu 12.0.0, Loader 0.18.4, Java 21 (`fabric12103_…` dans `gradle.properties`).
+
+**Couches** : `["mc12104", "mc1211", "main"]` : aucune couche propre. Les toasts de la 1.21.2 et de la 1.21.3 ont déjà `ToastManager` et la séparation `update` / `render` de la 1.21.4 ; le reste est comme en 1.21.1. Le sous-projet compile sans erreur contre 1.21.3 et contre 1.21.2 (`-Pfabric12103_minecraft_version=1.21.2`). Mixins et fichiers JSON comme en 1.21.4. Test Docker réel seulement pour 1.21.3.
 
 **Aucune nouvelle donnée envoyée.** **Non publié** : pas dans « Publish » ni dans les workflows.
 

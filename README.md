@@ -27,6 +27,7 @@ Le mod compagnon de **[XPack](https://xpack.saaoz.fr)** : chaque progrès que tu
 | Fabric (et Quilt) | 1.21.9 à 1.21.10 (un seul jar) | `xpack-companion-fabric-1.21.10-<version>.jar` |
 | Fabric (et Quilt) | 1.21.4 | `xpack-companion-fabric-1.21.4-<version>.jar` |
 | Fabric (et Quilt) | 1.21.5 | `xpack-companion-fabric-1.21.5-<version>.jar` |
+| Fabric (et Quilt) | 1.21.2 à 1.21.3 (un seul jar) | `xpack-companion-fabric-1.21.3-<version>.jar` |
 | Fabric (et Quilt) | 1.21.6 à 1.21.8 (un seul jar) | `xpack-companion-fabric-1.21.8-<version>.jar` |
 | Fabric | 26.1, 26.1.1 et 26.1.2 | `xpack-companion-fabric-26.1.2-<version>.jar` (un seul jar pour les trois ; Java 25) |
 | Fabric | 26.2 | `xpack-companion-fabric-26.2-<version>.jar` (Java 25) |
@@ -143,7 +144,7 @@ Le code du mod est ici, sous [licence MIT](LICENSE) : tu peux le lire, vérifier
 - Difficulty badge (Peaceful to Hardcore) with point multipliers, and a "Team" badge when you play with teammates (`/xpack team`).
 - Fair play without punishment: cheat commands and the cheat modes of JEI, REI, EMI or FTB Quests ask for confirmation first, and a world where you cheat simply stops counting. Nobody is banned.
 
-**Supported versions:** Fabric (and Quilt) 1.21 and 1.21.1, Fabric (and Quilt) 1.20 and 1.20.1, Fabric (and Quilt) 1.21.11, Fabric (and Quilt) 1.21.9 and 1.21.10 (one jar), Fabric (and Quilt) 1.21.4, Fabric (and Quilt) 1.21.5, Fabric (and Quilt) 1.21.6 to 1.21.8 (one jar), Fabric 26.1 to 26.1.2 (one jar), 26.2, 26.3 and 26.4 (one jar each, Java 25), NeoForge 1.21 and 1.21.1 (the same 1.21.1 jar runs on both), Forge 1.20.1 (the same jar also loads on NeoForge 1.20.1), Forge 1.19.2, Forge 1.18.2 (the same jar also loads on 1.18.1), Forge 1.16.5, Forge 1.12.2, Forge 1.7.10. Download from [Releases](https://github.com/Saaoz/xpack-companion/releases) or let [xpack.saaoz.fr/mod](https://xpack.saaoz.fr/mod) pick the right file.
+**Supported versions:** Fabric (and Quilt) 1.21 and 1.21.1, Fabric (and Quilt) 1.20 and 1.20.1, Fabric (and Quilt) 1.21.11, Fabric (and Quilt) 1.21.9 and 1.21.10 (one jar), Fabric (and Quilt) 1.21.4, Fabric (and Quilt) 1.21.5, Fabric (and Quilt) 1.21.2 and 1.21.3 (one jar), Fabric (and Quilt) 1.21.6 to 1.21.8 (one jar), Fabric 26.1 to 26.1.2 (one jar), 26.2, 26.3 and 26.4 (one jar each, Java 25), NeoForge 1.21 and 1.21.1 (the same 1.21.1 jar runs on both), Forge 1.20.1 (the same jar also loads on NeoForge 1.20.1), Forge 1.19.2, Forge 1.18.2 (the same jar also loads on 1.18.1), Forge 1.16.5, Forge 1.12.2, Forge 1.7.10. Download from [Releases](https://github.com/Saaoz/xpack-companion/releases) or let [xpack.saaoz.fr/mod](https://xpack.saaoz.fr/mod) pick the right file.
 
 **Install:** drop the jar into your instance's `mods` folder, accept the consent screen at first launch, open the pause menu → ⚙ → “Link my XPack account” (or `/xpack settings`), and enter the code on [xpack.saaoz.fr/link](https://xpack.saaoz.fr/link). Create a new world to collect achievements: in singleplayer, a world started without the mod doesn't count.
 

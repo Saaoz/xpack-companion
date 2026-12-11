@@ -100,8 +100,8 @@ if [ "$RAPIDE" = 1 ]; then
     fi
 
     titre "Compilation 1.21.1 / 1.21.11 / 1.20.1 / 1.19.2 / 1.18.2"
-    if (cd "$RACINE" && ./gradlew :fabric:compileJava :fabric12111:compileJava :fabric12110:compileJava :fabric12108:compileJava :fabric12104:compileJava :fabric12105:compileJava :neoforge:compileJava :forge:compileJava :forge1192:compileJava :forge1182:compileJava --offline -q >"$SORTIE/compil.log" 2>&1); then
-        ok "fabric, fabric12111, fabric12110, fabric12108, fabric12104, fabric12105, neoforge, forge, forge1192, forge1182"
+    if (cd "$RACINE" && ./gradlew :fabric:compileJava :fabric12111:compileJava :fabric12110:compileJava :fabric12108:compileJava :fabric12104:compileJava :fabric12105:compileJava :fabric12103:compileJava :neoforge:compileJava :forge:compileJava :forge1192:compileJava :forge1182:compileJava --offline -q >"$SORTIE/compil.log" 2>&1); then
+        ok "fabric, fabric12111, fabric12110, fabric12108, fabric12104, fabric12105, fabric12103, neoforge, forge, forge1192, forge1182"
     else
         echec "compilation — voir $SORTIE/compil.log"
         tail -25 "$SORTIE/compil.log"
