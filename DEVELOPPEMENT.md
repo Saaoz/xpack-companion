@@ -12,6 +12,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | Fabric (sans Fabric API) | 1.20 et 1.20.1 (Java 17) | `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar` |
 | Fabric (sans Fabric API) | 1.21.11 | `fabric12111/build/libs/xpack-companion-fabric-1.21.11-<version>.jar` (voir « Fabric 1.21.11 ») |
 | Fabric (sans Fabric API) | 1.21.9 à 1.21.10 | `fabric12110/build/libs/xpack-companion-fabric-1.21.10-<version>.jar` (voir « Fabric 1.21.9 à 1.21.10 ») |
+| Fabric (sans Fabric API) | 1.21.4 | `fabric12104/build/libs/xpack-companion-fabric-1.21.4-<version>.jar` (voir « Fabric 1.21.4 ») |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
 | Forge | 1.19.2 (Java 17) | `forge1192/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
@@ -66,12 +67,13 @@ Un mixin obligatoire dont le point d'injection ne correspond plus fait planter l
 common/    Logique pure Java, sans Minecraft : règles, intégrité, file, API, détection du modpack. Tests JUnit.
            Compilée en Java 21 pour 1.21.1 et en Java 17 pour Forge 1.20.1.
 shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mixins, écrans, toasts.
-           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12110 = 1.21.9-1.21.10 (posée sur mc12111) · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
+           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12104 = 1.21.4 · src/mc12110 = 1.21.9-1.21.10 (posée sur mc12111) · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
            src/mc2601 à mc2604 = Fabric 26.1 à 26.4, posées sur mc12111 (voir « Fabric 26.x »)
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
 fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus bas. Réutilise les sources de fabric/ et shared/src/mc1201.
 fabric12111/ Fabric 1.21.11 : troisième sous-projet Fabric, voir « Fabric 1.21.11 » plus bas. Réutilise fabric/src/main/java et sa propre couche shared/src/mc12111.
 fabric12110/ Fabric 1.21.9 à 1.21.10 : un jar, voir « Fabric 1.21.9 à 1.21.10 » plus bas. Couches shared/src/mc12110, mc12111, main.
+fabric12104/ Fabric 1.21.4 : voir « Fabric 1.21.4 » plus bas. Couches shared/src/mc12104, mc1211, main.
 fabric26/  Fabric 26.1 à 26.4 : projet Gradle à part (Gradle 9.8, Java 25), quatre jars, voir « Fabric 26.x » plus bas.
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
@@ -393,6 +395,20 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 - `ClientPacketListenerMixin` : sans `@Nullable` de jspecify (absent du classpath de 1.21.10).
 
 **Aucune nouvelle donnée envoyée** : code qui envoie inchangé. **Non publié** : pas dans « Publish » ni dans les workflows ; à ajouter après les tests en jeu du propriétaire.
+
+## Fabric 1.21.4 (#28)
+
+**Décision : cinquième sous-projet Fabric `fabric12104/`, dans le build racine.** Jar : `fabric12104/build/libs/xpack-companion-fabric-1.21.4-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.4 <1.21.5`. Sans Fabric API. Mod Menu 13.0.2, Loader 0.18.4, Java 21 (`fabric12104_…` dans `gradle.properties`). Pas de jar pour 1.21.2, 1.21.3 ni 1.21.5 à 1.21.8 pour l'instant.
+
+**Couches** : `["mc12104", "mc1211", "main"]` : la 1.21.4 garde la pile de pose `PoseStack` et le dessin de la 1.21.1 (`main`), mais a déjà le `ToastManager` et l'interface `Toast` « mise à jour / dessin » de la 1.21.11. `shared/src/mc12104` ne contient donc que :
+- `XToast`, `ToastHost`, `ToastComponentAccessor` : copies de `mc12111` (le nom `ToastManager`, `Toast.update/render`).
+- `GameRendererToastsMixin` : comme `mc12111` sans `nextStratum()` (né en 1.21.6).
+- `Compat` : celle de `mc1211` sans `toastTime` (le `ToastHost` appelle directement le gestionnaire) et sans le repère d'icônes hors écran (`applyModelViewMatrix` n'existe plus).
+- `ItemIcons` : la version **inerte** de `mc12111` (le rendu hors écran de `main` ne compile plus : `TextureTarget`, `VertexSorting`).
+- `Versioned` : celle de `main` avec `Minecraft.execute` au lieu de `tell`.
+- `xpack.mixins.json` sans `ClientCommonPacketListenerMixin` (paquet de mode de jeu F3+F4 propre à la 1.21.11 ; en 1.21.4 F3+F4 passe par une commande, déjà surveillée).
+
+**Aucune nouvelle donnée envoyée.** **Non publié** : pas dans « Publish » ni dans les workflows.
 
 ## Fabric 26.x (#29)
 
