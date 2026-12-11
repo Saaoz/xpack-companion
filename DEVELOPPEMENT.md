@@ -154,6 +154,27 @@ Prérequis : Java 21, Node 20+, `xvfb-run`, Mesa, et `pip install nbtlib`.
 
 Le workflow `.github/workflows/runtime-test.yml` ([MC-Runtime-Test](https://github.com/headlesshq/mc-runtime-test) 5.0.0 + HeadlessMC) lance le vrai client avec le jar du mod, pour Fabric 1.21.1, NeoForge 1.21.1 et Forge 1.20.1. Il n'a besoin ni de compte ni de l'API XPack. Le client rejoint un monde solo, puis avec `-Dxpack.smoke.ci=true` le mod accorde `minecraft:story/root` via le serveur intégré et écrit `XPACK SMOKE OK` dans `run/logs/latest.log` quand le mixin le détecte (code dans `SmokeTest`, inactif sans la propriété). Le workflow échoue si le jeu plante ou si cette ligne manque ; les journaux sont publiés en artefact. 1.12.2 et 1.7.10 ne sont pas couverts.
 
+### Test en jeu local sans écran : les 14 jars dans Docker (#49)
+
+Sans minutes GitHub Actions : les jars de `scripts/jars-de-test.sh` sont lancés chacun dans un vrai client sans écran (Xvfb + Mesa en rendu logiciel, JDK 8/17/21/25 Temurin, HeadlessMC 3.0.0-RC5 + MC-Runtime-Test 5.0.0, les mêmes outils que `runtime-test.yml`). Prérequis : Docker Desktop démarré.
+
+```bash
+scripts/jars-de-test.sh                          # fabrique build/test-jars/<sha>/
+scripts/jeu-docker/lancer.sh                     # le dossier build/test-jars/* le plus récent, 2 clients en parallèle
+scripts/jeu-docker/lancer.sh build/test-jars/<sha> --parallele 3 --seulement forge-1.20
+```
+
+`XPACK_DELAI_S` (défaut 600) fixe le délai par version, `XPACK_MEMOIRE` (défaut 6g) la mémoire de chaque client. Le premier lancement construit l'image et télécharge Minecraft, les loaders et MC-Runtime-Test dans le volume Docker `xpack-jeu-cache` ; ensuite rien n'est retéléchargé (`docker volume rm xpack-jeu-cache` pour repartir de zéro ; changer `IMAGE` dans `lancer.sh` pour forcer la reconstruction de l'image). Sortie : `scripts/.sortie/jeu-docker/<sha>/resume.txt` (tableau) et, par version, `console.txt`, `logs/latest.log`, `crash-reports/` (dossier ignoré par git).
+
+Verdicts, jamais plus que ce qui est prouvé :
+
+- **RÉUSSI** : `XPACK SMOKE OK` dans `logs/latest.log` (le client a rejoint un monde et le mod a vu le progrès accordé), sans plantage.
+- **DÉMARRAGE SEUL** : le jar n'a pas de scénario `smoke.ci` (1.12.2, 1.7.10) ; on prouve seulement : monde rejoint, pas de plantage, aucune exception citant xpack. Sur ces versions l'écran de consentement du mod (#40) reste ouvert et MC-Runtime-Test attend sans fin qu'il se ferme : le script arrête le client après 60 s d'attente et le dit dans le tableau (le consentement n'est volontairement pas pré-rempli).
+- **NON GÉRÉ** : MC-Runtime-Test 5.0.0 n'existe pas pour cette version (Fabric 26.4 : sa dernière version est 26.3) ; rien n'est lancé.
+- **ÉCHEC** : plantage, délai dépassé, ligne absente, exception citant xpack. **ERREUR OUTIL** : l'installation du jeu a échoué avant le mod.
+
+Pas couvert : l'interface (toasts, écrans, touches), les mods de quêtes, l'API XPack (hors ligne), les captures, le multijoueur. Ça réduit le test à la main du propriétaire, ça ne le remplace pas pour ces points. Durée : chaque version prend 40 à 90 s ; les 14 jars, 2 en parallèle, durent environ 7 à 8 minutes avec le cache chaud (448 s mesurés). Un premier lancement à froid ajoute la construction de l'image et le téléchargement du jeu et des loaders : compter une dizaine de minutes en tout.
+
 ## Configuration (`config/xpack.json`)
 
 | Clé | Rôle |
