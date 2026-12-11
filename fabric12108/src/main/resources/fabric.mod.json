@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "xpack",
+  "version": "${version}",
+  "name": "XPack Companion",
+  "description": "Suit tes succès de modpacks sur XPack. Mod client optionnel : aucun modpack n'a besoin de le déclarer.",
+  "authors": ["XPack"],
+  "license": "MIT",
+  "contact": {
+    "homepage": "https://xpack.saaoz.fr",
+    "issues": "https://github.com/Saaoz/xpack-companion/issues",
+    "sources": "https://github.com/Saaoz/xpack-companion"
+  },
+  "icon": "assets/xpack/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["net.xpack.companion.fabric.XPackFabric"],
+    "modmenu": ["net.xpack.companion.fabric.XPackModMenu"]
+  },
+  "mixins": ["xpack.mixins.json", "xpack.optional.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": ">=1.21.6 <1.21.9",
+    "java": ">=21"
+  }
+}

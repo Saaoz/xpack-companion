@@ -68,11 +68,11 @@ construit() {
 }
 
 # Build racine : fabric 1.21.1, fabric 1.20.1, fabric 1.21.11, neoforge 1.21.1, forge 1.20.1, forge 1.19.2, forge 1.18.2.
-printf '\n== Build racine (Fabric 1.21.1 / 1.20.1 / 1.21.11 / 1.21.9-1.21.10 / 1.21.4, NeoForge, Forge 1.20.1 / 1.19.2 / 1.18.2)\n'
-for d in fabric fabric1201 fabric12111 fabric12110 fabric12104 neoforge forge forge1192 forge1182; do rm -f "$RACINE/$d"/build/libs/*.jar; done
+printf '\n== Build racine (Fabric 1.21.1 / 1.20.1 / 1.21.11 / 1.21.9-1.21.10 / 1.21.6-1.21.8 / 1.21.4, NeoForge, Forge 1.20.1 / 1.19.2 / 1.18.2)\n'
+for d in fabric fabric1201 fabric12111 fabric12110 fabric12108 fabric12104 neoforge forge forge1192 forge1182; do rm -f "$RACINE/$d"/build/libs/*.jar; done
 if (cd "$RACINE" && ./gradlew build $OFFLINE -q >"$SORTIE/racine.log" 2>&1); then
     ok=1
-    for d in fabric fabric1201 fabric12111 fabric12110 fabric12104 neoforge forge forge1192 forge1182; do
+    for d in fabric fabric1201 fabric12111 fabric12110 fabric12108 fabric12104 neoforge forge forge1192 forge1182; do
         copie "$RACINE/$d" || { echo "  ECHEC : aucun jar dans $d/build/libs"; ok=0; ECHECS=$((ECHECS + 1)); }
     done
     [ "$ok" = 1 ] && { echo "  OK"; rm -f "$SORTIE/racine.log"; }
