@@ -425,9 +425,8 @@ public final class FtbQuests {
 
     /** json5 (commentaires, clés sans guillemets, virgules finales) : nettoyé puis lu par Gson en mode souple. */
     static JsonElement parseJson5(String text) {
-        com.google.gson.stream.JsonReader reader = new com.google.gson.stream.JsonReader(new java.io.StringReader(stripJson5(text)));
-        reader.setLenient(true);
-        return com.google.gson.JsonParser.parseReader(reader);
+        // J8.parseJson : Gson 2.2.4 de la 1.12.2 n'a pas parseReader ; JsonParser.parse lit déjà en mode souple.
+        return J8.parseJson(new java.io.StringReader(stripJson5(text)));
     }
 
     /** `b` par-dessus `a` (langue du joueur par-dessus l'anglais). */
