@@ -1,0 +1,152 @@
+# Tests automatiques en jeu (#49 à #53) : chaque jar du mod est lancé dans un vrai client Minecraft sans écran,
+# dans l'image Docker de scripts/jeu-docker (Xvfb + Mesa, HeadlessMC, MC-Runtime-Test patché, fausse API XPack,
+# mini-modpacks FTB Quests). Scénario complet : progrès, alerte de triche, écran pause, audit des écrans, captures.
+# Same script as on a dev machine: scripts/jars-de-test.sh then scripts/jeu-docker/lancer.sh (see DEVELOPPEMENT.md).
+# Même script qu'en local : scripts/jars-de-test.sh puis scripts/jeu-docker/lancer.sh (voir DEVELOPPEMENT.md).
+# Dépôt public : minutes gratuites. Seulement quand le code du mod ou l'outillage de test change (filtres de chemins).
+# Ajouter une version = une ligne dans la matrice « jouer » (motif = début du nom du jar, avec le tiret final).
+name: Tests en jeu (Docker)
+
+on:
+  pull_request:
+    paths:
+      - "common/**"
+      - "shared/**"
+      - "spec/**"
+      - "fabric*/**"
+      - "forge*/**"
+      - "neoforge/**"
+      - "legacy/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle.properties"
+      - "gradle/**"
+      - "scripts/jars-de-test.sh"
+      - "scripts/jeu-docker/**"
+      - ".github/workflows/jeu-docker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jeu-docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jars:
+    name: Construire les jars de test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # 8 : Forge 1.12.2 ; 17/21 : build racine ; 25 : Forge 1.7.10 (RetroFuturaGradle) et Fabric 26.x. Le dernier = JAVA_HOME.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+            25
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      # Toolchains Gradle (Java 8 de forge1710…) : les JDK de setup-java, sans téléchargement.
+      - name: Déclarer les JDK aux toolchains Gradle
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
+      - name: Construire tous les jars
+        env:
+          XPACK_EN_LIGNE: "1"
+        run: |
+          chmod +x gradlew forge1122/gradlew forge1710/gradlew forge1165/gradlew fabric26/gradlew scripts/*.sh scripts/jeu-docker/*.sh
+          scripts/jars-de-test.sh
+      - name: Ranger les jars
+        run: |
+          mkdir -p jars-de-test
+          cp build/test-jars/*/xpack-companion-*.jar jars-de-test/
+          ls -l jars-de-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars-de-test
+          path: jars-de-test/*.jar
+          if-no-files-found: error
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jars-de-test-journaux
+          path: build/test-jars/*/*.log
+          if-no-files-found: ignore
+
+  jouer:
+    name: ${{ matrix.version }}
+    needs: jars
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+          - fabric-1.20.1
+          - fabric-1.21.1
+          - fabric-1.21.3
+          - fabric-1.21.4
+          - fabric-1.21.5
+          - fabric-1.21.8
+          - fabric-1.21.10
+          - fabric-1.21.11
+          - fabric-26.1.2
+          - fabric-26.2
+          - fabric-26.3
+          # Fabric 26.4 : pas encore de MC-Runtime-Test (#55) ; le script répond NON GÉRÉ, sans échec.
+          - fabric-26.4
+          - neoforge-1.21.1
+          - forge-1.20.1
+          - forge-1.19.2
+          - forge-1.18.2
+          - forge-1.16.5
+          - forge-1.12.2
+          - forge-1.7.10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars-de-test
+          path: build/test-jars/${{ github.sha }}
+      - name: Nom de l'image
+        id: image
+        run: echo "tag=$(sed -n 's/^IMAGE="\([^"]*\)".*/\1/p' scripts/jeu-docker/lancer.sh)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      # Image en cache GitHub : JDK et HeadlessMC ne se retéléchargent que si le Dockerfile change.
+      - uses: docker/build-push-action@v6
+        with:
+          context: scripts/jeu-docker
+          tags: ${{ steps.image.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=jeu-docker
+          cache-to: type=gha,scope=jeu-docker,mode=max
+      - name: Lancer le client sans écran
+        env:
+          XPACK_MEMOIRE: 8g
+        run: |
+          chmod +x scripts/jeu-docker/*.sh
+          scripts/jeu-docker/lancer.sh "build/test-jars/${{ github.sha }}" --parallele 1 --seulement "${{ matrix.version }}-"
+      - name: Résumé
+        if: always()
+        run: |
+          f=$(ls scripts/.sortie/jeu-docker/*/resume.txt 2>/dev/null | head -1)
+          [ -n "$f" ] && { echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jeu-${{ matrix.version }}
+          path: |
+            scripts/.sortie/jeu-docker/*/resume.txt
+            scripts/.sortie/jeu-docker/*/galerie.html
+            scripts/.sortie/jeu-docker/*/*/logs/
+            scripts/.sortie/jeu-docker/*/*/crash-reports/
+            scripts/.sortie/jeu-docker/*/*/captures/
+            scripts/.sortie/jeu-docker/*/*/*.txt
+            scripts/.sortie/jeu-docker/*/*/*.log
+            scripts/.sortie/jeu-docker/*/*/api-recue.jsonl
+          if-no-files-found: ignore

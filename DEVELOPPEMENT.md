@@ -10,6 +10,12 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 |---|---|---|
 | Fabric (sans Fabric API) | 1.21.1 | `fabric/build/libs/xpack-companion-fabric-1.21.1-<version>.jar` |
 | Fabric (sans Fabric API) | 1.20 et 1.20.1 (Java 17) | `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar` |
+| Fabric (sans Fabric API) | 1.21.11 | `fabric12111/build/libs/xpack-companion-fabric-1.21.11-<version>.jar` (voir « Fabric 1.21.11 ») |
+| Fabric (sans Fabric API) | 1.21.9 à 1.21.10 | `fabric12110/build/libs/xpack-companion-fabric-1.21.10-<version>.jar` (voir « Fabric 1.21.9 à 1.21.10 ») |
+| Fabric (sans Fabric API) | 1.21.4 | `fabric12104/build/libs/xpack-companion-fabric-1.21.4-<version>.jar` (voir « Fabric 1.21.4 ») |
+| Fabric (sans Fabric API) | 1.21.5 | `fabric12105/build/libs/xpack-companion-fabric-1.21.5-<version>.jar` (voir « Fabric 1.21.5 ») |
+| Fabric (sans Fabric API) | 1.21.2 à 1.21.3 | `fabric12103/build/libs/xpack-companion-fabric-1.21.3-<version>.jar` (un seul jar, voir « Fabric 1.21.2 à 1.21.3 ») |
+| Fabric (sans Fabric API) | 1.21.6 à 1.21.8 | `fabric12108/build/libs/xpack-companion-fabric-1.21.8-<version>.jar` (un seul jar, voir « Fabric 1.21.6 à 1.21.8 ») |
 | NeoForge | 1.21.1 | `neoforge/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
 | Forge | 1.19.2 (Java 17) | `forge1192/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
@@ -64,9 +70,17 @@ Un mixin obligatoire dont le point d'injection ne correspond plus fait planter l
 common/    Logique pure Java, sans Minecraft : règles, intégrité, file, API, détection du modpack. Tests JUnit.
            Compilée en Java 21 pour 1.21.1 et en Java 17 pour Forge 1.20.1.
 shared/    Code Minecraft vanilla (noms Mojang) commun à tous les loaders : mixins, écrans, toasts.
-           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 (dont Compat.java : les quelques appels qui changent)
+           src/main = commun · src/mc1211 = 1.21.1 · src/mc1201 = 1.20.1 · src/mc12104 = 1.21.4 · src/mc12105 = 1.21.5 (posée sur mc12104) · (1.21.2-1.21.3 réutilisent mc12104) src/mc12106 = 1.21.6-1.21.8 (posée sur mc12110) · src/mc12110 = 1.21.9-1.21.10 (posée sur mc12111) · src/mc12111 = 1.21.11 (dont Compat.java : les quelques appels qui changent)
+           src/mc2601 à mc2604 = Fabric 26.1 à 26.4, posées sur mc12111 (voir « Fabric 26.x »)
 fabric/    Point d'entrée Fabric (+ run « smoke » pour le test de bout en bout).
 fabric1201/ Fabric 1.20.1 : second sous-projet, voir « Fabric 1.20.1 » plus bas. Réutilise les sources de fabric/ et shared/src/mc1201.
+fabric12111/ Fabric 1.21.11 : troisième sous-projet Fabric, voir « Fabric 1.21.11 » plus bas. Réutilise fabric/src/main/java et sa propre couche shared/src/mc12111.
+fabric12110/ Fabric 1.21.9 à 1.21.10 : un jar, voir « Fabric 1.21.9 à 1.21.10 » plus bas. Couches shared/src/mc12110, mc12111, main.
+fabric12104/ Fabric 1.21.4 : voir « Fabric 1.21.4 » plus bas. Couches shared/src/mc12104, mc1211, main.
+fabric12105/ Fabric 1.21.5 : voir « Fabric 1.21.5 » plus bas. Couches shared/src/mc12105, mc12104, mc1211, main.
+fabric12103/ Fabric 1.21.2 à 1.21.3 : un jar, voir « Fabric 1.21.2 à 1.21.3 » plus bas. Couches shared/src/mc12104, mc1211, main (aucune couche propre).
+fabric12108/ Fabric 1.21.6 à 1.21.8 : un jar, voir « Fabric 1.21.6 à 1.21.8 » plus bas. Couches shared/src/mc12106, mc12110, mc12111, main.
+fabric26/  Fabric 26.1 à 26.4 : projet Gradle à part (Gradle 9.8, Java 25), quatre jars, voir « Fabric 26.x » plus bas.
 neoforge/  Point d'entrée NeoForge.
 forge/     Point d'entrée Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins).
 forge1192/ Point d'entrée Forge 1.19.2 (même outil). Son code Minecraft propre est dans shared/src/mc1192 (voir « Portages Forge »).
@@ -88,10 +102,12 @@ Les règles anti-triche viennent de `spec/integrity-rules.json`, le même fichie
 ./gradlew :forge:build          # jar Forge 1.20.1 seul (Windows : .\gradlew.bat :forge:build)
 ./gradlew :forge1192:build      # jar Forge 1.19.2 seul (aussi construit par ./gradlew build)
 ./gradlew :forge1182:build      # jar Forge 1.18.2 (et 1.18.1) seul
+./gradlew :fabric12111:build     # jar Fabric 1.21.11 seul (aussi construit par ./gradlew build)
 cd forge1165 && ./gradlew build   # jar Forge 1.16.5 (projet à part, pas construit par ./gradlew build)
+cd fabric26 && ./gradlew build -Pfabric26_minecraft_version=26.4   # un jar Fabric 26.x (JDK 25 ; aussi 26.1.2, 26.2, 26.3)
 ```
 
-> **Attention : `./gradlew build` ne construit pas 1.16.5, 1.12.2 ni 1.7.10.** `forge1165/`, `forge1122/` et `forge1710/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun de ces dossiers. Le plus simple : `scripts/jars-de-test.sh` (voir « Jars de test »).
+> **Attention : `./gradlew build` ne construit pas 1.16.5, 1.12.2, 1.7.10 ni Fabric 26.x.** `forge1165/`, `forge1122/`, `forge1710/` et `fabric26/` sont des projets Gradle à part (sections plus bas) : sans les reconstruire, leurs jars locaux restent ceux de la version précédente (#209). Pour tester une version, prendre les 5 jars du workflow « Publish » (artefacts) ou de la release GitHub, ou lancer `./gradlew build` dans chacun de ces dossiers. Le plus simple : `scripts/jars-de-test.sh` (voir « Jars de test »).
 
 ### Série de tests locale
 
@@ -105,7 +121,7 @@ scripts/test-local.sh --jeu-seul # uniquement la partie en jeu
 
 Sous Windows, la lancer depuis Git Bash.
 
-La passe rapide cherche les **erreurs** avant qu'elles n'arrivent en jeu : marqueurs de fusion oubliés, clés de langue absentes d'une des deux langues ou citées par le code sans traduction (le bouton afficherait `xpack.settings.x` au lieu de son libellé), classes de mixin citées par un `mixins.json` mais inexistantes (le jeu ne démarre pas), tests unitaires du cœur, puis compilation de toutes les cibles (dont Forge 1.16.5, garde-fou du code partagé en Java 8). Les portages 1.12.2 et 1.7.10 sont ignorés avec un avertissement si les JDK qu'ils exigent (8 et 25) sont absents de la machine.
+La passe rapide cherche les **erreurs** avant qu'elles n'arrivent en jeu : marqueurs de fusion oubliés, clés de langue absentes d'une des deux langues ou citées par le code sans traduction (le bouton afficherait `xpack.settings.x` au lieu de son libellé), classes de mixin citées par un `mixins.json` mais inexistantes (le jeu ne démarre pas), tests unitaires du cœur, puis compilation de toutes les cibles (dont Forge 1.16.5, garde-fou du code partagé en Java 8). Les portages 1.12.2, 1.7.10 et Fabric 26.x sont ignorés avec un avertissement si les JDK qu'ils exigent (8 et 25) sont absents de la machine.
 
 La passe `--jeu` lance `:fabric:runSmoke` et surveille le journal :
 
@@ -126,7 +142,7 @@ Le premier lancement a besoin du réseau (le jeu télécharge ses ressources). T
 scripts/jars-de-test.sh
 ```
 
-Il lance `./gradlew build` à la racine (Fabric 1.21.1 et 1.20.1, NeoForge 1.21.1, Forge 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8) et `forge1710` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
+Il lance `./gradlew build` à la racine (Fabric 1.21.1 et 1.20.1, NeoForge 1.21.1, Forge 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8), `forge1710` (JDK 25) et les quatre jars de `fabric26` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
 
 Le commit est écrit dans chaque jar au build (`gradle/build-info.gradle`, appliqué par chaque loader : ressource `xpack/build-info.properties`, y compris en 1.12.2 et 1.7.10) et `/xpack diagnostic` l'affiche (« Commit : … ») et l'écrit dans le résumé du dossier produit. Le testeur compare avec le commit demandé. Un build sans git (archive) n'échoue pas : le commit vaut « inconnu ».
 
@@ -146,7 +162,47 @@ Prérequis : Java 21, Node 20+, `xvfb-run`, Mesa, et `pip install nbtlib`.
 
 ### Test en jeu en CI (sans écran, hors ligne)
 
-Le workflow `.github/workflows/runtime-test.yml` ([MC-Runtime-Test](https://github.com/headlesshq/mc-runtime-test) 5.0.0 + HeadlessMC) lance le vrai client avec le jar du mod, pour Fabric 1.21.1, NeoForge 1.21.1 et Forge 1.20.1. Il n'a besoin ni de compte ni de l'API XPack. Le client rejoint un monde solo, puis avec `-Dxpack.smoke.ci=true` le mod accorde `minecraft:story/root` via le serveur intégré et écrit `XPACK SMOKE OK` dans `run/logs/latest.log` quand le mixin le détecte (code dans `SmokeTest`, inactif sans la propriété). Le workflow échoue si le jeu plante ou si cette ligne manque ; les journaux sont publiés en artefact. 1.12.2 et 1.7.10 ne sont pas couverts.
+Le workflow `.github/workflows/runtime-test.yml` ([MC-Runtime-Test](https://github.com/headlesshq/mc-runtime-test) 5.0.0 + HeadlessMC) lance le vrai client avec le jar du mod, pour Fabric 1.21.1, NeoForge 1.21.1 et Forge 1.20.1. Il n'a besoin ni de compte ni de l'API XPack. Le client rejoint un monde solo, puis avec `-Dxpack.smoke.ci=true` le mod accorde `minecraft:story/root` via le serveur intégré et écrit `XPACK SMOKE OK` dans `run/logs/latest.log` quand le mixin le détecte (code dans `SmokeTest`, inactif sans la propriété). Le workflow échoue si le jeu plante ou si cette ligne manque ; les journaux sont publiés en artefact. Le scénario complet, sur toutes les versions dont 1.12.2 et 1.7.10, tourne dans le workflow `jeu-docker.yml` (tests Docker, voir plus bas).
+
+### Test en jeu local sans écran : les 19 jars dans Docker (#49)
+
+Sans minutes GitHub Actions : les jars de `scripts/jars-de-test.sh` sont lancés chacun dans un vrai client sans écran (Xvfb + Mesa en rendu logiciel, JDK 8/17/21/25 Temurin, HeadlessMC 3.0.0-RC5 + MC-Runtime-Test 5.0.0, les mêmes outils que `runtime-test.yml`). Prérequis : Docker Desktop démarré.
+
+**Sur GitHub (dépôt public, minutes gratuites) : `.github/workflows/jeu-docker.yml`.** Les mêmes scripts tournent sur chaque PR qui touche le code du mod ou cet outillage (filtres de chemins), et à la main (`workflow_dispatch`) : un job construit les 19 jars avec `scripts/jars-de-test.sh` (JDK 8, 17, 21 et 25 de `setup-java`, que `trouve_jdk` lit dans `JAVA_HOME_<version>_X64`), puis un job par version lance `lancer.sh --seulement <loader>-<mc>-` (image Docker en cache GitHub). Chaque job publie son `resume.txt` dans le résumé du run et ses journaux, captures et `api-recue.jsonl` en artefact `jeu-<version>`. Fabric 26.4 répond « NON GÉRÉ » sans échec (#55). Ajouter une version : une ligne dans la matrice `jouer`.
+
+```bash
+scripts/jars-de-test.sh                          # fabrique build/test-jars/<sha>/
+scripts/jeu-docker/lancer.sh                     # le dossier build/test-jars/* le plus récent, 2 clients en parallèle
+scripts/jeu-docker/lancer.sh build/test-jars/<sha> --parallele 3 --seulement forge-1.20
+```
+
+`XPACK_DELAI_S` (défaut 600) fixe le délai par version, `XPACK_MEMOIRE` (défaut 6g) la mémoire de chaque client. Le premier lancement construit l'image et télécharge Minecraft, les loaders et MC-Runtime-Test dans le volume Docker `xpack-jeu-cache` ; ensuite rien n'est retéléchargé (`docker volume rm xpack-jeu-cache` pour repartir de zéro ; changer `IMAGE` dans `lancer.sh` pour forcer la reconstruction de l'image). Sortie : `scripts/.sortie/jeu-docker/<sha>/resume.txt` (tableau), `galerie.html` (voir plus bas) et, par version, `console.txt`, `logs/latest.log`, `crash-reports/`, `captures/`, `api-recue.jsonl` (dossier ignoré par git).
+
+Verdicts, jamais plus que ce qui est prouvé :
+
+- **RÉUSSI** (jar avec le scénario complet, #51) : toutes les étapes `[SMOKE]` jouées sans aucune ligne `[SMOKE] FAIL`, jusqu'à `[SMOKE] quitting`, et `XPACK SMOKE OK`. Depuis #52 le verdict exige aussi : monde suivi (`in world, status=COUNTED`), écran d'alerte de triche affiché (`[SMOKE] warning screen shown`) et ce que la fausse API a reçu (session ouverte, événement `integrity` avec `detail: "/give"` sans arguments, progrès hors instantané). Une vérification absente = **ÉCHEC** avec sa raison (« monde non suivi », « fausse API : … »), jamais RÉUSSI.
+- **RÉUSSI** : `XPACK SMOKE OK` dans `logs/latest.log` (le client a rejoint un monde et le mod a vu le progrès accordé), sans plantage. Jars plus anciens, sans scénario complet.
+- **DÉMARRAGE SEUL** : le jar n'a pas de scénario `smoke.ci` (aucune version actuellement : 1.12.2 et 1.7.10 ont le leur) ; on prouve seulement : monde rejoint, pas de plantage, aucune exception citant xpack. Le consentement et le compte étant pré-remplis (voir plus bas), le mod n'ouvre plus d'écran de consentement : le client quitte seul. Le détail note si la fausse API a vu une session s'ouvrir (le mod 1.12.2/1.7.10 envoie bien session, catalogue et événements). Si un écran du mod restait ouvert, le script arrêterait le client après 60 s d'attente et le dirait dans le tableau.
+- **NON GÉRÉ** : MC-Runtime-Test 5.0.0 n'existe pas pour cette version (Fabric 26.4 : sa dernière version est 26.3) ; rien n'est lancé.
+- **ÉCHEC** : plantage, délai dépassé, ligne absente, exception citant xpack. **ERREUR OUTIL** : l'installation du jeu a échoué avant le mod.
+
+**Scénario complet sur les jars de release (#51, décision du propriétaire du 11/12/2026).** `SmokeTest` joue, dans le monde créé par MC-Runtime-Test : progrès accordés et détectés, commande de triche et alerte (seulement dans un monde suivi par un compte lié), écran pause et badge (capture `captures/xpack-badge.png`), audit des écrans réglages, support, équipe et speedrun (libellés traduits, tailles, positions, boutons à valeurs pressés). Il ne s'active que si `-Dxpack.smoke.ci=true` **et** l'API du mod est réglée sur `http://localhost:8787` (`entree.sh` écrit `config/xpack.json`) : rien ne peut partir vers l'API en ligne ni compter dans les classements. Il n'accepte jamais le consentement lui-même : la réponse est déjà rangée dans le dossier XPack du conteneur (voir « Fausse API et compte lié » ci-dessous). MC-Runtime-Test quitte le jeu 100 ticks après l'arrivée dans le monde : `entree.sh` recompile sa classe `McRuntimeTest` (MIT, commit fixé, copie jamais redistribuée) pour que `tickHook()` rende la main tant que la propriété `xpack.mcrt.hold` vaut `true` ; le scénario la pose en entrant dans le monde et la retire en quittant.
+
+**Fausse API et compte lié (#52).** `scripts/jeu-docker/fausse-api/serveur.js` (Node du conteneur, aucune dépendance npm, rien de secret) écoute sur `127.0.0.1:8787` DANS le conteneur, lancée par `entree.sh` avant le client (le dossier est monté en lecture seule, pas dans l'image). Elle répond juste ce que le mod demande (`/v1/health`, `/v1/link/*`, `/v1/sessions` et ses `events`, `catalog`, `icon-gaps`, `icons`, `/v1/support/reports`, `/v1/presence`, `/v1/teams/*`, `/v1/speedrun/categories`) : une session s'ouvre, un monde qui reçoit un événement `integrity` passe à `signale`, tout jeton non vide est accepté. Chaque requête (méthode, chemin, corps JSON, jeton présent oui/non, statut) est écrite dans `<version>/api-recue.jsonl` ; le jeton lui-même n'est jamais écrit. `fausse-api/verifier.js` relit ce journal à la fin de chaque lancement (résultat : `sortie-conteneur/verification-api.txt`) et le verdict de `lancer.sh` s'appuie dessus.
+
+Pour qu'un monde solo soit suivi, `entree.sh` écrit aussi, **hors de l'instance** (là où `Credentials.defaultLocation()` le cherche sous Linux : `~/.config/xpack/credentials.json` du conteneur), l'état d'un joueur qui a déjà dit oui sur ce PC (décision du propriétaire du 11/12/2026) : `consent: true` et un jeton factice pour `http://localhost:8787` et le joueur hors ligne de HeadlessMC (pseudo `Offline`, UUID `22689332a7fd41919600b0fe1135ee34`, identiques dans toutes les versions). Le mod n'est pas modifié pour cela : aucune garde (`runsFromClassesDirectory`, `isAllowedApi`, consentement) n'est contournée, l'API reste limitée à `localhost:8787`. Cas forcés pour des scénarios à venir, par `XPACK_FAUSSE_API_CAS` (noms séparés par des virgules) : `support_429_retry` (`429 { error: "too_many_reports", retryAfter: 3600 }`), `support_429_sans_retry` (même 429 sans `retryAfter`), `link_start_vide` (`200 {}` sur `/v1/link/start`). Ils ne sont encore exercés par aucun scénario de `SmokeTest` : le serveur est prêt, pas le test.
+
+**1.12.2 et 1.7.10 : scénario complet aussi (#53).** `SmokeTest1122` et `SmokeTest1710` (dans `forge1122/` et `forge1710/`) rejouent le même scénario que `SmokeTest`, avec la même garde (`-Dxpack.smoke.ci=true`, API locale `http://localhost:8787`, dossier de classes). Le consentement est refusé par `LegacyUi.askConsent` dans ce mode (le compte est pré-rempli) ; en 1.12.2 la commande de triche est postée par l'événement de chat Forge ; en 1.7.10 elle est jouée avec le nom du joueur au lieu de `@s`. Ils vérifient l'alerte, le progrès détecté, le badge du menu pause et les écrans réglages, support et équipe (chevauchements compris). Captures aux mêmes noms que le `SmokeTest` moderne pour la galerie (`ScreenShotHelper`, alerte, badge, réglages, support, équipe ; pas d'écran speedrun dans ces ports).
+
+**Galerie.** `galerie.html` (dans le dossier du lancement) : une ligne par version, une colonne par capture (`xpack-alerte-triche`, `xpack-badge`, `xpack-ecran-settings`, `-support`, `-team`, `-speedrun`), liens relatifs vers `<version>/captures/*.png`, sans ressource externe : elle s'ouvre hors ligne, à côté de ses dossiers. Elle sert à juger le rendu (texte net, pas de `%s` ni de clé brute, rien hors de l'écran) en quelques minutes, mais c'est un œil humain qui juge : l'audit automatique des libellés reste celui de `SmokeTest`. La capture `xpack-consent.png` n'existe que dans `runSmoke` (l'écran de consentement n'apparaît plus ici, il est déjà répondu).
+
+**Mini-modpacks de test avec mods de quêtes (#50).** Pour chaque version qui a un manifeste `scripts/jeu-docker/packs/<loader>-<mc>.json`, `entree.sh` n'installe pas que le mod : il y ajoute FTB Quests et ses dépendances (FTB Library, FTB Teams, Architectury, Fabric API selon le loader), un `modrinth.index.json` (nom « XPack Test Pack », version 1.0.0, comme un `.mrpack` décompressé : `ModpackDetector` y voit un vrai modpack) et le petit livre de quêtes `packs/livres/ftbquests-1.21/` (ou `-1.20/`, format des anciennes versions) copié dans `config/ftbquests/quests/` : 3 quêtes d'objet (terre, pierre taillée, lingot de netherite). Rien de tiers n'est commité : chaque mod est téléchargé au lancement, version fixée, **SHA-256 vérifié** (un écart = `ERREUR OUTIL`, jamais de repli), puis gardé dans le volume (`/cache/packs`). Manifeste : `fichier`, `url`, `sha256` par mod. **FTB Quests n'est pas sur Modrinth** : ses jars viennent de `maven.ftb.dev` (publique, sans clé, avec `.sha256` publié) ; Architectury et Fabric API viennent de l'API publique `api.modrinth.com/v2` (SHA-512 de Modrinth vérifié à la génération). Pour changer une version, mettre à jour `url` et `sha256` à la main (somme : `curl -s <url> | sha256sum`).
+
+Manifestes présents (tous passés RÉUSSI le 11/12/2026) : Fabric 1.21.1, NeoForge 1.21.1, Fabric 1.21.11 (livre `ftbquests-1.21.11` : FTB Quests 2111 exige tous les champs de `data.snbt` et `default_quest_shape` par chapitre), Forge 1.20.1, Fabric 1.20.1, Forge 1.19.2 (FTB Quests 1902 exige Item Filters, pris sur Modrinth), Fabric 26.1.2 (livre `ftbquests-26` en `.json5`, #56), Forge 1.18.2 et Forge 1.16.5 (ajoutés le 11/12/2026, livre `ftbquests-1.20`). Item Filters 1802 et 1605, obligatoire pour FTB Quests sur ces deux versions, n'est ni sur Modrinth ni sur un maven public : il vient du CDN public de CurseForge (`mediafilez.forgecdn.net`, sans clé, numéro de fichier fixé, SHA-256 vérifié comme les autres). **Pas de manifeste** (le mod est lancé seul, et le verdict le dit) : les autres Fabric 1.21.x et 26.x (même code de lecture que leurs voisines couvertes). **BetterQuesting (1.12.2 et 1.7.10)** : BetterQuesting et Standard Expansion (CDN de CurseForge, comme Item Filters), livre `packs/livres/betterquesting/DefaultQuests.json` copié dans `config/betterquesting/` (champ `livreCible` du manifeste) et repris par BetterQuesting dans le nouveau monde : quêtes 11 (terre), 12 (pierre taillée), 13 (étoile du Nether, jamais faite). `SmokeTest1122` et `SmokeTest1710` donnent les deux objets, la pause sauvegarde le monde (`QuestProgress.json`), puis le scénario attend que le mod ait vu les deux quêtes avant l'audit. RÉUSSI le 11/12/2026 sur les deux versions. Le scénario attend que le mod ait vu les deux quêtes avant d'auditer les réglages (l'audit coupe l'envoi : une quête lue après partirait marquée `duringPause`) ; `verifier.js` refuse une quête terminée marquée `duringPause`.
+
+Scénario (jar de release gardé uniquement, `-Dxpack.smoke.quests=true` posé par `entree.sh` quand le livre est installé) : après l'étape de progrès, `SmokeTest` fait donner par le **serveur intégré** `give @a dirt` et `cobblestone` (aucune commande client, aucun consentement accepté), attend 8 s, lance `save-all flush` (FTB Quests écrit alors `<monde>/ftbquests/<équipe>.snbt`), puis attend l'envoi. Le mod lit le livre et la progression comme dans un vrai modpack. `verifier.js … quetes` contrôle ce que la fausse API a reçu : modpack nommé « XPack Test Pack » 1.0.0 à l'ouverture de session, catalogue de quêtes envoyé et accepté avec les 3 titres, événements `advancement` des quêtes terre et pierre taillée, **aucun** pour la quête netherite. Une vérification absente (mod non installé, livre absent, étape non jouée, fichier de vérification manquant) est un `ÉCHEC`, jamais un `RÉUSSI`.
+
+Pas couvert : les toasts de succès (la fausse API ne renvoie jamais `unlocked`), les touches, l'envoi vérifié des événements `tracking_paused`, `duringPause` et `via: "pause"` ni les réponses 429 (cas prévus, scénarios à écrire), la liaison de compte elle-même (le compte est pré-rempli), le multijoueur. Ça réduit le test à la main du propriétaire, ça ne le remplace pas pour ces points. Durée : chaque version prend 40 à 90 s ; les 14 jars, 2 en parallèle, durent environ 7 à 8 minutes avec le cache chaud (448 s mesurés). Un premier lancement à froid ajoute la construction de l'image et le téléchargement du jeu et des loaders : compter une dizaine de minutes en tout.
 
 ## Configuration (`config/xpack.json`)
 
@@ -301,3 +357,145 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 - Jar : `fabric1201/build/libs/xpack-companion-fabric-1.20.1-<version>.jar`. Mod Menu 7.2.2 (`fabric1201_modmenu_version`) ; sans Fabric API.
 - `fabric.mod.json` déclare `minecraft >=1.20 <1.20.2` (1.20 et 1.20.1 : correctif sans changement de code ni de mappings des cibles de mixin), `java >=17`.
 - Non vérifié en jeu (client 1.20 et 1.20.1, écran titre, monde, Mod Menu, toasts, bouton du menu pause) : à faire par le propriétaire.
+
+## Fabric 1.21.11 (#28)
+
+**Décision : troisième sous-projet Fabric `fabric12111/`, dans le build racine** (`settings.gradle`, `./gradlew build`), avec une couche de code Minecraft propre `shared/src/mc12111`. Jar : `fabric12111/build/libs/xpack-companion-fabric-1.21.11-<version>.jar`, sans Fabric API. Pas de NeoForge 1.21.11 ni de 1.21.2–1.21.10 pour l'instant.
+
+**Outils** (versions dans le `gradle.properties` racine, `fabric12111_…`) :
+- **Fabric Loom 1.13.6** (monté depuis 1.11.8 pour tout le build racine, pas de projet à part). Raison : Mod Menu 17 (le seul pour la 1.21.11, `>=1.21.11 <26`) est compilé avec Loom 1.13.6, et Loom refuse de remapper un mod construit par un Loom plus récent que lui. La montée n'a rien cassé dans `fabric`, `fabric1201`, `neoforge`, `forge`, `forge1192`, `forge1182` ni `forge1165` (qui a son propre Loom). Un seul changement de configuration : depuis Loom 1.13 le processeur d'annotations Mixin n'est plus actif par défaut, donc `loom { mixin { useLegacyMixinAp = true } }` dans `fabric`, `fabric1201` et `fabric12111` (sinon plus de refmap : `xpack.refmap.json` vérifié présent dans les trois jars).
+- Fabric Loader **0.18.4** à la compilation, `>=0.18.1` exigé par le jar (minimum de Fabric pour la 1.21.11) ; Mod Menu **17.0.1** (facultatif à l'exécution) ; Gradle 8.14.3 (celui du wrapper) ; Java 21 (compilation et lancement).
+- `fabric.mod.json` : `minecraft >=1.21.11 <1.21.12`, `java >=21`. La plage n'est pas élargie à 1.21.9 et 1.21.10 : le jeu y est différent (Mod Menu 16 et Loader 0.17 sur ces versions) et rien n'a été compilé contre elles.
+
+**Couches** : `fabric12111/build.gradle` compile `fabric/src/main/java` (entrée Fabric et Mod Menu, inchangées), `common`, `shared/src/main` et `shared/src/mc12111`, avec le remplacement par chemin des couches Forge (liste `couches = ["mc12111", "main"]`). `mc1211` (1.21.1) n'est pas dans la liste : ses trois fichiers (`Compat`, `ClientAdvancementsMixin`, `ClientPacketListenerMixin`) sont tous remplacés. Seuls `fabric.mod.json` et les deux `*.mixins.json` (niveau Java 21, un mixin de plus dans l'obligatoire) sont propres au projet.
+
+**Contenu de `shared/src/mc12111`** (seulement ce qui diffère de `main`) :
+- `Gfx` : `GuiGraphics.pose()` est une `Matrix3x2fStack` (2D : `pushMatrix`/`translate(x, y)`, le `z` est ignoré, l'ordre de dessin fait l'empilement) ; **un texte sans canal alpha est invisible depuis la 1.21.6** (avant, le jeu le rendait opaque) : `Gfx` ajoute l'alpha comme le faisait le jeu ; `label` passe par le collecteur de texte (`MultiLineLabel.visitLines`).
+- `XScreen` : `keyPressed(KeyEvent)` (voir `keyDown` plus bas) ; le fond est dessiné par le jeu avant `render`, `Compat.background` ne fait rien.
+- `XToast` et `ToastHost` : `Toast` est coupé en `update` (visibilité voulue) et `render(GuiGraphics, Font, long)` ; nos toasts décident de leur durée en dessinant, la visibilité demandée est celle du dernier dessin. `ToastComponent` devient `ToastManager`.
+- `Widgets` : `MultiLineEditBox.Builder`, `CycleButton.builder(affichage, valeur de départ)`, clic = `MouseButtonEvent`.
+- `Game` : `Identifier` à la place de `ResourceLocation`, `LevelLoadingScreen` (écran de chargement du terrain), `Screenshot.grab(…, échelle, …)`.
+- `Compat` : `Identifier`, plus de repère d'objet hors écran.
+- `Versioned` : événements de clic et de survol en `record` (`ClickEvent.RunCommand`, `HoverEvent.ShowText`…), `SharedConstants.getCurrentVersion().name()`, `ResourceKey.identifier()`, `GameProfile` en `record`, permissions par `PermissionSet` (`Permissions.COMMANDS_GAMEMASTER`, le niveau 2 d'avant), `Window.handle()`, `Minecraft.schedule` à la place de `tell`.
+- `ItemIcons` : **ne fait rien** (voir « Non porté »).
+- Mixins remplacés : `ClientAdvancementsMixin` (`Identifier`), `ClientPacketListenerMixin` (`sendUnsignedCommand` n'existe plus : `sendUnattendedCommand(String, Screen)`, utilisé par les liens cliquables du chat, y compris `/xpack support`), `GameRendererToastsMixin` (cible `ToastManager.render`, `nextStratum()` avant nos toasts et le chrono), `ToastComponentAccessor` (cible `ToastManager`).
+- **Mixin ajouté : `ClientCommonPacketListenerMixin` (obligatoire)**. En 1.21.11, F3+F4 et F3+N n'envoient plus `/gamemode …` mais directement `ServerboundChangeGameModePacket` : sans ce mixin, l'alerte anti-triche « commande de triche » ne se déclencherait plus pour ces deux raccourcis. Le paquet est présenté à l'anti-triche comme la commande `gamemode <mode>` qu'il remplace, avec la même alerte, et repart à la confirmation.
+
+**Ajouts à `shared/src/main`** (même comportement qu'avant pour les autres versions, vérifié par `./gradlew build` et `forge1165` en `--release 8`) :
+- `Versioned` (nouvelle charnière, remplacée seulement par `mc12111`, aucune autre couche n'a besoin d'en avoir une) : les appels de `XPackClient`, `SpeedrunClient`, `MinecraftUi`, `XPackCommands` qui ne s'écrivent plus pareil, extraits tels quels.
+- `ToastHost` (nouvelle charnière) : enveloppe `ToastComponent` pour que `XToast`, `XPackToasts` et les trois toasts ne nomment plus ce type ; `XToast` de `mc1192` et `GameRendererToastsMixin` (main et `mc1192`) appellent `new ToastHost(toasts)`.
+- `XScreen` (main, `mc1192`, `mc1182`, `mc1165`) : crochet `keyDown(keyCode, scanCode, modifiers)` ; `SpeedrunScreen` le redéfinit à la place de `keyPressed`, dont la signature a changé en 1.21.9.
+- `XPackClient` : deux variables de type `ResourceLocation` deviennent `Object` (elles ne servent qu'à `toString()`).
+
+**Non porté, à décider** : le rendu des icônes d'objets de mods (#189, `ItemIcons`). Depuis la 1.21.6 l'interface se dessine en deux temps (état de rendu puis `GuiRenderer`, qui ne cible que la cible principale) : l'ancien rendu dans une image n'a plus d'équivalent simple. Le client 1.21.11 ne répond donc à aucune demande d'icône ; le serveur garde celles qu'il lit dans les fichiers du modpack, les autres restent le losange du site. Rien n'est envoyé en plus : c'est seulement une réponse de moins.
+
+**Aucune nouvelle donnée envoyée** : tout le code qui envoie (`common/`, `XPackClient`) est commun et inchangé.
+
+**CI** : `fabric12111` est exclu de « Build » et de « Runtime test » (`-x :fabric12111:build`) et construit/lancé par `portages-forge.yml` (chemin `fabric12111/**`, lignes dans les deux matrices, scénario `XPACK SMOKE OK` avec MC-Runtime-Test 5.0.0, qui a un jar 1.21.11 Fabric). **Pas dans « Publish »** : à ajouter quand le propriétaire l'aura testé en jeu.
+
+**Non vérifié en jeu** (compilé, jar construit, refmap généré avec toutes les cibles de mixin résolues ; jamais lancé) : démarrage et écran titre, monde solo et multijoueur, Mod Menu, bouton ⚙ et badge du menu pause, écrans (réglages, support, équipe, speedrun, alertes), saisie multiligne du support, boutons à valeurs, couleur et netteté du texte, toasts (haut à droite via la file du jeu, autres coins, empilement avec les toasts du jeu), chrono du speedrun et sa touche de capture, `/xpack …` tapé ou cliqué dans le chat, alerte anti-triche sur `/give` tapé, cliqué et sur F3+F4 / F3+N, progrès et statistiques en temps réel, catalogue des progrès, détection du modpack.
+
+## Fabric 1.21.9 à 1.21.10 (#28)
+
+**Décision : quatrième sous-projet Fabric `fabric12110/`, dans le build racine, un seul jar pour 1.21.9 et 1.21.10.** Jar : `fabric12110/build/libs/xpack-companion-fabric-1.21.10-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.9 <1.21.11`. Sans Fabric API. Outils : Loom et Loader du build racine (0.18.4), Mod Menu 16.0.1, Java 21 (`fabric12110_…` dans `gradle.properties`).
+
+**Un jar pour deux versions** : le sous-projet compile sans erreur contre 1.21.10 **et** contre 1.21.9 (`-Pfabric12110_minecraft_version=1.21.9`) avec les mêmes sources, y compris toutes les cibles de mixin. Il n'y a pas de test en jeu automatique pour la 1.21.9 (le test Docker tourne en 1.21.10).
+
+**Couches** : `["mc12110", "mc12111", "main"]`. La 1.21.9 a apporté les événements de saisie (`MouseButtonEvent`, `KeyEvent`), la pile 2D `Matrix3x2fStack` et l'interface « extraite » : tout ce que la couche `mc12111` fait pour cela vaut déjà pour 1.21.9 et 1.21.10 (`XScreen`, `XToast`, `ToastHost`, `ItemIcons`, mixins de toasts et d'alerte F3+F4 / F3+N). La 1.21.11 n'ajoute que quelques renommages, que `mc12110` défait.
+
+**Contenu de `shared/src/mc12110`** (uniquement ce qui diffère de `mc12111`) :
+- `Compat`, `Game`, `ClientAdvancementsMixin` : `ResourceLocation` à la place de `Identifier` (renommé en 1.21.11).
+- `Versioned` : `dimension().location()` (au lieu de `identifier()`) et `player.hasPermissions(2)` (au lieu de `permissions().hasPermission(...)`).
+- `Widgets` : `CycleButton.builder(display).withValues(...).withInitialValue(...)` (la valeur de départ dans le builder est née en 1.21.11).
+- `Gfx` : texte sur plusieurs lignes par `MultiLineLabel.render(g, Align.CENTER, x, y, 9, true, couleur)` (`TextAlignment` et `visitLines` n'existent qu'en 1.21.11).
+- `ClientPacketListenerMixin` : sans `@Nullable` de jspecify (absent du classpath de 1.21.10).
+
+**Aucune nouvelle donnée envoyée** : code qui envoie inchangé. **Non publié** : pas dans « Publish » ni dans les workflows ; à ajouter après les tests en jeu du propriétaire.
+
+## Fabric 1.21.4 (#28)
+
+**Décision : cinquième sous-projet Fabric `fabric12104/`, dans le build racine.** Jar : `fabric12104/build/libs/xpack-companion-fabric-1.21.4-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.4 <1.21.5`. Sans Fabric API. Mod Menu 13.0.2, Loader 0.18.4, Java 21 (`fabric12104_…` dans `gradle.properties`). Les autres 1.21.x ont leur sous-projet : `fabric12103` (1.21.2–1.21.3), `fabric12105` (1.21.5), `fabric12108` (1.21.6–1.21.8), `fabric12110` (1.21.9–1.21.10).
+
+**Couches** : `["mc12104", "mc1211", "main"]` : la 1.21.4 garde la pile de pose `PoseStack` et le dessin de la 1.21.1 (`main`), mais a déjà le `ToastManager` et l'interface `Toast` « mise à jour / dessin » de la 1.21.11. `shared/src/mc12104` ne contient donc que :
+- `XToast`, `ToastHost`, `ToastComponentAccessor` : copies de `mc12111` (le nom `ToastManager`, `Toast.update/render`).
+- `GameRendererToastsMixin` : comme `mc12111` sans `nextStratum()` (né en 1.21.6).
+- `Compat` : celle de `mc1211` sans `toastTime` (le `ToastHost` appelle directement le gestionnaire) et sans le repère d'icônes hors écran (`applyModelViewMatrix` n'existe plus).
+- `ItemIcons` : la version **inerte** de `mc12111` (le rendu hors écran de `main` ne compile plus : `TextureTarget`, `VertexSorting`).
+- `Versioned` : celle de `main` avec `Minecraft.execute` au lieu de `tell`.
+- `xpack.mixins.json` sans `ClientCommonPacketListenerMixin` (paquet de mode de jeu F3+F4 propre à la 1.21.11 ; en 1.21.4 F3+F4 passe par une commande, déjà surveillée).
+
+**Aucune nouvelle donnée envoyée.** **Non publié** : pas dans « Publish » ni dans les workflows.
+
+## Fabric 1.21.5 (#28)
+
+**Décision : sous-projet Fabric `fabric12105/`, dans le build racine.** Jar : `fabric12105/build/libs/xpack-companion-fabric-1.21.5-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.5 <1.21.6`. Sans Fabric API. Mod Menu 14.0.0, Loader 0.18.4, Java 21 (`fabric12105_…` dans `gradle.properties`).
+
+**Couches** : `["mc12105", "mc12104", "mc1211", "main"]` : pour le code du mod, la 1.21.5 est identique à la 1.21.4, sauf les événements de clic et de survol du chat, devenus des `record`. `shared/src/mc12105` ne contient donc que `Versioned` (celle de `mc12104` avec `ClickEvent.RunCommand`, `SuggestCommand`, `OpenFile` et `HoverEvent.ShowText`). Mixins et fichiers JSON comme en 1.21.4.
+
+**Aucune nouvelle donnée envoyée.** **Non publié** : pas dans « Publish » ni dans les workflows.
+
+## Fabric 1.21.2 à 1.21.3 (#28)
+
+**Décision : sous-projet Fabric `fabric12103/`, dans le build racine, un seul jar pour 1.21.2 et 1.21.3.** Jar : `fabric12103/build/libs/xpack-companion-fabric-1.21.3-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.2 <1.21.4`. Sans Fabric API. Mod Menu 12.0.0, Loader 0.18.4, Java 21 (`fabric12103_…` dans `gradle.properties`).
+
+**Couches** : `["mc12104", "mc1211", "main"]` : aucune couche propre. Les toasts de la 1.21.2 et de la 1.21.3 ont déjà `ToastManager` et la séparation `update` / `render` de la 1.21.4 ; le reste est comme en 1.21.1. Le sous-projet compile sans erreur contre 1.21.3 et contre 1.21.2 (`-Pfabric12103_minecraft_version=1.21.2`). Mixins et fichiers JSON comme en 1.21.4. Test Docker réel seulement pour 1.21.3.
+
+**Aucune nouvelle donnée envoyée.** **Non publié** : pas dans « Publish » ni dans les workflows.
+
+## Fabric 1.21.6 à 1.21.8 (#28)
+
+**Décision : sixième sous-projet Fabric `fabric12108/`, dans le build racine, un seul jar pour 1.21.6, 1.21.7 et 1.21.8.** Jar : `fabric12108/build/libs/xpack-companion-fabric-1.21.8-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.6 <1.21.9`. Sans Fabric API. Mod Menu 15.0.0, Loader 0.18.4, Java 21 (`fabric12108_…` dans `gradle.properties`).
+
+**Un jar pour trois versions** : le sous-projet compile sans erreur contre 1.21.8, 1.21.7 **et** 1.21.6 (`-Pfabric12108_minecraft_version=1.21.6`) avec les mêmes sources, y compris toutes les cibles de mixin. Le test en jeu automatique (Docker) tourne en 1.21.8 seulement.
+
+**Couches** : `["mc12106", "mc12110", "mc12111", "main"]`. La 1.21.6 a apporté la pile 2D `Matrix3x2fStack`, `nextStratum()` et le texte sans alpha invisible : `mc12111` (Gfx, toasts, mixins) et `mc12110` (`ResourceLocation`, `Compat`, `Game`) s'appliquent tels quels. Les événements de saisie (`KeyEvent`, `MouseButtonEvent`) ne sont nés qu'en 1.21.9 ; `shared/src/mc12106` ne contient donc que :
+- `XScreen` : copie de celui de `main` (`keyPressed(int, int, int)`).
+- `Versioned` : celui de `mc12110` avec les touches en `InputConstants.getKey(code, scan)`, `Window.getWindow()`, `GameProfile.getName()/getId()` (authlib 6) et `Minecraft.execute`.
+- `Widgets` : celui de `mc12110` avec `CycleButton.onPress()` sans événement.
+- `Gfx` : celui de `mc12110` avec `MultiLineLabel.renderCentered` (le `render(…, Align, …)` est né en 1.21.9).
+
+**Aucune nouvelle donnée envoyée** : code qui envoie inchangé. **Non publié** : pas dans « Publish » ni dans les workflows ; à ajouter après les tests en jeu du propriétaire.
+
+## Fabric 26.x (#29)
+
+**Décision : projet Gradle à part `fabric26/`** (comme `forge1165/` : son wrapper, ses versions lues dans le `gradle.properties` racine, `fabric26_…`), qui fabrique **quatre jars**, un par plage du jeu. Fabric seulement (pas de NeoForge ni de Forge 26.x pour l'instant).
+
+**Pourquoi un projet à part.** Depuis la 26.1 le jeu n'est plus obfusqué : plus de mappings ni de remappage. Fabric le prend en charge avec le plugin `net.fabricmc.fabric-loom` (Loom 1.19.7, sans remappage ; `fabric-loom-remap` reste pour les anciennes versions), qui exige **Gradle 9.8 et Java 25** pour faire tourner Gradle (métadonnées du plugin : API Gradle 9.8.0, JVM 25). Le build racine est sur Gradle 8.14.3 / Loom 1.13.6, qui ne sait pas lire un jeu non obfusqué : le monter en Gradle 9 toucherait tous les autres jars (ModDevGradle, Loom 1.13, Mod Menu 17 compilé par Loom 1.13…). `fabric26/` a donc son wrapper Gradle 9.8.2 (celui du mod d'exemple de Fabric) et se lance avec un JDK 25 (`JAVA_HOME`). Le code est compilé en `--release 25` ; la source partagée reste en Java 8 (contrôle : `forge1165`).
+
+**Quatre jars, pourquoi.** Chaque version 26.x casse des appels du mod, d'une façon qu'on ne peut pas écrire une seule fois pour deux versions voisines (même source compilée contre les deux) :
+
+| Jar | Minecraft (`fabric.mod.json`) | Couches | Compilé et vérifié contre |
+|---|---|---|---|
+| `xpack-companion-fabric-26.1.2-<version>.jar` | `>=26.1 <=26.1.2` | `mc2601`, `mc12111`, `main` | 26.1, 26.1.1, 26.1.2 : **classes identiques octet pour octet** |
+| `xpack-companion-fabric-26.2-<version>.jar` | `26.2` | `mc2602`, puis les mêmes | 26.2 |
+| `xpack-companion-fabric-26.3-<version>.jar` | `26.3` | `mc2603`, `mc2602`, puis les mêmes | 26.3 |
+| `xpack-companion-fabric-26.4-<version>.jar` | `26.4` | `mc2604`, `mc2603`, `mc2602`, puis les mêmes | 26.4 |
+
+- 26.1 → 26.2 : l'écran ouvert, l'interface masquée (F1), le chat et les toasts passent de `Minecraft` à `Minecraft.gui` (`gui.setScreen`, `gui.screen()`, `gui.hud`, `gui.toastManager()`) ; les toasts sont dessinés par `Gui` et non plus par `GameRenderer`.
+- 26.2 → 26.3 : la fenêtre passe de **GLFW à SDL3** (plus de `org.lwjgl.glfw` : codes de touches SDL, `InputConstants.Type.KEYBOARD`, `KeyEvent` sans `scancode`, `isKeyDown(int)`) ; `DisplayInfo`, `ClientAdvancements` et le paquet des progrès deviennent des `record` ; liens en `URI`.
+- 26.3 → 26.4 : `extractRenderState` des écrans ne reçoit plus que le `GuiGraphicsExtractor` (souris et fraction de tick dedans) ; sons en `Holder<SoundEvent>` ; `SharedSuggestionProvider` disparaît (arbre des commandes du client dans `SuggestionBox`) ; `AbstractWidget.visible` n'est plus public ; paquet de ramassage en `record`.
+- Nom du jar : sa plus haute version, comme `forge-1.18.2` (1.18.1–1.18.2) et `fabric-1.20.1` (1.20–1.20.1). Les plages ne sont pas élargies aux correctifs futurs (26.2.1…) : rien n'a été compilé contre eux.
+
+**Construire et contrôler** (JDK 25) : `cd fabric26 && ./gradlew build -Pfabric26_minecraft_version=<v>` avec `26.1.2`, `26.2`, `26.3` ou `26.4` (défaut du `gradle.properties` racine : 26.4). La version donnée choisit la plage, donc les couches et la plage écrite dans `fabric.mod.json` (`fabric26/build.gradle`, table `plages`). `-Pfabric26_minecraft_version=26.1` ou `26.1.1` compile le jar 26.1–26.1.2 contre ces versions : contrôle à refaire après toute modification de `shared/`, comme pour Forge 1.18.1. Les quatre jars sortent dans `fabric26/build/libs/`. Sans remappage, il n'y a ni refmap ni contrôle des cibles de mixin à la compilation : elles ont été vérifiées une à une avec `javap` sur le jeu de chaque version (méthode, signature, appel redirigé), y compris l'envoi de `ServerboundChangeGameModePacket` par F3+F4 / F3+N.
+
+**Outils** (`gradle.properties` racine) : Fabric Loader **0.20.1** à la compilation et `>=0.20.1` exigé par les jars (plus bas non vérifié) ; Mod Menu **21.0.2** en `compileOnly` (seule l'interface `ModMenuApi` sert, la même de Mod Menu 18 pour 26.1 à 22 pour 26.4) ; `java >=25` ; sans Fabric API ; mixins en `JAVA_25`, sans refmap.
+
+**Contenu des couches** (chacune ne contient que ce qui diffère de la précédente ; un fichier remplace celui du même chemin) :
+- `mc2601` (sur `mc12111`) : `Gfx`, `XScreen`, `XToast` (`GuiGraphics` devient `GuiGraphicsExtractor`, `render` devient `extractRenderState`, `drawString` devient `text`…) ; `Compat` (icône d'un progrès en `ItemStackTemplate`) ; `Versioned` (chat par `addClientSystemMessage`, difficulté par `getSerializedName`) ; mixins `GameRendererToastsMixin` (`GameRenderer.extractGui`) et `PauseBadgeMixin` (`extractRenderState`).
+- `mc2602` : `Screens`, `Game` (`isLocalServer`, cible de rendu de `GameRenderer` pour la capture d'écran du test), `ToastHost`, `Versioned` (chat de `gui.hud`) ; `GameRendererToastsMixin` vise `Gui.extractRenderState(DeltaTracker, boolean, boolean)` (même nom de mixin, toujours facultatif).
+- `mc2603` : `Versioned` (touches SDL : pavé numérique par `InputConstants.KEY_NUMPAD*`, Échap, `isKeyDown`, nom d'une touche sans construire de `KeyEvent`), `XScreen` (`keycode`), `Compat` (accesseurs de `record`, `URI`), `ClientAdvancementsMixin` (`progress()`, `added()`). Les noms de touches enregistrés (`key.keyboard.keypad.1`…) ne changent pas.
+- `mc2604` : `XScreen` et `PauseBadgeMixin` (rendu sans souris), `Screens` (`isVisible()`), `UiSounds` (`Holder.direct`), `ClientPacketListenerMixin` (`itemId()`…), `CommandTreeMixin` (vise `SuggestionBox.fromPacket` et hérite de `CommandBox` pour ajouter /xpack à son `dispatcher`).
+- Hérité sans changement de `mc12111` : `Widgets`, `ItemIcons` (**inerte**, comme en 1.21.11 : pas de rendu hors écran simple), `ClientCommonPacketListenerMixin` (alerte anti-triche sur F3+F4 / F3+N par le paquet de changement de mode), `ToastComponentAccessor`, `ClientPacketListenerMixin` (jusqu'à 26.3).
+
+**Ajouts à `shared/src/main`** (même comportement qu'avant pour toutes les autres versions ; vérifié par `./gradlew :common:test build` et `cd forge1165 && ./gradlew compileJava`) :
+- `Screens` (nouvelle charnière, publique) : `set`, `current`, `hideGui`, `isVisible`. Tous les `mc.setScreen(…)`, `minecraft.setScreen(…)`, `mc.screen`, `options.hideGui` de `main` passent par elle.
+- `UiSounds` (nouvelle charnière) : le son « défi accompli » et la lecture d'un son d'interface (`XPackSounds`).
+- `Versioned` (main et `mc12111`) : `chat`, `difficultyName`, `keypad`, `isEscape` ; `SpeedrunClient` et `SpeedrunScreen` ne nomment plus GLFW.
+- `XPackCommands.register` devient générique (`<S>`) et `CommandTreeMixin` lit `CommandDispatcher<?>` : même méthode pour Mixin (type effacé).
+- `XPackClient.translate` : `Language.getInstance().has` au lieu de `I18n.exists` (retiré en 26.2 ; c'est ce qu'il appelait).
+
+**Aucune nouvelle donnée envoyée** : le code qui envoie (`common/`, `XPackClient`) est le même ; seuls des appels au jeu changent de forme.
+
+**CI** (`portages-forge.yml`, dépôt public, aucun nouveau déclencheur : chemin `fabric26/**` ajouté aux filtres existants) : quatre lignes de construction (`dir: fabric26`, JDK 25, une par jar) et trois lancements du scénario `XPACK SMOKE OK` (26.1.2, 26.2, 26.3, JDK 25). MC-Runtime-Test 5.0.0 n'a pas encore de jar 26.4 : le jar 26.4 est seulement construit (ajouter la ligne quand il existera) ; pour 26.3, l'action doit aussi télécharger un HeadlessMC compatible SDL (non vérifié). Coût : sept tâches de plus à chaque PR ou push sur `main` qui touche `common/`, `shared/`, `spec/` ou les fichiers Gradle. **Pas dans « Publish »** : à ajouter quand le propriétaire les aura testés en jeu.
+
+**Non vérifié en jeu** (compilé, jars construits, cibles des mixins vérifiées par `javap` ; jamais lancé), pour chacun des quatre jars : démarrage et écran titre, monde solo et multijoueur, Mod Menu, bouton ⚙ et badge du menu pause, écrans (réglages, support, équipe, speedrun, alertes), saisie multiligne du support, boutons à valeurs, couleur et netteté du texte, toasts (dessinés par `Gui` depuis 26.2), chrono du speedrun, ses touches par défaut (pavé numérique, codes SDL en 26.3 et 26.4) et la capture d'une touche, `/xpack …` tapé, cliqué et proposé par les suggestions du chat (`SuggestionBox` en 26.4), alerte anti-triche sur `/give` tapé, cliqué et sur F3+F4 / F3+N, sons des succès (`Holder` en 26.4), progrès et statistiques en temps réel, catalogue des progrès, détection du modpack. Quilt non vérifié. Fabric Loader plus ancien que 0.20.1 non essayé.

@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.client.renderer.GameRenderer;
 import net.xpack.companion.client.Gfx;
+import net.xpack.companion.client.ToastHost;
 import net.xpack.companion.client.XPackClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -32,7 +33,7 @@ public abstract class GameRendererToastsMixin {
     private void xpack$renderToasts(ToastComponent toasts, PoseStack pose) {
         toasts.render(pose);
         xpack$drawnThisFrame = true;
-        XPackClient.renderPlacedToasts(new Gfx(pose), toasts);
+        XPackClient.renderPlacedToasts(new Gfx(pose), new ToastHost(toasts));
     }
 
     @Inject(method = "render", at = @At("RETURN"))
@@ -41,6 +42,6 @@ public abstract class GameRendererToastsMixin {
         xpack$drawnThisFrame = false;
         Minecraft mc = Minecraft.getInstance();
         if (drawn || mc.noRender) return;
-        XPackClient.renderPlacedToasts(new Gfx(new PoseStack()), mc.getToasts());
+        XPackClient.renderPlacedToasts(new Gfx(new PoseStack()), ToastHost.of(mc));
     }
 }

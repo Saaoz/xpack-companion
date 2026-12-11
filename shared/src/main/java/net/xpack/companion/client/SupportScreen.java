@@ -37,7 +37,7 @@ public final class SupportScreen extends XScreen {
         XPackCore core = XPackClient.core();
         int x = width / 2 - 155;
         if (core == null || !core.canContactSupport()) {
-            addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.open"), b -> minecraft.setScreen(new SettingsScreen(this)), x, height / 2 + 10, 150, 20));
+            addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.open"), b -> Screens.set(minecraft, new SettingsScreen(this)), x, height / 2 + 10, 150, 20));
             addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, height / 2 + 10, 150, 20));
             return;
         }
@@ -99,6 +99,6 @@ public final class SupportScreen extends XScreen {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        Screens.set(minecraft, parent);
     }
 }

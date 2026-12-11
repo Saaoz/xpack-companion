@@ -41,16 +41,17 @@ final class SpeedrunClient {
         TIMER.setBest(core.config().speedrunBest);
     }
 
-    private static InputConstants.Key key(String name, int fallback) {
+    /** Touche réglée par son nom ; à défaut, la touche {@code keypadDigit} du pavé numérique. */
+    private static InputConstants.Key key(String name, int keypadDigit) {
         try {
             return InputConstants.getKey(name);
         } catch (RuntimeException e) {
-            return InputConstants.Type.KEYSYM.getOrCreate(fallback);
+            return Versioned.keypad(keypadDigit);
         }
     }
 
     private static boolean pressedOnce(Minecraft mc, int slot, InputConstants.Key key) {
-        boolean down = key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow().getWindow(), key.getValue());
+        boolean down = Versioned.isKeyDown(mc, key);
         boolean fresh = down && !HELD[slot];
         HELD[slot] = down;
         return fresh;
@@ -62,14 +63,14 @@ final class SpeedrunClient {
         if (!inWorld || !core.config().speedrunEnabled) return; // désactivé par défaut : aucune touche, aucun chrono
         // Écran de chargement du terrain (entrée dans le monde, changement de dimension) : ni tick d'IGT, ni garde de
         // déplacement (la position n'est pas encore la bonne), donc pas de reprise avant que le jeu soit vraiment là.
-        if (!mc.isPaused() && !Game.isLoadingScreen(mc.screen)) {
+        if (!mc.isPaused() && !Game.isLoadingScreen(Screens.current(mc))) {
             TIMER.gameTick();
             // Pause du chrono (touche) : le jeu tourne, donc le joueur ne doit pas bouger (#220). Échap en solo fige
             // la partie : aucun déplacement possible, rien à surveiller.
             // Pause due à la sortie du monde : le chrono repart tout seul au premier déplacement (il n'est pas perdu).
             boolean wasExitPaused = TIMER.isExitPaused();
             if (mc.player != null && mc.level != null
-                    && TIMER.watchMovement(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.level.dimension().location().toString())) {
+                    && TIMER.watchMovement(mc.player.getX(), mc.player.getY(), mc.player.getZ(), Versioned.dimensionName(mc.level))) {
                 MinecraftUi.say(Texts.tr("xpack.speedrun.lost"));
             } else if (wasExitPaused && TIMER.isRunning()) {
                 MinecraftUi.say(Texts.tr("xpack.speedrun.resumed"));
@@ -81,15 +82,15 @@ final class SpeedrunClient {
         // Le moment du départ automatique : l'apparition dans un monde neuf (en solo), même si un écran est ouvert.
         // Consommé même si le départ est manuel.
         if (core.takeFreshSpawn() && mode.startAuto() && !TIMER.isRunning() && TIMER.state() != SpeedrunTimer.State.PAUSED) start(mc);
-        if (mc.screen != null) {
+        if (Screens.current(mc) != null) {
             java.util.Arrays.fill(HELD, true); // une touche tenue en sortant d'un écran ne déclenche rien
             return;
         }
-        if (pressedOnce(mc, 0, key(c.speedrunToggleKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_1))) pauseResume(mc);
-        if (pressedOnce(mc, 1, key(c.speedrunSplitKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_2))) split(core);
-        if (pressedOnce(mc, 2, key(c.speedrunStopKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_3)) && !mode.endAuto()) stop(core);
-        if (pressedOnce(mc, 3, key(c.speedrunResetKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_4))) reset();
-        if (pressedOnce(mc, 4, key(c.speedrunStartKey, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0)) && !mode.startAuto()) start(mc);
+        if (pressedOnce(mc, 0, key(c.speedrunToggleKey, 1))) pauseResume(mc);
+        if (pressedOnce(mc, 1, key(c.speedrunSplitKey, 2))) split(core);
+        if (pressedOnce(mc, 2, key(c.speedrunStopKey, 3)) && !mode.endAuto()) stop(core);
+        if (pressedOnce(mc, 3, key(c.speedrunResetKey, 4))) reset();
+        if (pressedOnce(mc, 4, key(c.speedrunStartKey, 0)) && !mode.startAuto()) start(mc);
     }
 
     // ------------------------------------------------------------------ actions (touches et écran /xpack speedrun)
@@ -102,7 +103,7 @@ final class SpeedrunClient {
         boolean wasIdle = !TIMER.isRunning() && TIMER.state() != SpeedrunTimer.State.PAUSED;
         TIMER.toggle();
         MinecraftUi.say(Texts.tr(wasIdle ? "xpack.speedrun.started" : TIMER.isRunning() ? "xpack.speedrun.resumed" : "xpack.speedrun.paused"));
-        if (mc.player != null && mc.level != null) TIMER.watchMovement(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.level.dimension().location().toString()); // point de départ de la pause
+        if (mc.player != null && mc.level != null) TIMER.watchMovement(mc.player.getX(), mc.player.getY(), mc.player.getZ(), Versioned.dimensionName(mc.level)); // point de départ de la pause
     }
 
     /** Départ du chrono (touche de départ, ou apparition dans un monde neuf en départ automatique) : sans effet s'il tourne déjà. */
@@ -323,8 +324,7 @@ final class SpeedrunClient {
             java.nio.file.Path dir = XPackClient.gameDirectory().resolve("xpack-speedrun");
             SpeedrunExport.write(dir, run);
             mc.keyboardHandler.setClipboard(SpeedrunExport.text(run));
-            net.minecraft.network.chat.MutableComponent open = Texts.tr("xpack.speedrun.export.open").withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                    .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_FILE, dir.toAbsolutePath().toString())));
+            net.minecraft.network.chat.MutableComponent open = Texts.tr("xpack.speedrun.export.open").withStyle(s -> Versioned.clickOpenFile(s.withColor(ChatFormatting.AQUA).withUnderlined(true), dir.toAbsolutePath().toString()));
             MinecraftUi.say(Texts.tr("xpack.speedrun.export.done").append(" ").append(open));
         } catch (java.io.IOException e) {
             net.xpack.companion.core.XLog.warn("export du chrono non écrit", e);
@@ -446,7 +446,7 @@ final class SpeedrunClient {
 
     static void render(Gfx g, XPackCore core) {
         if (core == null || !core.config().speedrunEnabled || !core.config().speedrunHud) return;
-        if (Minecraft.getInstance().options.hideGui) return;
+        if (Screens.hideGui(Minecraft.getInstance())) return;
         draw(g, core.config(), liveLines(core));
     }
 

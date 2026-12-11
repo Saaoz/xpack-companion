@@ -1,0 +1,36 @@
+{
+	filename: "test_xpack"
+	group: ""
+	icon: "minecraft:dirt"
+	id: "1A2B3C4D5E6F0001"
+	order_index: 0
+	title: "XPack test"
+	quests: [
+		{
+			id: "1A2B3C4D5E6F0011"
+			title: "Dirt"
+			subtitle: "Get some dirt."
+			tasks: [{ id: "1A2B3C4D5E6F0021", item: "minecraft:dirt", type: "item" }]
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["1A2B3C4D5E6F0011"]
+			id: "1A2B3C4D5E6F0012"
+			title: "Cobblestone"
+			subtitle: "Get some cobblestone."
+			tasks: [{ id: "1A2B3C4D5E6F0022", item: "minecraft:cobblestone", type: "item" }]
+			x: 2.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["1A2B3C4D5E6F0012"]
+			id: "1A2B3C4D5E6F0013"
+			title: "Netherite"
+			subtitle: "Never completed by the test."
+			tasks: [{ id: "1A2B3C4D5E6F0023", item: "minecraft:netherite_ingot", type: "item" }]
+			x: 4.0d
+			y: 0.0d
+		}
+	]
+}

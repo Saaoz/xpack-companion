@@ -1,0 +1,31 @@
+{
+	default_hide_dependency_lines: false,
+	default_quest_shape: "",
+	filename: "test_xpack",
+	group: "",
+	icon: { id: "minecraft:dirt" },
+	id: "1A2B3C4D5E6F0001",
+	order_index: 0,
+	quests: [
+		{
+			id: "1A2B3C4D5E6F0011",
+			tasks: [{ id: "1A2B3C4D5E6F0021", item: { count: 1, id: "minecraft:dirt" }, type: "item" }],
+			x: 0.0,
+			y: 0.0,
+		},
+		{
+			dependencies: ["1A2B3C4D5E6F0011"],
+			id: "1A2B3C4D5E6F0012",
+			tasks: [{ id: "1A2B3C4D5E6F0022", item: { count: 1, id: "minecraft:cobblestone" }, type: "item" }],
+			x: 2.0,
+			y: 0.0,
+		},
+		{
+			dependencies: ["1A2B3C4D5E6F0012"],
+			id: "1A2B3C4D5E6F0013",
+			tasks: [{ id: "1A2B3C4D5E6F0023", item: { count: 1, id: "minecraft:netherite_ingot" }, type: "item" }],
+			x: 4.0,
+			y: 0.0,
+		},
+	],
+}

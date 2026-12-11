@@ -2,9 +2,7 @@ package net.xpack.companion.client;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.xpack.companion.core.Ui;
 
@@ -16,21 +14,21 @@ final class MinecraftUi implements Ui {
     public void showCheatWarning(String command, Runnable onContinue) {
         Minecraft mc = Minecraft.getInstance();
         // Différé : l'écran de chat se ferme juste après l'envoi de la commande.
-        mc.tell(() -> mc.setScreen(new CheatWarningScreen(command, onContinue)));
+        Versioned.later(mc, () -> Screens.set(mc, new CheatWarningScreen(command, onContinue)));
     }
 
     @Override
     public void showCheatModeWarning(String mode, Runnable onDisable, Runnable onContinue) {
         SmokeTest.log("cheat mode warning " + mode);
         Minecraft mc = Minecraft.getInstance();
-        mc.tell(() -> mc.setScreen(new CheatModeWarningScreen(mode, onDisable, onContinue)));
+        Versioned.later(mc, () -> Screens.set(mc, new CheatModeWarningScreen(mode, onDisable, onContinue)));
     }
 
     @Override
     public void difficultyWarning(String from, String to, boolean canRevert) {
         SmokeTest.log("difficulty warning " + from + " > " + to);
         Minecraft mc = Minecraft.getInstance();
-        mc.tell(() -> mc.setScreen(new DifficultyWarningScreen(from, to, canRevert)));
+        Versioned.later(mc, () -> Screens.set(mc, new DifficultyWarningScreen(from, to, canRevert)));
     }
 
     @Override
@@ -42,11 +40,11 @@ final class MinecraftUi implements Ui {
             // répondre ici, et le scénario de CI n'a besoin d'aucun envoi à l'API : on refuse.
             // Le scénario complet (-Dxpack.smoke=true) garde l'écran : SmokeTest le capture puis l'accepte.
             SmokeTest.ciLog("consent auto-refused (CI)");
-            mc.tell(() -> answer.accept(false));
+            Versioned.later(mc, () -> answer.accept(false));
             return;
         }
         // Différé : l'écran de chargement du monde se ferme au premier tick en jeu.
-        mc.tell(() -> mc.setScreen(new ConsentScreen(answer)));
+        Versioned.later(mc, () -> Screens.set(mc, new ConsentScreen(answer)));
     }
 
     @Override
@@ -76,9 +74,8 @@ final class MinecraftUi implements Ui {
         MutableComponent reason = Texts.tr(translationKey, args);
         XPackToasts.alert(new IntegrityToast(translationKey, args)); // après les toasts du jeu
         // Même message dans le chat, avec un lien cliquable : il reste lisible après le toast.
-        MutableComponent link = Texts.tr("xpack.alert.supportLink").withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/xpack support"))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Texts.tr("xpack.alert.supportHover"))));
+        MutableComponent link = Texts.tr("xpack.alert.supportLink").withStyle(s -> Versioned.hoverText(Versioned.clickRunCommand(s.withColor(ChatFormatting.AQUA).withUnderlined(true), "/xpack support"),
+                Texts.tr("xpack.alert.supportHover")));
         say(reason.copy().append(" ").append(link));
     }
 
@@ -114,9 +111,8 @@ final class MinecraftUi implements Ui {
     @Override
     public void teamNotice(String translationKey, Object... args) {
         SmokeTest.log("team " + translationKey);
-        MutableComponent link = Texts.tr("xpack.team.open").withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/xpack team"))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Texts.tr("xpack.team.openHover"))));
+        MutableComponent link = Texts.tr("xpack.team.open").withStyle(s -> Versioned.hoverText(Versioned.clickRunCommand(s.withColor(ChatFormatting.AQUA).withUnderlined(true), "/xpack team"),
+                Texts.tr("xpack.team.openHover")));
         say(Texts.tr(translationKey, args).append(" ").append(link));
     }
 
@@ -127,6 +123,6 @@ final class MinecraftUi implements Ui {
     /** Ligne de chat sans préfixe (suite d'un message, ex. une commande de l'aide). */
     static void line(Component message) {
         Minecraft mc = Minecraft.getInstance();
-        mc.tell(() -> mc.gui.getChat().addMessage(message));
+        Versioned.later(mc, () -> Versioned.chat(mc, message));
     }
 }

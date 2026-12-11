@@ -1,0 +1,27 @@
+{
+  "commentaire": "Mini-modpack de test (#50) : BetterQuesting et Standard Expansion (quêtes « retrieval »). Ni sur Modrinth ni sur un maven public : CDN public de CurseForge (mediafilez.forgecdn.net, sans clé), fichiers fixés par leur numéro, SHA-256 vérifié. Livre : config/betterquesting/DefaultQuests.json, copié par BetterQuesting dans chaque nouveau monde.",
+  "loader": "forge",
+  "mc": "1.7.10",
+  "livre": "betterquesting",
+  "livreCible": "config/betterquesting",
+  "modpack": {
+    "nom": "XPack Test Pack",
+    "version": "1.0.0"
+  },
+  "mods": [
+    {
+      "nom": "betterquesting",
+      "fichier": "BetterQuesting-3.0.328.jar",
+      "url": "https://mediafilez.forgecdn.net/files/2950/244/BetterQuesting-3.0.328.jar",
+      "sha256": "1be0bdcdeb916d1a47d4cc89a4c3accddf58329b60b58baeddc06f41c156d363",
+      "origine": "curseforge 238856, fichier 2950244"
+    },
+    {
+      "nom": "bq-standard-expansion",
+      "fichier": "StandardExpansion-3.0.181.jar",
+      "url": "https://mediafilez.forgecdn.net/files/2950/287/StandardExpansion-3.0.181.jar",
+      "sha256": "ee25aa11d3fd1cda5e8a1366591fe4d3a917136b866b173e0505410c55b99ffb",
+      "origine": "curseforge 238857, fichier 2950287"
+    }
+  ]
+}

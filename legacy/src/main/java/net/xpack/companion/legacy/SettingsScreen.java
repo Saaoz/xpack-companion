@@ -25,6 +25,33 @@ public final class SettingsScreen extends LegacyGuiScreen {
     /** État affiché : les boutons sont reconstruits quand il change (code reçu, liaison terminée…). */
     private String shownState = "";
     private int codeY = -1;
+    /** Pas vertical entre deux lignes de boutons, d'après la place disponible ({@link #layout}). */
+    private int step = ROW;
+    /** Lignes de texte du bas (statut, confidentialité) : masquées seulement quand les boutons ne tiennent pas autrement. */
+    private boolean showStatus = true, showPrivacy = true;
+
+    /**
+     * Place {@code rows} lignes de boutons entre le texte du haut (jusqu'à y=43) et le bas de l'écran, au-dessus de
+     * {@code lines} lignes de texte (2 : statut à {@code height - 58} et confidentialité ; 1 : confidentialité ; 0 :
+     * « Terminé » seulement). Resserre le pas (22 → 20) et remonte la première ligne (50 → 46) au besoin : la fenêtre
+     * par défaut du jeu (854x480, interface x2) ne fait que 240 de haut et les boutons passaient sous « Terminé ».
+     * Renvoie le y de la première ligne et fixe {@link #step}, ou -1 si rien ne tient avec ces lignes de texte.
+     */
+    private int layout(int rows, int lines) {
+        int bottom = height - (lines >= 2 ? 62 : lines == 1 ? 48 : 32);
+        showStatus = lines >= 2;
+        showPrivacy = lines >= 1;
+        for (int s = ROW; s >= 20; s--) {
+            for (int top : new int[] {50, 46}) {
+                if (top + (rows - 1) * s + 20 <= bottom) {
+                    step = s;
+                    return top;
+                }
+            }
+        }
+        step = 20;
+        return lines > 0 ? -1 : 46; // écran minuscule : au plus serré
+    }
 
     public SettingsScreen(GuiScreen parent) {
         this.parent = parent;
@@ -65,16 +92,29 @@ public final class SettingsScreen extends LegacyGuiScreen {
         shownState = state(core);
         Config c = core.config();
         int x = width / 2 - 155;
-        int y = 50;
+        XPackCore.LinkState link = core.linkState();
+        boolean codeShown = !core.isLinked(uuid()) && link != null && link.userCode() != null;
+        int rows = 4 + (core.localServerFound() || c.usesLocalServer() ? 1 : 0) + (codeShown ? 3 : 1);
+        boolean worldRows = core.inWorld();
+        int all = rows + (worldRows ? 2 : 0);
+        // D'abord la ligne de statut (le badge du menu pause la montre aussi), puis, pendant une liaison, « monde de
+        // test » et support (ils reviennent une fois le compte lié), et en dernier le texte de confidentialité.
+        int y = layout(all, 2);
+        if (y < 0) y = layout(all, 1);
+        if (y < 0 && worldRows && codeShown) {
+            worldRows = false;
+            y = layout(rows, 1);
+        }
+        if (y < 0) y = layout(rows + (worldRows ? 2 : 0), 0);
         buttonList.add(new GuiButton(SENDING, x, y, 310, 20, Lang.tr("xpack.settings.sending") + ": " + onOff(Boolean.TRUE.equals(c.consented) && c.enabled)));
-        y += ROW;
+        y += step;
         buttonList.add(new GuiButton(TOASTS, x, y, 100, 20, fit(Lang.tr("xpack.settings.toasts") + ": " + onOff(c.toasts), 100)));
         // Toast d'essai : voir le dessin, les textes et le son d'un succès.
         buttonList.add(new GuiButton(PREVIEW, x + 105, y, 100, 20, fit(Lang.tr("xpack.settings.preview"), 100)));
         buttonList.add(new GuiButton(BADGE, x + 210, y, 100, 20, fit(Lang.tr("xpack.settings.badge") + ": " + onOff(c.badge), 100)));
 
         // Son des succès (#59) : choix du son, volume, et écoute d'une rareté à chaque clic.
-        y += ROW;
+        y += step;
         String sound = Platform.PRESETS.contains(c.sound) ? c.sound : "carillon";
         int volume = VOLUMES.contains(c.soundVolume) ? c.soundVolume : 80;
         buttonList.add(new GuiButton(SOUND, x, y, 120, 20, fit(Lang.tr("xpack.settings.sound") + ": " + Lang.tr("xpack.settings.sound." + sound), 120)));
@@ -82,30 +122,29 @@ public final class SettingsScreen extends LegacyGuiScreen {
         buttonList.add(new GuiButton(LISTEN, x + 225, y, 85, 20, fit(listenLabel(), 85)));
 
         // Toasts de succès : coin de l'écran et délai avant l'apparition (le bouton « Essai » les montre).
-        y += ROW;
+        y += step;
         buttonList.add(new GuiButton(POSITION, x, y, 150, 20, Lang.tr("xpack.settings.position") + ": " + Lang.tr("xpack.settings.position." + c.toastPosition(Platform.DEFAULT_TOAST_POSITION))));
         buttonList.add(new GuiButton(DELAY, x + 160, y, 150, 20, Lang.tr("xpack.settings.delay") + ": " + Lang.tr("xpack.settings.delay.value", c.toastDelay)));
 
         // Serveur de développement sur ce PC (Docker local) : proposé seulement s'il répond.
         if (core.localServerFound() || c.usesLocalServer()) {
-            y += ROW;
+            y += step;
             GuiButton server = new GuiButton(SERVER, x, y, 310, 20, Lang.tr(c.usesLocalServer() ? "xpack.settings.server.local" : "xpack.settings.server.online"));
             server.enabled = core.canSwitchServer();
             buttonList.add(server);
         }
 
         // Compte : lier / délier le compte Minecraft actuellement connecté.
-        y += ROW;
-        XPackCore.LinkState link = core.linkState();
+        y += step;
         codeY = -1;
         if (core.isLinked(uuid())) {
             buttonList.add(new GuiButton(LINK, x, y, 310, 20, Fmt.RED + Lang.tr("xpack.settings.unlink", name())));
         } else if (link != null && link.userCode() != null) {
             buttonList.add(new GuiButton(OPEN_SITE, x, y, 150, 20, Lang.tr("xpack.settings.openSite")));
             buttonList.add(new GuiButton(COPY, x + 160, y, 150, 20, Lang.tr("xpack.settings.copyCode")));
-            y += ROW;
+            y += step;
             codeY = y + 6;
-            y += ROW;
+            y += step;
             buttonList.add(new GuiButton(CANCEL, x, y, 310, 20, I18n.format("gui.cancel")));
         } else {
             GuiButton start = new GuiButton(LINK, x, y, 310, 20, Lang.tr(link == null ? "xpack.settings.link" : link.failed() ? "xpack.settings.linkRetry" : "xpack.settings.linkWaiting"));
@@ -114,12 +153,12 @@ public final class SettingsScreen extends LegacyGuiScreen {
         }
 
         // Monde ouvert : le déclarer « monde de test » (rien n'est envoyé, rien n'est signalé), ou écrire au support.
-        if (core.inWorld()) {
-            y += ROW;
+        if (worldRows) {
+            y += step;
             GuiButton practice = new GuiButton(PRACTICE, x, y, 310, 20, Lang.tr(core.isPracticeWorld() ? "xpack.settings.practiceOn" : "xpack.settings.practice"));
             practice.enabled = !core.isPracticeWorld();
             buttonList.add(practice);
-            y += ROW;
+            y += step;
             GuiButton support = new GuiButton(SUPPORT, x, y, 310, 20, Lang.tr("xpack.settings.support"));
             support.enabled = core.canContactSupport();
             buttonList.add(support);
@@ -262,8 +301,8 @@ public final class SettingsScreen extends LegacyGuiScreen {
             if (codeY >= 0 && link != null && link.userCode() != null) {
                 drawCenteredString(font(), Fmt.GREEN + "" + Fmt.BOLD + Lang.tr("xpack.settings.code", link.userCode()), width / 2, codeY, 0xFFFFFF);
             }
-            drawCenteredString(font(), Fmt.GRAY + Lang.tr("xpack.badge." + core.status().name().toLowerCase(java.util.Locale.ROOT)), width / 2, height - 58, 0xAAAAAA);
-            drawCenteredString(font(), Fmt.DARK_GRAY + Lang.tr("xpack.settings.privacy"), width / 2, height - 44, 0x777777);
+            if (showStatus) drawCenteredString(font(), Fmt.GRAY + Lang.tr("xpack.badge." + core.status().name().toLowerCase(java.util.Locale.ROOT)), width / 2, height - 58, 0xAAAAAA);
+            if (showPrivacy) drawCenteredString(font(), Fmt.DARK_GRAY + Lang.tr("xpack.settings.privacy"), width / 2, height - 44, 0x777777);
         }
         super.drawScreen(mouseX, mouseY, partialTicks);
     }

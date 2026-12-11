@@ -9,7 +9,7 @@
 #
 #   scripts/jars-de-test.sh
 #
-# Un JDK manquant (8 pour 1.12.2, 25 pour 1.7.10) : la version est signalée et sautée.
+# Un JDK manquant (8 pour 1.12.2, 25 pour 1.7.10 et Fabric 26.x) : la version est signalée et sautée.
 set -u
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +21,9 @@ AVERTS=0
 # Cherche un JDK d'une version donnée ; renvoie vide s'il n'y en a pas (même détection que test-local.sh).
 trouve_jdk() {
     local version="$1" c
+    # Runner GitHub : actions/setup-java exporte JAVA_HOME_<version>_X64.
+    local var="JAVA_HOME_${version}_X64"
+    if [ -n "${!var:-}" ] && [ -x "${!var}/bin/java" ]; then echo "${!var}"; return; fi
     for c in "/c/Program Files/Eclipse Adoptium"/jdk-"$version"* "/c/Program Files/Java"/jdk-"$version"* \
              /usr/lib/jvm/*"-$version"-* /usr/lib/jvm/java-"$version"-*; do
         if [ -x "$c/bin/java" ] || [ -x "$c/bin/java.exe" ]; then echo "$c"; return; fi
@@ -67,12 +70,12 @@ construit() {
     fi
 }
 
-# Build racine : fabric 1.21.1, fabric 1.20.1, neoforge 1.21.1, forge 1.20.1, forge 1.19.2, forge 1.18.2.
-printf '\n== Build racine (Fabric, NeoForge, Forge 1.20.1 / 1.19.2 / 1.18.2)\n'
-for d in fabric fabric1201 neoforge forge forge1192 forge1182; do rm -f "$RACINE/$d"/build/libs/*.jar; done
+# Build racine : fabric 1.21.1, fabric 1.20.1, fabric 1.21.11, neoforge 1.21.1, forge 1.20.1, forge 1.19.2, forge 1.18.2.
+printf '\n== Build racine (Fabric 1.21.1 / 1.20.1 / 1.21.11 / 1.21.9-1.21.10 / 1.21.6-1.21.8 / 1.21.4 / 1.21.5 / 1.21.2-1.21.3, NeoForge, Forge 1.20.1 / 1.19.2 / 1.18.2)\n'
+for d in fabric fabric1201 fabric12111 fabric12110 fabric12108 fabric12104 fabric12105 fabric12103 neoforge forge forge1192 forge1182; do rm -f "$RACINE/$d"/build/libs/*.jar; done
 if (cd "$RACINE" && ./gradlew build $OFFLINE -q >"$SORTIE/racine.log" 2>&1); then
     ok=1
-    for d in fabric fabric1201 neoforge forge forge1192 forge1182; do
+    for d in fabric fabric1201 fabric12111 fabric12110 fabric12108 fabric12104 fabric12105 fabric12103 neoforge forge forge1192 forge1182; do
         copie "$RACINE/$d" || { echo "  ECHEC : aucun jar dans $d/build/libs"; ok=0; ECHECS=$((ECHECS + 1)); }
     done
     [ "$ok" = 1 ] && { echo "  OK"; rm -f "$SORTIE/racine.log"; }
@@ -96,6 +99,15 @@ if [ -n "$jdk25" ]; then
     construit "forge-1.7.10" "$RACINE/forge1710" bash -c "cd '$RACINE/forge1710' && JAVA_HOME='$jdk25' ./gradlew build $OFFLINE -q"
 else
     printf '\n== forge-1.7.10\n  ATTN  ignoré : aucun JDK 25 trouvé (RetroFuturaGradle l'"'"'exige)\n'
+    AVERTS=$((AVERTS + 1))
+fi
+# Fabric 26.x : projet à part fabric26/, un jar par plage du jeu (26.1–26.1.2, 26.2, 26.3, 26.4), JDK 25.
+if [ -n "$jdk25" ]; then
+    for mc in 26.1.2 26.2 26.3 26.4; do
+        construit "fabric-$mc" "$RACINE/fabric26" bash -c "cd '$RACINE/fabric26' && JAVA_HOME='$jdk25' ./gradlew build -Pfabric26_minecraft_version=$mc $OFFLINE -q"
+    done
+else
+    printf '\n== fabric-26.x\n  ATTN  ignoré : aucun JDK 25 trouvé (Fabric Loom 1.19 l'"'"'exige)\n'
     AVERTS=$((AVERTS + 1))
 fi
 

@@ -184,4 +184,40 @@ class FtbQuestsTest {
         assertEquals(Map.of("ftbquests:quest/5825892699A8DCB7", 1_730_000_000_000L), completions.get(0));
         assertFalse(catalog.get(0).id().startsWith(BetterQuesting.PREFIX));
     }
+
+    /** FTB Quests 26.x (#56) : livre, groupes et progression en .json5 (commentaires, clés sans guillemets, virgules finales). */
+    @Test
+    void livreEtProgressionEnJson5(@TempDir Path game) throws Exception {
+        Path root = FtbQuests.booksDir(game);
+        Files.createDirectories(root.resolve("chapters"));
+        Files.writeString(root.resolve("chapter_groups.json5"), "{ chapter_groups: [ { id: \"G1\", }, ], }");
+        Files.writeString(root.resolve("chapters").resolve("aether.json5"), """
+                // livre 26.x
+                {
+                  id: "24151251C8730F2E",
+                  group: "G1",
+                  title: "Aether",
+                  quests: [
+                    {
+                      id: "27F62C4B42B16015", /* tâche item */
+                      tasks: [{ count: 10, id: "3677156DC4D715D5", item: { count: 1, id: "minecraft:glowstone" }, type: "item", },],
+                      x: 0.0, y: 16.5,
+                    },
+                  ],
+                }
+                """);
+        List<FtbQuests.Quest> book = FtbQuests.readBook(game, "en_us");
+        assertEquals(1, book.size());
+        assertEquals(FtbQuests.PREFIX + "27F62C4B42B16015", book.get(0).id);
+
+        Path world = game.resolve("world");
+        Files.createDirectories(world.resolve("ftbquests"));
+        Files.writeString(world.resolve("ftbquests").resolve(PLAYER + ".json5"), "{ completed: { \"27F62C4B42B16015\": 1730000000000, }, }");
+        Path progress = FtbQuests.progressFile(world, PLAYER);
+        assertTrue(progress.getFileName().toString().endsWith(".json5"));
+        assertEquals(Map.of(FtbQuests.PREFIX + "27F62C4B42B16015", 1_730_000_000_000L), FtbQuests.readCompleted(progress, null));
+        // 26.x : identifiants décimaux dans la progression (vu en jeu)
+        Files.writeString(world.resolve("ftbquests").resolve(PLAYER + ".json5"), "{ completed: { \"1885667171979165714\": 1796968819173, }, }");
+        assertEquals(Map.of(FtbQuests.PREFIX + "1A2B3C4D5E6F0012", 1_796_968_819_173L), FtbQuests.readCompleted(progress, null));
+    }
 }

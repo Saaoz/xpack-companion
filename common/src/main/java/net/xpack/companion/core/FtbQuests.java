@@ -95,12 +95,12 @@ public final class FtbQuests {
 
         List<JsonObject> chapters = new ArrayList<>();
         Map<JsonObject, String> files = new LinkedHashMap<>();
-        try (DirectoryStream<Path> dir = Files.newDirectoryStream(chaptersDir, "*.snbt")) {
+        try (DirectoryStream<Path> dir = Files.newDirectoryStream(chaptersDir, "*.{snbt,json5}")) {
             for (Path p : dir) {
                 JsonObject c = readObject(p);
                 if (c == null || str(c, "id") == null) continue;
                 String file = p.getFileName().toString();
-                files.put(c, file.substring(0, file.length() - ".snbt".length()));
+                files.put(c, file.substring(0, file.lastIndexOf('.')));
                 chapters.add(c);
             }
         } catch (IOException | RuntimeException e) {
@@ -221,9 +221,11 @@ public final class FtbQuests {
         Path dir = worldDir.resolve("ftbquests");
         Path own = dir.resolve(playerUuid + ".snbt");
         if (Files.isRegularFile(own)) return own;
+        Path own5 = dir.resolve(playerUuid + ".json5");
+        if (Files.isRegularFile(own5)) return own5;
         Path parties = worldDir.resolve("ftbteams").resolve("party");
         if (Files.isDirectory(parties)) {
-            try (DirectoryStream<Path> files = Files.newDirectoryStream(parties, "*.snbt")) {
+            try (DirectoryStream<Path> files = Files.newDirectoryStream(parties, "*.{snbt,json5}")) {
                 for (Path p : files) {
                     String content = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
                     if (content.toLowerCase(Locale.ROOT).contains(playerUuid.toLowerCase(Locale.ROOT))) {
@@ -237,7 +239,7 @@ public final class FtbQuests {
         }
         List<Path> all = new ArrayList<>();
         if (Files.isDirectory(dir)) {
-            try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*.snbt")) {
+            try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*.{snbt,json5}")) {
                 for (Path p : files) all.add(p);
             } catch (IOException | RuntimeException e) {
                 XLog.warn("dossier d'équipes FTB Quests illisible", e);
@@ -261,6 +263,9 @@ public final class FtbQuests {
         if (completed == null || !completed.isJsonObject()) return out;
         for (Map.Entry<String, JsonElement> e : completed.getAsJsonObject().entrySet()) {
             String id = PREFIX + e.getKey().toUpperCase(Locale.ROOT);
+            // FTB Quests 26.x (#56) : identifiants de quête en décimal (long signé) dans la progression .json5.
+            String dec = decimalVersHex(e.getKey());
+            if (dec != null && (known == null ? e.getKey().length() != 16 && file.getFileName().toString().endsWith(".json5") : (!known.contains(id) && known.contains(PREFIX + dec)))) id = PREFIX + dec;
             if (known != null && !known.contains(id)) continue;
             long at = 0;
             try {
@@ -271,6 +276,16 @@ public final class FtbQuests {
             out.put(id, at);
         }
         return out;
+    }
+
+    /** « 1885667171979165730 » → « 1A2B3C4D5E6F0012 » (16 chiffres hexadécimaux), ou null si ce n'est pas un entier décimal. */
+    static String decimalVersHex(String key) {
+        if (key == null || !key.matches("-?\\d{1,19}")) return null;
+        try {
+            return String.format(Locale.ROOT, "%016X", Long.parseLong(key));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     // ------------------------------------------------------------------ source pour QuestWatcher
@@ -359,14 +374,59 @@ public final class FtbQuests {
     }
 
     private static JsonObject readObject(Path file) {
-        if (!Files.isRegularFile(file)) return null;
+        boolean json5 = file.getFileName().toString().endsWith(".json5");
+        if (!Files.isRegularFile(file)) {
+            // FTB Quests 26.x : même modèle de données, rangé en .json5 au lieu de .snbt (#56)
+            String name = file.getFileName().toString();
+            if (!name.endsWith(".snbt")) return null;
+            file = file.resolveSibling(name.substring(0, name.length() - ".snbt".length()) + ".json5");
+            if (!Files.isRegularFile(file)) return null;
+            json5 = true;
+        }
         try {
-            JsonElement e = Snbt.parse(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+            String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+            JsonElement e = json5 ? parseJson5(text) : Snbt.parse(text);
             return e.isJsonObject() ? e.getAsJsonObject() : null;
         } catch (IOException | RuntimeException e) {
             XLog.warn("fichier FTB Quests illisible", e);
             return null; // fichier en cours d'écriture ou abîmé : ignoré
         }
+    }
+
+    /** Retire les commentaires et les virgules finales (hors chaînes), que Gson n'accepte pas. */
+    static String stripJson5(String s) {
+        StringBuilder out = new StringBuilder(s.length());
+        int n = s.length();
+        for (int i = 0; i < n; i++) {
+            char c = s.charAt(i);
+            if (c == '"' || c == '\'') {
+                int j = i + 1;
+                while (j < n && s.charAt(j) != c) j += s.charAt(j) == '\\' ? 2 : 1;
+                out.append(s, i, Math.min(n, j + 1));
+                i = j;
+            } else if (c == '/' && i + 1 < n && s.charAt(i + 1) == '/') {
+                while (i < n && s.charAt(i) != '\n') i++;
+                out.append('\n');
+            } else if (c == '/' && i + 1 < n && s.charAt(i + 1) == '*') {
+                int end = s.indexOf("*/", i + 2);
+                i = end < 0 ? n : end + 1;
+                out.append(' ');
+            } else if (c == '}' || c == ']') {
+                int k = out.length() - 1;
+                while (k >= 0 && Character.isWhitespace(out.charAt(k))) k--;
+                if (k >= 0 && out.charAt(k) == ',') out.deleteCharAt(k);
+                out.append(c);
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
+
+    /** json5 (commentaires, clés sans guillemets, virgules finales) : nettoyé puis lu par Gson en mode souple. */
+    static JsonElement parseJson5(String text) {
+        // J8.parseJson : Gson 2.2.4 de la 1.12.2 n'a pas parseReader ; JsonParser.parse lit déjà en mode souple.
+        return J8.parseJson(new java.io.StringReader(stripJson5(text)));
     }
 
     /** `b` par-dessus `a` (langue du joueur par-dessus l'anglais). */

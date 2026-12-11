@@ -13,6 +13,8 @@ tasks.withType(JavaCompile).configureEach {
 
 loom {
     mixin {
+        // Fabric Loom 1.13+ : le processeur d'annotations Mixin (refmap) n'est plus activé par défaut.
+        useLegacyMixinAp = true
         defaultRefmapName = "xpack.refmap.json"
     }
 }

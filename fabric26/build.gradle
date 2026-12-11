@@ -1,0 +1,89 @@
+// Point d'entrée Fabric 26.x. Projet Gradle à part, comme forge1165/ : depuis la 26.1 le jeu n'est plus
+// obfusqué, et le plugin Fabric qui le prend en charge sans remappage (net.fabricmc.fabric-loom 1.19) exige
+// Gradle 9.8 et Java 25, incompatibles avec le build racine (Gradle 8.14, Loom 1.13).
+// Même code que fabric/ et fabric12111/ : entrée Fabric et Mod Menu (fabric/src/main/java), common, shared/src/main ;
+// ce qui change en 26.x est dans les couches shared/src/mc2601 à mc2604, posées sur mc12111 (voir « Fabric 26.x »
+// dans DEVELOPPEMENT.md).
+plugins {
+    id "net.fabricmc.fabric-loom" version "1.19.7"
+}
+
+// Versions : gradle.properties de la racine (une seule mod_version pour tous les jars).
+// Quatre jars, un par plage du jeu (voir DEVELOPPEMENT.md), choisie par la version de compilation :
+// -Pfabric26_minecraft_version=26.1.2 | 26.2 | 26.3 | 26.4 (défaut : gradle.properties racine, 26.4).
+// Contrôle d'une autre version d'une plage : même option (26.1, 26.1.1).
+def racine = new Properties()
+file("../gradle.properties").withInputStream { racine.load(it) }
+def prop = { String nom -> project.findProperty(nom) ?: racine.getProperty(nom) }
+def mcVersion = prop("fabric26_minecraft_version")
+
+// Plage du jeu couverte par le jar compilé : couches de code (la plus prioritaire d'abord) et plage écrite dans
+// fabric.mod.json. Chaque version 26.x casse des appels utilisés par le mod (DEVELOPPEMENT.md, « Fabric 26.x ») :
+// 26.2 (écrans dans Minecraft.gui), 26.3 (fenêtre SDL3 : touches ; progrès), 26.4 (rendu des écrans sans souris…).
+def plages = [
+    "26.1": [couches: ["mc2601", "mc12111", "main"], minecraft: ">=26.1 <=26.1.2", haute: "26.1.2"],
+    "26.2": [couches: ["mc2602", "mc2601", "mc12111", "main"], minecraft: "26.2", haute: "26.2"],
+    "26.3": [couches: ["mc2603", "mc2602", "mc2601", "mc12111", "main"], minecraft: "26.3", haute: "26.3"],
+    "26.4": [couches: ["mc2604", "mc2603", "mc2602", "mc2601", "mc12111", "main"], minecraft: "26.4", haute: "26.4"],
+]
+def plage = (mcVersion ==~ /26\.1(\.[12])?/) ? plages["26.1"] : plages[mcVersion]
+if (plage == null) throw new GradleException("fabric26 : version du jeu hors des plages connues : " + mcVersion)
+
+version = racine.getProperty("mod_version")
+group = racine.getProperty("mod_group")
+base {
+    // Comme les autres jars couvrant une plage (Forge 1.18.2, Fabric 1.20.1) : nommé d'après sa plus haute version.
+    archivesName = "xpack-companion-fabric-${plage.haute}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 25
+}
+
+repositories {
+    maven { url = "https://maven-central.storage-download.googleapis.com/maven2/" }
+    mavenCentral()
+    // Mod Menu : bouton « Réglages » dans la liste des mods (facultatif à l'exécution).
+    maven { url = "https://maven.terraformersmc.com/releases/" }
+}
+
+dependencies {
+    // Jeu non obfusqué : ni mappings, ni modImplementation (rien à remapper).
+    minecraft "com.mojang:minecraft:${mcVersion}"
+    implementation "net.fabricmc:fabric-loader:${prop("fabric26_loader_version")}"
+    compileOnly("com.terraformersmc:modmenu:${prop("fabric26_modmenu_version")}") { transitive = false }
+}
+
+// Couches de code Minecraft, de la plus prioritaire à la moins prioritaire : un fichier d'une couche
+// remplace celui du même chemin dans les couches suivantes (shared/src/main = Minecraft 1.20 et plus).
+// mc2601 : seulement ce qui diffère de la 1.21.11 (mc12111) ; mc2603 : seulement ce qui diffère de la 26.1–26.2.
+def partage = file("..")
+def couches = plage.couches.collect { new File(partage, "shared/src/${it}/java") }
+
+sourceSets.main {
+    java.srcDirs += [new File(partage, "fabric/src/main/java"), new File(partage, "common/src/main/java")] + couches
+    java.exclude { e ->
+        if (e.directory) return false
+        int i = couches.findIndexOf { e.file.toPath().startsWith(it.toPath()) }
+        return i > 0 && couches.take(i).any { new File(it, e.relativePath.pathString).exists() }
+    }
+    resources.srcDirs += [new File(partage, "shared/src/main/resources")]
+}
+
+processResources {
+    from(new File(partage, "spec/integrity-rules.json")) { into("xpack") }
+    def v = project.version
+    def mc = plage.minecraft
+    inputs.property("version", v)
+    inputs.property("minecraft", mc)
+    filesMatching("fabric.mod.json") {
+        expand("version": v, "minecraft": mc)
+    }
+}
+
+apply from: "${rootDir}/../gradle/build-info.gradle"

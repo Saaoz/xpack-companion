@@ -231,6 +231,7 @@ public final class Client1710 {
                 mc.getNetHandler().addToSendQueue(new C16PacketClientStatus(C16PacketClientStatus.EnumState.REQUEST_STATS));
             }
         }
+        SmokeTest1710.tick(mc, inWorld);
         core.tick();
     }
 
@@ -396,6 +397,7 @@ public final class Client1710 {
             boolean initial = !gotFirstStats;
             gotFirstStats = true;
             if (!done.isEmpty() || initial) core.onAdvancements(done, initial, playtime(mc));
+            SmokeTest1710.onAdvancements(done);
             Integer played = out.get(PLAY_TIME);
             if (played != null) {
                 playerPlaytime = played;

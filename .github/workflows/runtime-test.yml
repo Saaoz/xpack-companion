@@ -2,7 +2,7 @@
 # une régression de mixin ou de loader avant une version. Hors ligne : aucun compte, aucune API XPack.
 # Le client rejoint un monde solo ; avec -Dxpack.smoke.ci=true le mod y accorde un progrès et écrit
 # « XPACK SMOKE OK » dans le journal quand il le détecte. Le workflow échoue sans cette ligne.
-# Pas couvert : 1.12.2 et 1.7.10 (MC-Runtime-Test les gère, mais ces ports n'ont pas ce scénario).
+# Scénario complet sur toutes les versions (1.12.2 et 1.7.10 compris) : jeu-docker.yml.
 name: Runtime test
 
 on:
@@ -25,8 +25,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      # forge1192, forge1182… : lancés par portages-forge.yml.
-      - run: ./gradlew build -x test -x :forge1192:build -x :forge1182:build --console=plain
+      # forge1192, forge1182, fabric12111… : lancés par portages-forge.yml.
+      - run: ./gradlew build -x test -x :forge1192:build -x :forge1182:build -x :fabric12111:build -x :fabric12110:build -x :fabric12108:build -x :fabric12105:build -x :fabric12104:build -x :fabric12103:build --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: runtime-jars

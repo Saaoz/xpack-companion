@@ -1,0 +1,23 @@
+package net.xpack.companion.mixin;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.xpack.companion.client.Compat;
+import net.xpack.companion.client.Gfx;
+import net.xpack.companion.client.StatusBadge;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Badge d'état XPack dans le menu pause (#39, #44), version 26.4 : {@code PauseScreen.extractRenderState} ne
+ * reçoit plus que le {@code GuiGraphicsExtractor}. Voir le même fichier de shared/src/mc2601.
+ */
+@Mixin(PauseScreen.class)
+public abstract class PauseBadgeMixin {
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void xpack$badge(GuiGraphicsExtractor g, CallbackInfo ci) {
+        if (Compat.showsPauseMenu((PauseScreen) (Object) this)) StatusBadge.render(new Gfx(g));
+    }
+}

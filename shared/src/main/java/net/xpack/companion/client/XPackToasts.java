@@ -6,11 +6,8 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.AdvancementToast;
 import net.minecraft.client.gui.components.toasts.Toast;
-import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.xpack.companion.core.Ui;
-import net.xpack.companion.mixin.ToastComponentAccessor;
 
 /**
  * Le toast d'un succès XPack s'affiche dès la réponse du serveur, sous le toast du jeu s'il est
@@ -50,15 +47,15 @@ final class XPackToasts {
 
     private static final List<Placed> placed = new ArrayList<>();
 
-    private static void show(ToastComponent toasts, XToast toast, boolean ownCorner, long now) {
+    private static void show(ToastHost toasts, XToast toast, boolean ownCorner, long now) {
         if (ownCorner) placed.add(new Placed(toast, now));
-        else toasts.addToast(toast);
+        else toasts.add(toast);
     }
 
     /** Pile dans le coin choisi, après les toasts du jeu : depuis le bord haut ou bas, entrée et sortie par le côté. */
-    static void render(Gfx g, ToastComponent toasts) {
+    static void render(Gfx g, ToastHost toasts) {
         // Interface masquée (F1) : comme les toasts du jeu.
-        if (placed.isEmpty() || Minecraft.getInstance().options.hideGui) return;
+        if (placed.isEmpty() || Screens.hideGui(Minecraft.getInstance())) return;
         String corner = corner();
         boolean left = corner.endsWith("_left");
         boolean bottom = corner.startsWith("bottom");
@@ -98,30 +95,20 @@ final class XPackToasts {
         return XPackClient.core() == null ? "top_right" : XPackClient.core().config().toastPosition("top_right");
     }
 
-    /** File d'attente du jeu (mixin facultatif) : sans lui, on ne sait pas si le jeu a des toasts en attente, on suppose que non. */
-    private static boolean queuedByGame(ToastComponent toasts) {
-        try {
-            return !((ToastComponentAccessor) toasts).xpack$queued().isEmpty();
-        } catch (ClassCastException | LinkageError e) {
-            return false;
-        }
-    }
-
     /** Appelé à chaque tick client. */
     static void tick(Minecraft mc) {
         long now = System.currentTimeMillis();
         placed.removeIf(p -> p.hiddenAt > 0 && now - p.hiddenAt >= SLIDE_MS);
         if (unlocks.isEmpty() && alerts.isEmpty() && completions.isEmpty()) return;
-        ToastComponent toasts = mc.getToasts();
+        ToastHost toasts = ToastHost.of(mc);
         // Autre coin que le haut à droite : seulement si le mixin de dessin est actif (facultatif) ; sinon repli sur la file du jeu.
         boolean ownCorner = !"top_right".equals(corner()) && XPackClient.placedToastsRender();
-        boolean gameBusy = toasts.getToast(AdvancementToast.class, Toast.NO_TOKEN) != null
-                || queuedByGame(toasts);
+        boolean gameBusy = toasts.showsGameAdvancement() || toasts.queuedByGame();
         if (gameBusy) gameToastSeenAt = now;
         boolean gameQuiet = !gameBusy && now - gameToastSeenAt >= QUIET_MS;
         // L'alerte d'intégrité, en haut à droite avec le jeu : elle renvoie au lien du chat et à /xpack support.
         if (gameQuiet && !alerts.isEmpty()) {
-            toasts.addToast(alerts.poll());
+            toasts.add(alerts.poll());
         }
         // Succès : tout de suite, même si le toast du jeu est encore là (#210). Depuis la 1.20, la file du
         // jeu lui réserve un emplacement (160 × 32, #32) : il s'affiche dessous, sans chevauchement.
@@ -136,7 +123,7 @@ final class XPackToasts {
         // Ailleurs qu'en haut à droite, rien ne se chevauche : pas besoin d'attendre le jeu.
         if (!ownCorner && !gameQuiet) return;
         // Palier (#60) : une fois le toast du dernier succès parti, avec son propre son.
-        boolean unlockShown = toasts.getToast(XPackToast.class, Toast.NO_TOKEN) != null || placed.stream().anyMatch(p -> p.toast instanceof XPackToast);
+        boolean unlockShown = toasts.shows(XPackToast.class) || placed.stream().anyMatch(p -> p.toast instanceof XPackToast);
         if (unlocks.isEmpty() && !completions.isEmpty() && !unlockShown) {
             CompletionToast toast = completions.poll();
             show(toasts, toast, ownCorner, now);

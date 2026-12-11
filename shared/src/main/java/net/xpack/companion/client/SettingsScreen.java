@@ -23,6 +23,10 @@ public final class SettingsScreen extends XScreen {
     /** État affiché : les boutons sont reconstruits quand il change (code reçu, liaison terminée…). */
     private String shownState = "";
     private int codeY = -1;
+    /** Pas vertical entre deux lignes de boutons, d'après la place disponible ({@link #layout}). */
+    private int step = ROW;
+    /** Texte de confidentialité du bas : masqué seulement quand les boutons ne tiennent pas autrement. */
+    private boolean showPrivacy = true;
 
     public SettingsScreen(Screen parent) {
         super(Texts.tr("xpack.settings.title"));
@@ -44,17 +48,27 @@ public final class SettingsScreen extends XScreen {
         User user = minecraft.getUser();
         String uuid = Compat.userUuid(minecraft);
         int x = width / 2 - 155;
-        int y = 50;
+        XPackCore.LinkState link = core.linkState();
+        boolean codeShown = !core.isLinked(uuid) && link != null && link.userCode() != null;
+        int rows = 4 + (core.localServerFound() || c.usesLocalServer() ? 1 : 0) + (codeShown ? 3 : 1);
+        boolean worldRows = core.inWorld();
+        int y = layout(rows + (worldRows ? 2 : 0), true);
+        if (y < 0 && worldRows && codeShown) {
+            // Liaison en cours sur un petit écran : « monde de test » et support reviennent une fois le compte lié.
+            worldRows = false;
+            y = layout(rows, true);
+        }
+        if (y < 0) y = layout(rows + (worldRows ? 2 : 0), false);
         addRenderableWidget(Widgets.onOff(Boolean.TRUE.equals(c.consented) && c.enabled,
                 x, y, 175, 20, Texts.tr("xpack.settings.sending"), v -> {
                     // Couper l'envoi dans un monde comptabilisé est définitif pour ce monde : on demande d'abord.
                     if (!v && core.sendingOffStopsWorld()) {
-                        minecraft.setScreen(new ConfirmScreen(ok -> {
+                        Screens.set(minecraft, new ConfirmScreen(ok -> {
                             if (ok) {
                                 c.enabled = false;
                                 core.saveConfig();
                             }
-                            minecraft.setScreen(this);
+                            Screens.set(minecraft, this);
                         }, Texts.tr("xpack.settings.sendingOffTitle"), Texts.tr("xpack.settings.sendingOffConfirm")));
                         return;
                     }
@@ -63,8 +77,8 @@ public final class SettingsScreen extends XScreen {
                     core.saveConfig();
                 }));
         // Speedrun à côté de l'envoi, à la place de l'ancienne touche K (#45) : le bas ne garde que « Terminé ».
-        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> minecraft.setScreen(new SpeedrunScreen(this)), x + 180, y, 130, 20));
-        y += ROW;
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> Screens.set(minecraft, new SpeedrunScreen(this)), x + 180, y, 130, 20));
+        y += step;
         addRenderableWidget(Widgets.onOff(c.toasts, x, y, 100, 20, Texts.tr("xpack.settings.toasts"), v -> {
             c.toasts = v;
             core.saveConfig();
@@ -77,7 +91,7 @@ public final class SettingsScreen extends XScreen {
         }));
 
         // Son des succès (#59) : choix du son, volume, et écoute d'une rareté à chaque clic.
-        y += ROW;
+        y += step;
         addRenderableWidget(Widgets.<String>cycle(XPackSounds.PRESETS, XPackSounds.PRESETS.contains(c.sound) ? c.sound : "carillon", p -> Texts.tr("xpack.settings.sound." + p),
                 x, y, 120, 20, Texts.tr("xpack.settings.sound"), v -> {
                     c.sound = v;
@@ -96,7 +110,7 @@ public final class SettingsScreen extends XScreen {
         }, x + 225, y, 85, 20));
 
         // Toasts de succès : coin de l'écran et délai avant l'apparition (le bouton « Essai » les montre).
-        y += ROW;
+        y += step;
         addRenderableWidget(Widgets.<String>cycle(Config.TOAST_POSITIONS, c.toastPosition("top_right"), p -> Texts.tr("xpack.settings.position." + p),
                 x, y, 150, 20, Texts.tr("xpack.settings.position"), v -> {
                     c.toastPosition = v;
@@ -110,7 +124,7 @@ public final class SettingsScreen extends XScreen {
 
         // Serveur de développement sur ce PC (Docker local) : proposé seulement s'il répond.
         if (core.localServerFound() || c.usesLocalServer()) {
-            y += ROW;
+            y += step;
             Button server = Widgets.button(Texts.tr(c.usesLocalServer() ? "xpack.settings.server.local" : "xpack.settings.server.online"), b -> {
                 core.useLocalServer(!c.usesLocalServer());
                 rebuildWidgets();
@@ -120,8 +134,7 @@ public final class SettingsScreen extends XScreen {
         }
 
         // Compte : lier / délier le compte Minecraft actuellement connecté.
-        y += ROW;
-        XPackCore.LinkState link = core.linkState();
+        y += step;
         codeY = -1;
         if (core.isLinked(uuid)) {
             addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.unlink", user.getName()).withStyle(ChatFormatting.RED), b -> {
@@ -131,9 +144,9 @@ public final class SettingsScreen extends XScreen {
         } else if (link != null && link.userCode() != null) {
             addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.openSite"), b -> Compat.openLink(this, link.url()), x, y, 150, 20));
             addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.copyCode"), b -> minecraft.keyboardHandler.setClipboard(link.userCode()), x + 160, y, 150, 20));
-            y += ROW;
+            y += step;
             codeY = y + 6;
-            y += ROW;
+            y += step;
             addRenderableWidget(Widgets.button(Game.translatableKey("gui.cancel"), b -> {
                 core.cancelLinking();
                 rebuildWidgets();
@@ -148,21 +161,43 @@ public final class SettingsScreen extends XScreen {
         }
 
         // Monde ouvert : le déclarer « monde de test » (rien n'est envoyé, rien n'est signalé).
-        if (core.inWorld()) {
-            y += ROW;
+        if (worldRows) {
+            y += step;
             Button practice = Widgets.button(Texts.tr(core.isPracticeWorld() ? "xpack.settings.practiceOn" : "xpack.settings.practice"), b ->
-                    minecraft.setScreen(new ConfirmScreen(ok -> {
+                    Screens.set(minecraft, new ConfirmScreen(ok -> {
                         if (ok) core.markWorldPractice();
-                        minecraft.setScreen(this);
+                        Screens.set(minecraft, this);
                     }, Texts.tr("xpack.settings.practiceConfirmTitle"), Texts.tr("xpack.settings.practiceConfirm"))), x, y, 310, 20);
             practice.active = !core.isPracticeWorld();
             addRenderableWidget(practice);
-            y += ROW;
-            Button support = Widgets.button(Texts.tr("xpack.settings.support"), b -> minecraft.setScreen(new SupportScreen(this)), x, y, 310, 20);
+            y += step;
+            Button support = Widgets.button(Texts.tr("xpack.settings.support"), b -> Screens.set(minecraft, new SupportScreen(this)), x, y, 310, 20);
             support.active = core.canContactSupport();
             addRenderableWidget(support);
         }
         addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height - 28, 200, 20));
+    }
+
+    /**
+     * Place {@code rows} lignes de boutons entre le texte du haut (jusqu'à y=43) et le bas de l'écran : texte de
+     * confidentialité à {@code height - 44} si {@code privacy}, sinon « Terminé » à {@code height - 28}. Resserre le pas
+     * (22 → 20) et remonte la première ligne (50 → 46) au besoin : la fenêtre par défaut du jeu (854x480, interface x2)
+     * ne fait que 240 de haut et les boutons passaient sous « Terminé » (vu par la galerie des tests auto, #52).
+     * Renvoie le y de la première ligne et fixe {@link #step}, ou -1 si rien ne tient avec le texte de confidentialité.
+     */
+    private int layout(int rows, boolean privacy) {
+        int bottom = height - (privacy ? 48 : 32);
+        showPrivacy = privacy;
+        for (int s = ROW; s >= 20; s--) {
+            for (int top : new int[] {50, 46}) {
+                if (top + (rows - 1) * s + 20 <= bottom) {
+                    step = s;
+                    return top;
+                }
+            }
+        }
+        step = 20;
+        return privacy ? -1 : 46; // écran minuscule : au plus serré
     }
 
     /** Prochaine rareté jouée par « Écouter » : on passe de commun à légendaire, clic après clic. */
@@ -201,11 +236,11 @@ public final class SettingsScreen extends XScreen {
             Component code = Texts.tr("xpack.settings.code", link.userCode()).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
             g.centered(font, code, width / 2, codeY, 0xFFFFFF);
         }
-        g.centered(font, Texts.tr("xpack.settings.privacy").withStyle(ChatFormatting.DARK_GRAY), width / 2, height - 44, 0x777777);
+        if (showPrivacy) g.centered(font, Texts.tr("xpack.settings.privacy").withStyle(ChatFormatting.DARK_GRAY), width / 2, height - 44, 0x777777);
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        Screens.set(minecraft, parent);
     }
 }
