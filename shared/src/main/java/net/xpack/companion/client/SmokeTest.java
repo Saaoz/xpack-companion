@@ -139,6 +139,22 @@ final class SmokeTest {
             log("FAIL écran " + name + " : ouverture impossible (" + e + ")");
             return;
         }
+        // Deux options qui se chevauchent : l'une cache l'autre et un clic peut tomber sur la mauvaise (réglages en
+        // 854x480 : « Contacter le support » sous « Terminé », vu par la galerie des tests auto, #52).
+        java.util.List<AbstractWidget> shown = new java.util.ArrayList<>();
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof AbstractWidget && Screens.isVisible((AbstractWidget) child)) shown.add((AbstractWidget) child);
+        }
+        for (int i = 0; i < shown.size(); i++) {
+            for (int j = i + 1; j < shown.size(); j++) {
+                AbstractWidget a = shown.get(i), b = shown.get(j);
+                if (Widgets.x(a) < Widgets.x(b) + b.getWidth() && Widgets.x(b) < Widgets.x(a) + a.getWidth()
+                        && Widgets.y(a) < Widgets.y(b) + b.getHeight() && Widgets.y(b) < Widgets.y(a) + a.getHeight()) {
+                    log("FAIL écran " + name + " : « " + a.getMessage().getString() + " » et « " + b.getMessage().getString()
+                            + " » se chevauchent (écran " + screen.width + "x" + screen.height + ")");
+                }
+            }
+        }
         int widgets = 0;
         for (GuiEventListener child : screen.children()) {
             if (!(child instanceof AbstractWidget) || !Screens.isVisible((AbstractWidget) child)) continue;
