@@ -16,7 +16,7 @@ export MSYS_NO_PATHCONV=1   # Git Bash ne doit pas réécrire les chemins « /ca
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ICI="$RACINE/scripts/jeu-docker"
-IMAGE="xpack-jeu-docker:3"       # à incrémenter quand le Dockerfile ou entree.sh change
+IMAGE="xpack-jeu-docker:5"       # à incrémenter quand le Dockerfile ou entree.sh change
 VOLUME="xpack-jeu-cache"
 DELAI="${XPACK_DELAI_S:-600}"
 MEMOIRE="${XPACK_MEMOIRE:-6g}"
@@ -134,6 +134,7 @@ lance_une() {
     [ -d "$dest/sortie-conteneur/logs" ] && cp -r "$dest/sortie-conteneur/logs" "$dest/" 2>/dev/null
     [ -d "$dest/sortie-conteneur/crash-reports" ] && cp -r "$dest/sortie-conteneur/crash-reports" "$dest/" 2>/dev/null
     ls "$dest"/sortie-conteneur/hs_err_pid*.log >/dev/null 2>&1 && cp "$dest"/sortie-conteneur/hs_err_pid*.log "$dest/" 2>/dev/null
+    [ -d "$dest/sortie-conteneur/captures" ] && cp -r "$dest/sortie-conteneur/captures" "$dest/" 2>/dev/null
     printf '  %-18s fini en %s s (code %s)\n' "$id" "$(cat "$dest/duree.txt")" "$code"
 }
 
@@ -187,7 +188,24 @@ for jar in "${JARS[@]}"; do
         # (hors lignes du scénario lui-même).
         exc="$(grep -nE '^[[:space:]]*at net\.xpack\.|(ERROR|FATAL|Exception).*[Xx][Pp]ack|[Xx][Pp]ack.*(ERROR|Exception)' "$log" | grep -v 'XPACK SMOKE' | head -3)"
         joint="$(grep -cE 'joined the game|logged in with entity id' "$log")"
-        if [ "$scenario" = oui ]; then
+        complet="$(cat "$dest/sortie-conteneur/scenario-complet.txt" 2>/dev/null || echo non)"
+        echecs_scenario="$(grep -F '[SMOKE] FAIL' "$log" | sed 's/.*\[SMOKE\] FAIL //' | head -3 | tr '\n' ';')"
+        if [ "$complet" = oui ]; then
+            # Scénario complet (#51) : triche + alerte, progrès, écran pause, audit des écrans du mod.
+            if [ -n "$echecs_scenario" ]; then
+                verdict="ÉCHEC"; detail="scénario complet : $(echo "$echecs_scenario" | cut -c1-200)"; ECHECS=$((ECHECS + 1))
+            elif ! grep -qF '[SMOKE] quitting' "$log"; then
+                verdict="ÉCHEC"; detail="scénario complet pas allé au bout (pas de « [SMOKE] quitting »), code $code"; ECHECS=$((ECHECS + 1))
+            elif ! grep -q 'XPACK SMOKE OK' "$log"; then
+                verdict="ÉCHEC"; detail="scénario complet fini mais progrès non détecté (« XPACK SMOKE OK » absent)"; ECHECS=$((ECHECS + 1))
+            else
+                n="$(grep -cF '[SMOKE]' "$log")"
+                verdict="RÉUSSI"; detail="scénario complet ($n étapes [SMOKE], aucun FAIL) + XPACK SMOKE OK"
+                grep -qF 'hors ligne : API XPack absente' "$log" && detail="$detail ; hors ligne (envoi non vérifié, #52)"
+                grep -qF 'alerte de triche non vérifiée' "$log" && detail="$detail ; alerte de triche non vérifiée (monde non suivi, #52)"
+            fi
+            [ -n "$exc" ] && detail="$detail ; ATTN exception citant xpack : $(echo "$exc" | head -1 | cut -c1-120)"
+        elif [ "$scenario" = oui ]; then
             if grep -q 'XPACK SMOKE OK' "$log" && [ "$code" = 0 ]; then
                 verdict="RÉUSSI"; detail="XPACK SMOKE OK (scénario -Dxpack.smoke.ci)"
             elif grep -q 'XPACK SMOKE OK' "$log"; then

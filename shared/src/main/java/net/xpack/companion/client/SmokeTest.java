@@ -13,12 +13,14 @@ import org.apache.logging.log4j.Logger;
  * (tâche Gradle {@code runSmoke}). Il rejoue ce que ferait un joueur :
  * commande de triche → alerte → confirmation → progrès accordés → envoi au serveur, puis quitte le jeu.
  * Chaque étape écrit une ligne « [SMOKE] » dans le journal, vérifiée par le script de test.
+ * Aussi sur un jar de release, avec {@code -Dxpack.smoke.ci=true} et l'API locale (voir {@link #release}, #51), sans
+ * jamais accepter le consentement.
  */
 final class SmokeTest {
     /**
      * Actif seulement avec {@code -Dxpack.smoke=true} <b>et</b> quand le code tourne depuis un dossier de classes (espace de
      * travail Gradle : {@code runSmoke}), jamais depuis un jar. Un jar de release (donc un profil de lanceur qui passerait
-     * l'argument JVM) ne peut ainsi pas activer ce scénario, qui accepte le consentement et confirme l'alerte tout seul.
+     * l'argument JVM) ne peut ainsi pas activer ce mode, le seul qui accepte le consentement tout seul.
      */
     static final boolean ENABLED = Boolean.getBoolean("xpack.smoke") && runsFromClassesDirectory();
     /**
@@ -26,13 +28,30 @@ final class SmokeTest {
      * une fois dans le monde local, le mod accorde un progrès via le serveur intégré et écrit {@link #CI_OK}
      * quand le client le voit passer par le mixin. Sans cette ligne, le workflow échoue.
      * Pas de garde « dossier de classes » ici, contrairement à {@link #ENABLED} : le workflow installe le jar
-     * construit et le lance avec cet argument. Ce mode n'accepte aucun consentement et ne fait qu'accorder
-     * {@link #CI_ADVANCEMENT} dans le monde local.
+     * construit et le lance avec cet argument. Ce mode n'accepte aucun consentement et accorde
+     * {@link #CI_ADVANCEMENT} dans le monde local ; avec l'API locale, il joue aussi le scénario complet ({@link #release}).
      */
     static final boolean CI = Boolean.getBoolean("xpack.smoke.ci");
     static final String CI_OK = "XPACK SMOKE OK";
     private static final String CI_ADVANCEMENT = "minecraft:story/root";
     private static final Logger LOG = LogManager.getLogger(SmokeTest.class);
+
+    /**
+     * Propriété lue par la copie de MC-Runtime-Test modifiée par {@code scripts/jeu-docker} (son {@code tickHook} renvoie
+     * {@code false} tant qu'elle vaut {@code true}) : sans elle, MC-Runtime-Test quitte le jeu 100 ticks après l'arrivée
+     * dans le monde, avant la fin du scénario. Sans effet ailleurs.
+     */
+    private static final String MCRT_HOLD = "xpack.mcrt.hold";
+
+    /**
+     * Scénario complet sur un jar de release (#51, tests dans Docker, décision du propriétaire du 11/12/2026) :
+     * {@link #CI} <b>et</b> API réglée sur le serveur local ({@code Config.LOCAL_API}), donc rien ne peut atteindre l'API
+     * en ligne ni les classements. Contrairement à {@link #ENABLED}, ce mode n'accepte <b>jamais</b> le consentement : en
+     * CI l'écran est refusé ({@code MinecraftUi.askConsent}) ; un test qui a besoin de l'envoi range la réponse dans le
+     * dossier XPack du PC de test, comme un joueur qui a déjà dit oui. Décidé au premier tick (la config est chargée).
+     */
+    private static boolean release;
+    private static boolean decided;
 
     private static int ciWait = 20;
     private static boolean ciGranted;
@@ -61,8 +80,28 @@ final class SmokeTest {
         }
     }
 
+    /** Scénario complet en cours : espace de travail Gradle ({@link #ENABLED}) ou jar de release gardé ({@link #release}). */
+    static boolean active() {
+        return ENABLED || release;
+    }
+
     static void log(String message) {
-        if (ENABLED) LOG.info("[SMOKE] {}", message);
+        if (active()) LOG.info("[SMOKE] {}", message);
+    }
+
+    private static boolean held;
+
+    private static void decide(boolean inWorld) {
+        if (!decided && XPackClient.core() != null) {
+            decided = true;
+            release = CI && !ENABLED && XPackClient.core().config().usesLocalServer();
+            if (release) log("scénario complet (jar de release, API locale)");
+        }
+        // Dans le monde seulement : MC-Runtime-Test retenu plus tôt ne créerait jamais la partie.
+        if (release && inWorld && !held && step != Step.DONE) {
+            held = true;
+            System.setProperty(MCRT_HOLD, "true");
+        }
     }
 
     /** Trace écrite aussi en CI : le workflow relit les lignes « xpack » du journal quand il échoue. */
@@ -139,7 +178,8 @@ final class SmokeTest {
 
     static void tick(Minecraft mc, boolean inWorld) {
         if (CI) ciTick(mc, inWorld);
-        if (!ENABLED || step == Step.DONE) return;
+        decide(inWorld);
+        if (!active() || step == Step.DONE) return;
         // Chien de garde : sans lui, une étape qui n'avance jamais laisse le client tourner
         // jusqu'au délai du script, sans dire où ça a bloqué.
         if (++stepTicks > STEP_DEADLINE && step != Step.QUIT) {
@@ -153,7 +193,8 @@ final class SmokeTest {
         switch (step) {
             case WAIT_WORLD: {
                 // Premier lancement : écran de consentement (#40), accepté comme le ferait le joueur.
-                if (Screens.current(mc) instanceof ConsentScreen) {
+                // Espace de travail Gradle seulement : un jar de release ne répond jamais à la place du joueur.
+                if (ENABLED && Screens.current(mc) instanceof ConsentScreen) {
                     ConsentScreen consent = (ConsentScreen) Screens.current(mc);
                     if (!consentSeen) {
                         consentSeen = true;
@@ -186,6 +227,16 @@ final class SmokeTest {
                 break;
             }
             case SEND_CHEAT: {
+                net.xpack.companion.core.XPackCore.Status status = XPackClient.core().status();
+                if (release && (status == net.xpack.companion.core.XPackCore.Status.DISABLED
+                        || status == net.xpack.companion.core.XPackCore.Status.UNLINKED
+                        || status == net.xpack.companion.core.XPackCore.Status.OFFLINE)) {
+                    // L'alerte ne s'affiche que dans un monde suivi par un compte lié : sans API (fausse API, #52),
+                    // rien à vérifier ici. Dit dans le journal, relu par scripts/jeu-docker.
+                    log("alerte de triche non vérifiée : monde non suivi (status=" + status + ")");
+                    go(Step.GRANT, 5);
+                    break;
+                }
                 Game.sendCommand(mc.player.connection, "give @s minecraft:diamond 64");
                 go(Step.EXPECT_WARNING, 5);
                 break;
@@ -205,9 +256,16 @@ final class SmokeTest {
             }
             case GRANT: {
                 log("integrity=" + XPackClient.core().integrity().status());
-                // Le monde est déjà signalé : plus d'alerte, la commande part directement.
-                Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/root");
-                Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/mine_stone");
+                net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+                if (release && server != null) {
+                    // Monde créé par MC-Runtime-Test, commandes de triche peut-être coupées : le serveur intégré
+                    // accorde les progrès lui-même (comme ciTick).
+                    server.execute(() -> Game.runServerCommand(server, "advancement grant @a only minecraft:story/mine_stone"));
+                } else {
+                    // Le monde est déjà signalé : plus d'alerte, la commande part directement.
+                    Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/root");
+                    Game.sendCommand(mc.player.connection, "advancement grant @s only minecraft:story/mine_stone");
+                }
                 go(Step.WAIT_UPLOAD, 20 * 15); // laisse passer au moins deux envois périodiques et une demande de stats
                 break;
             }
@@ -236,6 +294,7 @@ final class SmokeTest {
             case QUIT: {
                 log("quitting");
                 step = Step.DONE;
+                System.clearProperty(MCRT_HOLD);
                 mc.stop();
                 break;
             }

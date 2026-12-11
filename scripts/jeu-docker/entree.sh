@@ -42,6 +42,26 @@ telecharger_mcrt() {
     mv "$MCRT_JAR.part" "$MCRT_JAR"
 }
 
+# MC-Runtime-Test quitte le jeu 100 ticks après l'arrivée dans le monde, avant la fin du scénario du mod. Son
+# McRuntimeTest.tickHook() est fait pour être surchargé : la copie de ce conteneur (MIT, jamais redistribuée) renvoie
+# false tant que la propriété xpack.mcrt.hold vaut true. Le scénario complet du mod (SmokeTest, #51) la pose en
+# entrant et la retire à la fin. Source prise au commit du tag 26.3-5.0.0 (même classe dans tous les jars 5.0.0).
+MCRT_SRC_COMMIT=3305838b72b8f8f3c8b51cd6455f2f8f2fc2c594
+patcher_mcrt() {
+    local cible="$1" dossier="$CACHE/mcrt/patch-$MCRT_SRC_COMMIT"
+    local classe="me/earth/mc_runtime_test/McRuntimeTest.class"
+    if [ ! -s "$dossier/classes/$classe" ]; then
+        rm -rf "$dossier"; mkdir -p "$dossier/src" "$dossier/classes"
+        curl -fsSL "https://raw.githubusercontent.com/headlesshq/mc-runtime-test-mod/$MCRT_SRC_COMMIT/api/src/main/java/me/earth/mc_runtime_test/McRuntimeTest.java" \
+            -o "$dossier/src/McRuntimeTest.java" || return 1
+        perl -0pi -e 's/(public static boolean tickHook\(\) \{\s*return )true;/$1!Boolean.getBoolean("xpack.mcrt.hold");/' "$dossier/src/McRuntimeTest.java"
+        grep -q 'xpack.mcrt.hold' "$dossier/src/McRuntimeTest.java" || { echo "[jeu-docker] tickHook introuvable"; return 1; }
+        /opt/jdk/8/bin/javac -nowarn -d "$dossier/classes" "$dossier/src/McRuntimeTest.java" || return 1
+    fi
+    local abs; abs="$(cd "$(dirname "$cible")" && pwd)/$(basename "$cible")"
+    (cd "$dossier/classes" && /opt/jdk/25/bin/jar uf "$abs" "$classe")
+}
+
 case "$CMD" in
 preparer)
     telecharger_mcrt; r=$?
@@ -57,9 +77,18 @@ lancer)
         cp "$MOD" run/mods/
         # Le jar contient-il le scénario « XPACK SMOKE OK » (-Dxpack.smoke.ci) ? Les classes sont compressées : on les extrait.
         if unzip -p "$MOD" 2>/dev/null | grep -aq "XPACK SMOKE OK"; then echo oui > /out/scenario-ci.txt; else echo non > /out/scenario-ci.txt; fi
+        # Scénario complet sur jar de release (#51) ?
+        if unzip -p "$MOD" 2>/dev/null | grep -aq "xpack.mcrt.hold"; then echo oui > /out/scenario-complet.txt; else echo non > /out/scenario-complet.txt; fi
     fi
     if ! telecharger_mcrt; then exit 3; fi
-    cp "$MCRT_JAR" run/mods/
+    cp "$MCRT_JAR" run/mods/mc-runtime-test.jar
+    if ! patcher_mcrt run/mods/mc-runtime-test.jar; then
+        echo "[jeu-docker] ERREUR OUTIL : MC-Runtime-Test n'a pas pu être adapté au scénario complet"; exit 4
+    fi
+    # Scénario complet du mod (#51) : il ne joue que si l'API est réglée sur le serveur local. Personne n'écoute sur
+    # localhost:8787 tant que la fausse API (#52) n'existe pas : le mod reste hors ligne et le scénario le dit.
+    mkdir -p run/config
+    printf '{"apiUrl":"http://localhost:8787","linkUrl":"http://localhost:5173/link"}\n' > run/config/xpack.json
     cat >> run/options.txt <<OPT
 onboardAccessibility:false
 pauseOnLostFocus:false
@@ -90,7 +119,7 @@ OPT
     echo "[jeu-docker] lancement $LOADER $MC (JDK $JDK, délai ${DELAI}s)"
     timeout -k 30 "$DELAI" xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX +render -noreset" \
         "$HMC_JAVA" -Dhmc.xvfb.check=true -jar headlessmc.jar launch --offline \
-        --jvm "-Djava.awt.headless=true -Dxpack.smoke.ci=true" "$LOADER" "$MC"
+        --jvm "-Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dxpack.smoke.ci=true" "$LOADER" "$MC"
     code=$?
     kill "$SURVEILLANT" 2>/dev/null
     echo "[jeu-docker] code de sortie : $code"
@@ -98,6 +127,7 @@ OPT
     mkdir -p /out
     [ -d run/logs ] && cp -r run/logs /out/ 2>/dev/null
     [ -d run/crash-reports ] && cp -r run/crash-reports /out/ 2>/dev/null
+    [ -d run/screenshots ] && cp -r run/screenshots /out/captures 2>/dev/null
     find run -maxdepth 2 -name 'hs_err_pid*.log' -exec cp {} /out/ \; 2>/dev/null
     exit "$code"
     ;;
