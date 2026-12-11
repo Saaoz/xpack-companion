@@ -56,7 +56,8 @@ final class SmokeTest {
     private static int ciWait = 20;
     private static boolean ciGranted;
 
-    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, QUESTS_WAIT, WAIT_UPLOAD, PAUSE, QUESTS_SEEN, AUDIT, QUIT, DONE }
+    private enum Step { WAIT_WORLD, SEND_CHEAT, EXPECT_WARNING, GRANT, QUESTS_WAIT, WAIT_UPLOAD, PAUSE, QUESTS_SEEN, TOASTS, INPUTS, SUPPORT, ALERT, CHAT_LINK, AUDIT,
+        STOP_OPEN, STOP_CONFIRM, STOP_DURING, STOP_RESUME, STOP_REJOIN, QUIT, DONE }
 
     private static Step step = Step.WAIT_WORLD;
     private static int wait;
@@ -85,6 +86,40 @@ final class SmokeTest {
     private static final String QUEST_DIRT = "ftbquests:quest/1A2B3C4D5E6F0011";
     private static final String QUEST_COBBLE = "ftbquests:quest/1A2B3C4D5E6F0012";
 
+    /**
+     * Variante du scénario complet ({@code -Dxpack.smoke.cas=…}, passée par {@code scripts/jeu-docker} avec {@code --cas}, #54).
+     * « pause » : dans un monde comptabilisé et sans triche, l'envoi est coupé (écran de confirmation), un progrès et des objets
+     * arrivent pendant la coupure, l'envoi est rétabli, puis le mod quitte et retrouve le monde : il doit rester arrêté.
+     * Lue seulement en mode {@link #release}. Rien n'est envoyé ailleurs qu'à la fausse API locale.
+     */
+    private static final String CAS = System.getProperty("xpack.smoke.cas", "");
+    private static final boolean CAS_PAUSE = "pause".equals(CAS);
+    /**
+     * « alerte » : monde propre que le serveur intégré passe en créatif ; le mod le détecte seul (premier signalement), affiche
+     * l'alerte et écrit dans le chat le lien « [Contacter le support] », que {@link SmokeInputs} clique à la souris.
+     */
+    private static final boolean CAS_ALERTE = "alerte".equals(CAS);
+    private static boolean alertAsked;
+
+    /** Toasts de succès (#54) : un progrès accordé par coin, la fausse API répond « unlocked » pour chacun. */
+    private static final String[] TOAST_CORNERS = {"top_right", "top_left", "bottom_right", "bottom_left"};
+    private static final String[] TOAST_ADVANCEMENTS = {"minecraft:story/upgrade_tools", "minecraft:story/smelt_iron",
+            "minecraft:story/obtain_armor", "minecraft:story/lava_bucket"};
+    private static int toastIndex;
+    private static boolean toastGranted;
+    private static String toastCornerBefore;
+    private static boolean toastSeen;
+
+    /** Limite du support (#54) : 3 demandes, la fausse API répond 200, puis 429 avec délai, puis 429 sans délai. */
+    private static final String[] SUPPORT_EXPECTED = {"xpack.support.sent", "xpack.support.limited", "xpack.support.limitedNoTime"};
+    private static int supportIndex;
+    private static SupportScreen supportScreen;
+    private static boolean supportSent;
+    private static boolean supportResultSeen;
+
+    /** Coupure de l'envoi (cas « pause »). */
+    private static SettingsScreen stopSettings;
+
     private SmokeTest() {}
 
     private static boolean runsFromClassesDirectory() {
@@ -110,7 +145,8 @@ final class SmokeTest {
     private static void decide(boolean inWorld) {
         if (!decided && XPackClient.core() != null) {
             decided = true;
-            release = CI && !ENABLED && XPackClient.core().config().usesLocalServer();
+            // Cas « config-… » (#54) : config/xpack.json forgée, on regarde seulement ce que fait le mod au démarrage.
+            release = CI && !ENABLED && XPackClient.core().config().usesLocalServer() && !CAS.startsWith("config");
             if (release) log("scénario complet (jar de release, API locale)");
         }
         // Dans le monde seulement : MC-Runtime-Test retenu plus tôt ne créerait jamais la partie.
@@ -241,7 +277,8 @@ final class SmokeTest {
                 }
                 if (inWorld && XPackClient.core().status() != net.xpack.companion.core.XPackCore.Status.OFFLINE) {
                     log("in world, status=" + XPackClient.core().status());
-                    go(Step.SEND_CHEAT, 40);
+                    // Cas « pause » (#54) : monde propre, sans triche, pour la coupure de l'envoi. Sinon : toasts, puis la triche.
+                    go(release && CAS_PAUSE ? Step.STOP_OPEN : release && CAS_ALERTE ? Step.ALERT : release ? Step.TOASTS : Step.SEND_CHEAT, 40);
                 } else if (inWorld && stepTicks > OFFLINE_GRACE) {
                     // Sans l'API XPack (dépôt privé), le statut reste OFFLINE : on continue quand même.
                     // Tout ce qui ne dépend pas du serveur reste vérifié : alerte de triche, écrans,
@@ -344,7 +381,7 @@ final class SmokeTest {
                     Screens.set(mc, null);
                     go(Step.QUESTS_SEEN, 20);
                 } else {
-                    go(Step.AUDIT, 5);
+                    go(release ? Step.SUPPORT : Step.AUDIT, 5);
                 }
                 break;
             }
@@ -352,11 +389,209 @@ final class SmokeTest {
                 boolean dirt = XPackClient.core().seen(QUEST_DIRT), cobble = XPackClient.core().seen(QUEST_COBBLE);
                 if (dirt && cobble) {
                     log("quêtes de test vues par le mod avant l'audit");
-                    go(Step.AUDIT, 20 * 8); // laisse partir l'envoi groupé (toutes les 5 s)
+                    go(Step.SUPPORT, 20 * 8); // laisse partir l'envoi groupé (toutes les 5 s)
                 } else if (stepTicks > 20 * 45) {
                     log("FAIL quêtes de test non vues après 45 s (terre=" + dirt + ", pierre=" + cobble + ")");
-                    go(Step.AUDIT, 5);
+                    go(Step.SUPPORT, 5);
                 }
+                break;
+            }
+            case TOASTS: {
+                // Toasts de succès (#54), avant la triche (monde comptabilisé, comme pour un joueur) : un progrès par coin, la
+                // fausse API répond « unlocked », le toast doit apparaître ; capture pour la galerie.
+                net.xpack.companion.core.Config config = XPackClient.core().config();
+                net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+                if (toastIndex >= TOAST_CORNERS.length || server == null) {
+                    if (server == null) log("FAIL toasts : pas de serveur intégré");
+                    config.toastPosition = toastCornerBefore;
+                    XPackClient.core().saveConfig();
+                    go(SmokeInputs.available() ? Step.INPUTS : Step.SEND_CHEAT, 20 * 6); // le dernier toast repart avant la suite
+                    break;
+                }
+                String corner = TOAST_CORNERS[toastIndex];
+                if (!toastGranted) {
+                    if (toastIndex == 0) toastCornerBefore = config.toastPosition;
+                    if (XPackToasts.showingUnlock(mc) && stepTicks < 20 * 15) break; // le toast d'avant n'est pas encore parti
+                    config.toastPosition = corner;
+                    XPackClient.core().saveConfig();
+                    String adv = TOAST_ADVANCEMENTS[toastIndex];
+                    server.execute(() -> Game.runServerCommand(server, "advancement grant @a only " + adv));
+                    toastGranted = true;
+                    stepTicks = 0;
+                    break;
+                }
+                if (toastSeen) {
+                    shot(mc, "xpack-toast-" + corner.replace('_', '-') + ".png");
+                    toastSeen = false;
+                    toastIndex++;
+                    toastGranted = false;
+                    stepTicks = 0;
+                } else if (XPackToasts.showingUnlock(mc)) {
+                    boolean own = !"top_right".equals(corner) && XPackClient.placedToastsRender();
+                    log("toast affiché, coin=" + corner + (own ? "" : "top_right".equals(corner) ? " (file du jeu)"
+                            : " ATTN dessiné en haut à droite : mixin de dessin des coins inactif"));
+                    toastSeen = true;
+                    wait = 15; // fin du glissement d'entrée, puis capture
+                } else if (stepTicks > 20 * 20) {
+                    log("FAIL toast non affiché en 20 s (coin=" + corner + ")");
+                    toastIndex++;
+                    toastGranted = false;
+                    stepTicks = 0;
+                }
+                break;
+            }
+            case SUPPORT: {
+                // Limite du support (#54) : la fausse API accepte la 1re demande, puis répond 429 avec puis sans délai.
+                if (supportIndex >= SUPPORT_EXPECTED.length) {
+                    Screens.set(mc, null);
+                    go(Step.AUDIT, 5);
+                    break;
+                }
+                if (supportScreen == null) {
+                    supportScreen = new SupportScreen(null);
+                    Screens.set(mc, supportScreen);
+                    wait = 10;
+                    break;
+                }
+                if (supportScreen.resultForTest() == null) {
+                    if (!supportSent) {
+                        supportSent = true;
+                        stepTicks = 0;
+                        if (!supportScreen.sendForTest("XPack test " + (supportIndex + 1))) {
+                            log("FAIL support : envoi impossible (bouton inactif ou compte non lié)");
+                            supportIndex = SUPPORT_EXPECTED.length;
+                        }
+                    } else if (stepTicks > 20 * 15) {
+                        log("FAIL support : pas de réponse en 15 s (demande " + (supportIndex + 1) + ")");
+                        supportIndex = SUPPORT_EXPECTED.length;
+                    }
+                    break;
+                }
+                if (!supportResultSeen) {
+                    supportResultSeen = true;
+                    wait = 10; // le message s'affiche avant la capture
+                    break;
+                }
+                supportResultSeen = false;
+                supportSent = false;
+                String result = supportScreen.resultForTest();
+                log("support " + (supportIndex + 1) + " : " + result + " (réessai dans " + supportScreen.retryMinutesForTest() + " min)");
+                if (!result.equals(SUPPORT_EXPECTED[supportIndex])) {
+                    log("FAIL support " + (supportIndex + 1) + " : attendu " + SUPPORT_EXPECTED[supportIndex] + ", reçu " + result);
+                }
+                shot(mc, "xpack-support-" + (supportIndex + 1) + ".png");
+                supportIndex++;
+                supportScreen = null;
+                go(Step.SUPPORT, 10);
+                break;
+            }
+            case INPUTS: {
+                // Vraies entrées clavier et souris (xdotool, image Docker seulement) : commandes tapées, complétion, touches,
+                // Mod Menu, F3+F4 annulé. Avant la triche : F3+F4 doit encore déclencher l'alerte.
+                stepTicks = 0; // chaque action a sa propre limite (20 s)
+                if (SmokeInputs.tick(mc, "principal")) go(Step.SEND_CHEAT, 10);
+                break;
+            }
+            case ALERT: {
+                net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+                if (!alertAsked) {
+                    alertAsked = true;
+                    if (server == null) {
+                        log("FAIL alerte : pas de serveur intégré");
+                        go(Step.QUIT, 0);
+                        break;
+                    }
+                    server.execute(() -> Game.runServerCommand(server, "gamemode creative @a"));
+                    log("alerte : mode créatif donné par le serveur");
+                    break;
+                }
+                String integrity = String.valueOf(XPackClient.core().integrity().status());
+                if (!integrity.equals("SIGNALE")) {
+                    if (stepTicks > 20 * 15) {
+                        log("FAIL alerte : créatif non détecté en 15 s (integrity=" + integrity + ")");
+                        go(Step.QUIT, 0);
+                    }
+                    break;
+                }
+                if (wait == 0 && stepTicks < 1000) {
+                    log("alerte automatique : integrity=" + integrity + ", raisons=" + XPackClient.core().integrity().reasons());
+                    stepTicks = 1000;
+                    wait = 20; // toast d'alerte affiché, puis capture
+                    break;
+                }
+                shot(mc, "xpack-alerte-auto.png");
+                if (server != null) server.execute(() -> Game.runServerCommand(server, "gamemode survival @a"));
+                go(SmokeInputs.available() ? Step.CHAT_LINK : Step.QUIT, 20);
+                break;
+            }
+            case CHAT_LINK: {
+                // Cas « alerte » : le lien « [Contacter le support] » du chat, cliqué à la souris.
+                stepTicks = 0;
+                if (SmokeInputs.tick(mc, "lien")) go(Step.QUIT, 20 * 3);
+                break;
+            }
+            case STOP_OPEN: {
+                // Cas « pause » (#54) : l'envoi est coupé depuis les réglages, dans un monde comptabilisé.
+                stopSettings = new SettingsScreen(null);
+                Screens.set(mc, stopSettings);
+                log("coupure : sendingOffStopsWorld=" + XPackClient.core().sendingOffStopsWorld());
+                stopSettings.sendingForTest(false);
+                go(Step.STOP_CONFIRM, 20);
+                break;
+            }
+            case STOP_CONFIRM: {
+                Screen screen = Screens.current(mc);
+                if (!(screen instanceof net.minecraft.client.gui.screens.ConfirmScreen)) {
+                    log("FAIL coupure : pas d'écran de confirmation (écran=" + screen + ")");
+                    go(Step.QUIT, 0);
+                    break;
+                }
+                log("stop confirmation shown");
+                shot(mc, "xpack-confirmation-coupure.png");
+                wait = 5;
+                stopSettings.confirmStopForTest(true);
+                log("coupure confirmée : enabled=" + XPackClient.core().config().enabled + ", status=" + XPackClient.core().status());
+                Screens.set(mc, null);
+                go(Step.STOP_DURING, 40); // le mod relève l'inventaire du début de la coupure
+                break;
+            }
+            case STOP_DURING: {
+                net.minecraft.client.server.IntegratedServer server = mc.getSingleplayerServer();
+                if (server == null) {
+                    log("FAIL coupure : pas de serveur intégré");
+                    go(Step.QUIT, 0);
+                    break;
+                }
+                server.execute(() -> {
+                    Game.runServerCommand(server, "advancement grant @a only minecraft:story/mine_stone");
+                    Game.runServerCommand(server, "give @a minecraft:diamond_block 3");
+                });
+                log("pendant la coupure : progrès mine_stone et 3 blocs de diamant (objet de valeur, spec/integrity-rules.json) donnés par le serveur");
+                go(Step.STOP_RESUME, 20 * 8);
+                break;
+            }
+            case STOP_RESUME: {
+                stopSettings = new SettingsScreen(null);
+                Screens.set(mc, stopSettings);
+                stopSettings.sendingForTest(true);
+                log("envoi rétabli : enabled=" + XPackClient.core().config().enabled + ", status=" + XPackClient.core().status());
+                Screens.set(mc, null);
+                go(Step.STOP_REJOIN, 20 * 10); // tracking_paused, objets apparus (via « pause ») et progrès partent
+                break;
+            }
+            case STOP_REJOIN: {
+                if (stepTicks < 1000) {
+                    XPackClient.rejoinForTest(mc);
+                    stepTicks = 1000;
+                    wait = 40;
+                    break;
+                }
+                net.xpack.companion.core.XPackCore.Status status = XPackClient.core().status();
+                log("after rejoin status=" + status);
+                if (status != net.xpack.companion.core.XPackCore.Status.TRACKING_STOPPED) {
+                    log("FAIL coupure : après sortie et retour, le monde devrait rester arrêté (TRACKING_STOPPED), statut " + status);
+                }
+                go(Step.QUIT, 20 * 8); // laisse partir l'envoi groupé
                 break;
             }
             case AUDIT: {

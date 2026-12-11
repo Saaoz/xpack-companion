@@ -5,6 +5,7 @@
 # Même script qu'en local : scripts/jars-de-test.sh puis scripts/jeu-docker/lancer.sh (voir DEVELOPPEMENT.md).
 # Dépôt public : minutes gratuites. Seulement quand le code du mod ou l'outillage de test change (filtres de chemins).
 # Ajouter une version = une ligne dans la matrice « jouer » (motif = début du nom du jar, avec le tiret final).
+# Job « variantes » : lancer.sh --cas (#54), sur une version par loader.
 name: Tests en jeu (Docker)
 
 on:
@@ -140,6 +141,61 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: jeu-${{ matrix.version }}
+          path: |
+            scripts/.sortie/jeu-docker/*/resume.txt
+            scripts/.sortie/jeu-docker/*/galerie.html
+            scripts/.sortie/jeu-docker/*/*/logs/
+            scripts/.sortie/jeu-docker/*/*/crash-reports/
+            scripts/.sortie/jeu-docker/*/*/captures/
+            scripts/.sortie/jeu-docker/*/*/*.txt
+            scripts/.sortie/jeu-docker/*/*/*.log
+            scripts/.sortie/jeu-docker/*/*/api-recue.jsonl
+          if-no-files-found: ignore
+
+  # Variantes du scénario (#54) : coupure de l'envoi, config/xpack.json forgée (adresse, consentement). Une version par loader.
+  variantes:
+    name: ${{ matrix.version }} (${{ matrix.cas }})
+    needs: jars
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [fabric-1.21.1, forge-1.20.1, neoforge-1.21.1, fabric-26.3]
+        cas: [pause, alerte, config-url, config-consent]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars-de-test
+          path: build/test-jars/${{ github.sha }}
+      - name: Nom de l'image
+        id: image
+        run: echo "tag=$(sed -n 's/^IMAGE="\([^"]*\)".*/\1/p' scripts/jeu-docker/lancer.sh)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      # Image en cache GitHub : JDK et HeadlessMC ne se retéléchargent que si le Dockerfile change.
+      - uses: docker/build-push-action@v6
+        with:
+          context: scripts/jeu-docker
+          tags: ${{ steps.image.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=jeu-docker
+          cache-to: type=gha,scope=jeu-docker,mode=max
+      - name: Lancer le client sans écran
+        env:
+          XPACK_MEMOIRE: 8g
+        run: |
+          chmod +x scripts/jeu-docker/*.sh
+          scripts/jeu-docker/lancer.sh "build/test-jars/${{ github.sha }}" --parallele 1 --seulement "${{ matrix.version }}-" --cas "${{ matrix.cas }}"
+      - name: Résumé
+        if: always()
+        run: |
+          f=$(ls scripts/.sortie/jeu-docker/*/resume.txt 2>/dev/null | head -1)
+          [ -n "$f" ] && { echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jeu-${{ matrix.version }}-${{ matrix.cas }}
           path: |
             scripts/.sortie/jeu-docker/*/resume.txt
             scripts/.sortie/jeu-docker/*/galerie.html

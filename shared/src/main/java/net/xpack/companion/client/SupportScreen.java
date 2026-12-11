@@ -44,20 +44,44 @@ public final class SupportScreen extends XScreen {
         int boxY = 40 + summary(core).size() * 10 + 8;
         message = Widgets.multiLine(font, x, boxY, 310, 60, Texts.tr("xpack.support.placeholder"), MAX_MESSAGE, draft, v -> draft = v);
         addRenderableWidget(message);
-        Button send = Widgets.button(Texts.tr(sending ? "xpack.support.sending" : "xpack.support.send"), b -> {
-            sending = true;
-            rebuildWidgets();
-            core.sendSupportDetailed(draft, outcome -> {
-                sending = false;
-                retryMinutes = core.supportRetryMinutes();
-                result = outcome == XPackCore.SupportOutcome.SENT ? "xpack.support.sent" : outcome == XPackCore.SupportOutcome.RECEIVED_NO_MAIL ? "xpack.support.receivedNoMail"
-                        : outcome == XPackCore.SupportOutcome.RATE_LIMITED ? (retryMinutes > 0 ? "xpack.support.limited" : "xpack.support.limitedNoTime") : "xpack.support.failed";
-                rebuildWidgets();
-            });
-        }, x, boxY + 68, 150, 20);
-        send.active = !sending && !"xpack.support.sent".equals(result) && !"xpack.support.receivedNoMail".equals(result);
+        Button send = Widgets.button(Texts.tr(sending ? "xpack.support.sending" : "xpack.support.send"), b -> send(core), x, boxY + 68, 150, 20);
+        send.active = canSend();
         addRenderableWidget(send);
         addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, boxY + 68, 150, 20));
+    }
+
+    private boolean canSend() {
+        return !sending && !"xpack.support.sent".equals(result) && !"xpack.support.receivedNoMail".equals(result);
+    }
+
+    private void send(XPackCore core) {
+        sending = true;
+        rebuildWidgets();
+        core.sendSupportDetailed(draft, outcome -> {
+            sending = false;
+            retryMinutes = core.supportRetryMinutes();
+            result = outcome == XPackCore.SupportOutcome.SENT ? "xpack.support.sent" : outcome == XPackCore.SupportOutcome.RECEIVED_NO_MAIL ? "xpack.support.receivedNoMail"
+                    : outcome == XPackCore.SupportOutcome.RATE_LIMITED ? (retryMinutes > 0 ? "xpack.support.limited" : "xpack.support.limitedNoTime") : "xpack.support.failed";
+            rebuildWidgets();
+        });
+    }
+
+    /** Test en jeu (SmokeTest, #54) : comme un clic sur « Envoyer », si le bouton est actif. Faux sinon. */
+    boolean sendForTest(String text) {
+        XPackCore core = XPackClient.core();
+        if (core == null || !core.canContactSupport() || !canSend()) return false;
+        draft = text;
+        send(core);
+        return true;
+    }
+
+    /** Test en jeu : clé du résultat affiché (null tant que la réponse n'est pas arrivée) et minutes avant de réessayer. */
+    String resultForTest() {
+        return result;
+    }
+
+    int retryMinutesForTest() {
+        return retryMinutes;
     }
 
     /** Ce qui sera envoyé, en clair. */

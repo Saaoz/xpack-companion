@@ -93,4 +93,17 @@ public final class Compat {
     static double toastTime(ToastComponent toasts, long ms) {
         return ms;
     }
+
+    // Tests Docker (SmokeInputs, #54) : vraies entrées clavier et souris.
+
+    /** Échelle de l'interface (pixels de la fenêtre par unité d'interface). */
+    static double guiScale(net.minecraft.client.Minecraft mc) {
+        return mc.getWindow().getGuiScale();
+    }
+
+    /** Style du texte du chat sous ce point de l'interface (chat ouvert), ou null. */
+    static net.minecraft.network.chat.Style chatStyleAt(net.minecraft.client.Minecraft mc, double x, double y) {
+        return mc.gui.getChat().getClickedComponentStyleAt(x, y);
+    }
+
 }

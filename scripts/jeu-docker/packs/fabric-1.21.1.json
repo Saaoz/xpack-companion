@@ -42,6 +42,20 @@
       "url": "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-quests-fabric/2101.1.41/ftb-quests-fabric-2101.1.41.jar",
       "sha256": "af6e0afef20bd1582b908d4f08da41ff9f48ca454f96e7277f36e1af63febf0d",
       "origine": "maven.ftb.dev"
+    },
+    {
+      "nom": "placeholder-api",
+      "fichier": "placeholder-api-2.4.2+1.21.jar",
+      "url": "https://cdn.modrinth.com/data/eXts2L7r/versions/U5bhVym2/placeholder-api-2.4.2%2B1.21.jar",
+      "sha256": "c0187ee299527ac7a3e0b1e83601dcdc0de631e286fe41e6be1a75958ea8e443",
+      "origine": "modrinth 2.4.2+1.21 (requis par Mod Menu)"
+    },
+    {
+      "nom": "modmenu",
+      "fichier": "modmenu-11.0.5.jar",
+      "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/6lgOkclV/modmenu-11.0.5.jar",
+      "sha256": "afa55fe4e7c48560126dbe654fa9647f141bc6ffd3ce35525b65dd65d88251b5",
+      "origine": "modrinth 11.0.5 (bouton de réglages, #54)"
     }
   ]
 }

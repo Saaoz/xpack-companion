@@ -7,8 +7,12 @@ let lignes = [];
 try {
   lignes = fs.readFileSync(fichier, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 } catch (e) {
+  // Config forgée (#54) : ne rien recevoir du tout est la réponse attendue.
+  if (/^config-/.test(process.env.XPACK_CAS || "") && e.code === "ENOENT") lignes = [];
+  else {
   console.log("MANQUE: journal de la fausse API illisible ou absent (" + (e.code || e.message) + ")");
   process.exit(1);
+  }
 }
 const evenements = [];
 for (const l of lignes) {
@@ -16,12 +20,48 @@ for (const l of lignes) {
     for (const e of l.corps.events) evenements.push(e);
   }
 }
+const CAS = process.env.XPACK_CAS || "";
 let manque = 0;
 function verif(ok, texte) {
   console.log((ok ? "OK: " : "MANQUE: ") + texte);
   if (!ok) manque++;
 }
-verif(lignes.some((l) => l.methode === "POST" && l.chemin === "/v1/sessions" && l.statut === 200), "session ouverte (POST /v1/sessions)");
+if (!/^config-/.test(CAS)) verif(lignes.some((l) => l.methode === "POST" && l.chemin === "/v1/sessions" && l.statut === 200), "session ouverte (POST /v1/sessions)");
+if (CAS === "config-url") {
+  // config/xpack.json forgée vers evil.example (#54) : aucune requête ne doit y partir (lancer.sh renvoie cet hôte ici).
+  const malveillantes = lignes.filter((l) => /evil\.example/i.test(l.hote || ""));
+  verif(malveillantes.length === 0, "aucune requête vers l'adresse forgée evil.example (" + malveillantes.map((l) => l.methode + " " + l.chemin).join(", ") + ")");
+  process.exit(manque ? 1 : 0);
+}
+if (CAS === "config-consent") {
+  // « consented: true » forgé (#54) : consentement refusé, donc ni session ni événement.
+  const envois = lignes.filter((l) => l.methode === "POST" && /^\/v1\/sessions/.test(l.chemin));
+  verif(envois.length === 0, "aucune session ni événement envoyé sans consentement (" + envois.length + " requête(s) /v1/sessions)");
+  process.exit(manque ? 1 : 0);
+}
+if (CAS === "alerte") {
+  // Cas « alerte » (#54) : le mod détecte seul le mode créatif et le signale, sans commande tapée.
+  const integrite = evenements.filter((e) => e.type === "integrity");
+  verif(integrite.some((e) => e.reason === "creative"), "événement integrity { reason: creative } reçu (" + integrite.map((e) => e.reason).join(", ") + ")");
+  verif(!lignes.some((l) => l.methode === "POST" && l.chemin === "/v1/support/reports"), "aucune demande au support (le lien ouvre l'écran, rien n'est envoyé)");
+  process.exit(manque ? 1 : 0);
+}
+if (CAS === "pause") {
+  // Cas « pause » (#54) : envoi coupé puis rétabli dans un monde propre. Aucune triche ici.
+  const ev = (t) => evenements.filter((e) => e.type === t);
+  verif(ev("integrity").length === 0, "aucun événement integrity (le monde n'a pas triché ; une coupure n'est pas un signalement)");
+  const coupures = ev("tracking_paused");
+  verif(coupures.length > 0 && coupures.every((e) => typeof e.fromAt === "string" && typeof e.fromPlaytimeTicks === "number"), "événement tracking_paused reçu à la reprise, avec fromAt et fromPlaytimeTicks (" + coupures.length + ")");
+  const pendant = ev("advancement").filter((e) => e.key === "minecraft:story/mine_stone");
+  verif(pendant.length > 0 && pendant.every((e) => e.duringPause === true && e.snapshot === true), "progrès obtenu pendant la coupure envoyé marqué duringPause et instantané (non compté) : " + JSON.stringify(pendant.map((e) => ({ d: e.duringPause, s: e.snapshot }))));
+  const objets = ev("item").filter((e) => e.key === "minecraft:diamond_block");
+  verif(objets.some((e) => e.via === "pause"), "blocs de diamant apparus pendant la coupure envoyés avec via « pause » (" + objets.map((e) => e.via + "x" + e.value).join(", ") + ")");
+  verif(lignes.filter((l) => l.methode === "POST" && l.chemin === "/v1/sessions").length >= 2, "session rouverte après la sortie et le retour dans le monde");
+  process.exit(manque ? 1 : 0);
+}
+// Limite du support (#54) : 3 demandes, réponses 200, 429, 429.
+const support = lignes.filter((l) => l.methode === "POST" && l.chemin === "/v1/support/reports");
+if (!process.env.XPACK_ANCIEN) verif(support.length === 3 && support[0].statut === 200 && support[1].statut === 429 && support[2].statut === 429, "3 demandes au support : 200 puis 429 et 429 (" + support.map((l) => l.statut).join(", ") + ")");
 // L'alerte de triche : événement integrity, raison « command », détail « /give » sans arguments (rien de ce que le joueur a tapé).
 const integrite = evenements.filter((e) => e.type === "integrity");
 verif(integrite.some((e) => e.reason === "command" && e.detail === "/give"), "événement integrity { reason: command, detail: \"/give\" } reçu (" + integrite.length + " integrity au total)");
