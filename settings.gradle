@@ -9,7 +9,11 @@ pluginManagement {
 }
 
 rootProject.name = "xpack-companion"
-include("common", "fabric", "neoforge", "forge")
-// Portages Forge plus anciens, un sous-projet par version (DEVELOPPEMENT.md, « Portages Forge »).
-include("forge1192", "forge1182")
-include("fabric1201", "fabric12111", "fabric12110", "fabric12104", "fabric12105", "fabric12103", "fabric12108")
+include("common")
+
+// Un dossier par loader, un sous-dossier par version (fabric/1.21.5, forge/1.19.2…). Les sous-projets gardent leur
+// nom Gradle (:fabric12105, :forge1192…) ; la liste vient de versions.json (les projets à part n'ont pas de « projet »).
+new groovy.json.JsonSlurper().parse(file("versions.json")).versions.findAll { it.projet }.each { v ->
+    include(v.projet)
+    project(":${v.projet}").projectDir = file(v.dossier)
+}

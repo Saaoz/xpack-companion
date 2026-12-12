@@ -1,0 +1,32 @@
+// Sources d'un jar, lues dans versions.json (la liste unique des versions, aussi lue par la CI) :
+// common/, les dossiers « partage » (fabric/commun…) et les couches de shared/, la plus prioritaire d'abord.
+// Appliqué par chaque build.gradle (sauf Forge 1.12.2 et 1.7.10, qui listent common/ et forge/legacy eux-mêmes) :
+//     apply from: ".../gradle/versions.gradle"
+//     xpackSources("fabric-1.21.5")
+def racineDepot = buildscript.sourceFile.parentFile.parentFile
+// Maven Central par le miroir Google (les 429 de repo.maven.apache.org cassaient les builds de CI).
+apply from: new File(racineDepot, "gradle/maven-central.gradle")
+def toutes = new groovy.json.JsonSlurper().parse(new File(racineDepot, "versions.json")).versions
+
+ext.xpackVersion = { id ->
+    def v = toutes.find { it.id == id.toString() }
+    if (v == null) throw new GradleException("versions.json : aucune version « " + id + " »")
+    return v
+}
+
+// Empilement des couches : un fichier d'une couche remplace celui du même chemin dans les couches suivantes
+// (shared/commun = Minecraft 1.20 et plus, toujours en dernier).
+ext.xpackSources = { id ->
+    def v = xpackVersion(id)
+    def couches = v.couches.collect { new File(racineDepot, "shared/" + it + "/java") }
+    def partage = v.partage.collect { new File(racineDepot, it + "/java") }
+    sourceSets.main {
+        java.srcDirs += partage + [new File(racineDepot, "common/src/main/java")] + couches
+        java.exclude { e ->
+            if (e.directory) return false
+            int i = couches.findIndexOf { e.file.toPath().startsWith(it.toPath()) }
+            return i > 0 && couches.take(i).any { new File(it, e.relativePath.pathString).exists() }
+        }
+        resources.srcDirs += [new File(racineDepot, "shared/commun/resources")]
+    }
+}

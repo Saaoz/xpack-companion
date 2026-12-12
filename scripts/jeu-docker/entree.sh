@@ -2,7 +2,7 @@
 # Point d'entrée du conteneur : prépare ou lance UNE version du jeu.
 #   entree.sh preparer <loader> <mc> <jdk>      installe Minecraft + loader + MC-Runtime-Test dans le cache
 #   entree.sh lancer   <loader> <mc> <jdk> <délai_s> [mod.jar]   lance le client avec le mod
-# Reprend les étapes de l'action headlesshq/mc-runtime-test@5.0.0 (voir runtime-test.yml).
+# Reprend les étapes de l'action headlesshq/mc-runtime-test@5.0.0 (ancien runtime-test.yml).
 # Cache (volume Docker monté sur /cache) : /cache/minecraft (= ~/.minecraft de HeadlessMC) et /cache/mcrt.
 set -u
 CMD="${1:?commande}"; LOADER="${2:?loader}"; MC="${3:?mc}"; JDK="${4:?jdk}"

@@ -50,7 +50,7 @@ if [ "$RAPIDE" = 1 ]; then
     if [ -n "$restes" ]; then echec "marqueurs de fusion : $restes"; else ok "aucun"; fi
 
     titre "Clés de langue (une clé manquante affiche « xpack.settings.x » comme libellé)"
-    LANG_DIR="$RACINE/shared/src/main/resources/assets/xpack/lang"
+    LANG_DIR="$RACINE/shared/commun/resources/assets/xpack/lang"
     grep -oE '"xpack\.[^"]*"' "$LANG_DIR/en_us.json" | tr -d '"' | sort -u > "$SORTIE/cles-en.txt"
     grep -oE '"xpack\.[^"]*"' "$LANG_DIR/fr_fr.json" | tr -d '"' | sort -u > "$SORTIE/cles-fr.txt"
     manque_fr="$(comm -23 "$SORTIE/cles-en.txt" "$SORTIE/cles-fr.txt")"
@@ -63,12 +63,10 @@ if [ "$RAPIDE" = 1 ]; then
 
     # Clés citées en dur par le code mais jamais traduites. On écarte les préfixes construits à
     # l'exécution (ils finissent par un point) et les propriétés système, qui n'en sont pas.
-    grep -rhoE '"xpack\.[a-zA-Z0-9_.]+"' --include=*.java \
-        "$RACINE/common/src/main" "$RACINE/shared/src" "$RACINE/legacy/src" \
-        "$RACINE/fabric/src" "$RACINE/neoforge/src" "$RACINE/forge/src" "$RACINE/forge1192/src" "$RACINE/forge1182/src" "$RACINE/forge1165/src" \
-        "$RACINE/forge1122/src/main" "$RACINE/forge1710/src/main" 2>/dev/null \
+    grep -rhoE '"xpack\.[a-zA-Z0-9_.]+"' --include=*.java --exclude-dir=build --exclude-dir=.gradle \
+        "$RACINE/common/src/main" "$RACINE/shared" "$RACINE/fabric" "$RACINE/forge" "$RACINE/neoforge" 2>/dev/null \
         | tr -d '"' | grep -vE '\.$' \
-        | grep -vxE 'xpack\.(smoke|smoke\.ci|credentials|json)' \
+        | grep -vxE 'xpack\.(smoke|smoke\.ci|smoke\.cas|smoke\.quests|mcrt\.hold|credentials|json)' \
         | sort -u > "$SORTIE/cles-code.txt"
     orphelines="$(comm -23 "$SORTIE/cles-code.txt" "$SORTIE/cles-en.txt")"
     if [ -n "$orphelines" ]; then
@@ -110,7 +108,7 @@ if [ "$RAPIDE" = 1 ]; then
     titre "Compilation des portages anciens"
     # Forge 1.16.5 : projet à part (Architectury Loom, Gradle 8), compilé en --release 8 avec le JDK courant.
     # C'est aussi le garde-fou « code partagé = Java 8 » : du Java 9+ dans common/ ou shared/ le fait échouer.
-    if (cd "$RACINE/forge1165" && ./gradlew compileJava --offline -q >"$SORTIE/compil-1165.log" 2>&1); then
+    if (cd "$RACINE/forge/1.16.5" && ./gradlew compileJava --offline -q >"$SORTIE/compil-1165.log" 2>&1); then
         ok "forge 1.16.5 (--release 8)"
     else
         echec "forge 1.16.5 — voir $SORTIE/compil-1165.log"
@@ -118,7 +116,7 @@ if [ "$RAPIDE" = 1 ]; then
     fi
     jdk8="$(trouve_jdk 8)"
     if [ -n "$jdk8" ]; then
-        if (cd "$RACINE/forge1122" && JAVA_HOME="$jdk8" ./gradlew compileJava --offline -q >"$SORTIE/compil-1122.log" 2>&1); then
+        if (cd "$RACINE/forge/1.12.2" && JAVA_HOME="$jdk8" ./gradlew compileJava --offline -q >"$SORTIE/compil-1122.log" 2>&1); then
             ok "forge 1.12.2 (JDK 8)"
         else
             echec "forge 1.12.2 — voir $SORTIE/compil-1122.log"
@@ -129,7 +127,7 @@ if [ "$RAPIDE" = 1 ]; then
     fi
     jdk25="$(trouve_jdk 25)"
     if [ -n "$jdk25" ]; then
-        if (cd "$RACINE/forge1710" && JAVA_HOME="$jdk25" ./gradlew compileJava --offline -q >"$SORTIE/compil-1710.log" 2>&1); then
+        if (cd "$RACINE/forge/1.7.10" && JAVA_HOME="$jdk25" ./gradlew compileJava --offline -q >"$SORTIE/compil-1710.log" 2>&1); then
             ok "forge 1.7.10 (JDK 25)"
         else
             echec "forge 1.7.10 — voir $SORTIE/compil-1710.log"
@@ -140,10 +138,10 @@ if [ "$RAPIDE" = 1 ]; then
     fi
 
     titre "Compilation Fabric 26.x (un jar par plage)"
-    # Projet à part fabric26/ (Fabric Loom 1.19, Gradle 9.8) : exige un JDK 25. Une compilation par jar.
+    # Projet à part fabric/26.x/ (Fabric Loom 1.19, Gradle 9.8) : exige un JDK 25. Une compilation par jar.
     if [ -n "$jdk25" ]; then
         for mc in 26.1.2 26.2 26.3 26.4; do
-            if (cd "$RACINE/fabric26" && JAVA_HOME="$jdk25" ./gradlew compileJava -Pfabric26_minecraft_version=$mc --offline -q >"$SORTIE/compil-fabric-$mc.log" 2>&1); then
+            if (cd "$RACINE/fabric/26.x" && JAVA_HOME="$jdk25" ./gradlew compileJava -Pfabric26_minecraft_version=$mc --offline -q >"$SORTIE/compil-fabric-$mc.log" 2>&1); then
                 ok "fabric $mc (JDK 25)"
             else
                 echec "fabric $mc — voir $SORTIE/compil-fabric-$mc.log"

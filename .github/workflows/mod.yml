@@ -1,0 +1,245 @@
+# CI du mod (#60) : remplace « Build », « Portages Forge », « Runtime test » et « Tests en jeu (Docker) ».
+# Le job « Plan » (scripts/ci/plan.mjs, quelques secondes, aucun téléchargement) lit versions.json et les fichiers
+# modifiés, puis choisit ce qui tourne (DEVELOPPEMENT.md, « CI ») :
+# - PR : seulement les versions dont un fichier propre change (dossier, couche de shared/, dossier partagé) ;
+#   code commun (common/, spec/, shared/commun/, Gradle racine, versions.json) : les 19 jars, une version par loader en jeu ;
+#   docs et notes de version : rien ;
+# - fusion sur main : rien, sauf si les dépendances changent (fichiers Gradle) : tout est reconstruit une fois,
+#   ce qui remplit le cache Gradle (écrit seulement depuis main) que les PR lisent ;
+# - bouton « Run workflow » : les versions demandées (ids de versions.json, ou « tous »), avec une raison obligatoire.
+# Le build racine tourne en un seul job (--configure-on-demand : seuls les sous-projets demandés sont configurés,
+# donc seules leurs dépendances sont téléchargées) ; chaque projet à part (1.7.10, 1.12.2, 1.16.5, 26.x) a le sien.
+# Dépôt public : minutes gratuites. Ajouter une version = versions.json, rien à changer ici.
+name: Mod
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "Versions à reconstruire : ids de versions.json séparés par des espaces (ex. forge-1.16.5 fabric-26.3), ou tous"
+        type: string
+        default: tous
+      raison:
+        description: "Raison du rebuild (obligatoire, affichée dans le résumé)"
+        type: string
+        required: true
+      jeu:
+        description: "Lancer aussi les tests en jeu de ces versions"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mod-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      construire: ${{ steps.plan.outputs.construire }}
+      details: ${{ steps.plan.outputs.details }}
+      jeu: ${{ steps.plan.outputs.jeu }}
+      variantes: ${{ steps.plan.outputs.variantes }}
+      coeur: ${{ steps.plan.outputs.coeur }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          XPACK_EVENEMENT: ${{ github.event_name }}
+          XPACK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          XPACK_TETE: ${{ github.event.pull_request.head.sha || github.sha }}
+          XPACK_VERSIONS: ${{ inputs.versions }}
+          XPACK_RAISON: ${{ inputs.raison }}
+          XPACK_JEU: ${{ inputs.jeu }}
+        run: node scripts/ci/plan.mjs
+
+  coeur:
+    name: Tests du cœur
+    needs: plan
+    if: needs.plan.outputs.coeur == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --configure-on-demand :common:test --console=plain
+
+  construire:
+    name: ${{ matrix.nom }}
+    needs: plan
+    if: needs.plan.outputs.construire != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.construire) }}
+    # Matrice = groupe et nom seulement : stables entre main et les PR, donc même entrée du cache Gradle.
+    # Commande, JDK et dossiers : sortie « details » du plan, lue par groupe.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ fromJSON(needs.plan.outputs.details)[matrix.groupe].java }}
+      - uses: gradle/actions/setup-gradle@v4
+      # Toolchains Gradle (Java 8 de Forge 1.7.10…) : les JDK de setup-java, sans téléchargement.
+      - name: Déclarer les JDK aux toolchains Gradle
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
+      - name: Commande
+        env:
+          COMMANDE: ${{ fromJSON(needs.plan.outputs.details)[matrix.groupe].commande }}
+        run: echo "$COMMANDE"
+      - name: Construire
+        working-directory: ${{ fromJSON(needs.plan.outputs.details)[matrix.groupe].dossier }}
+        env:
+          COMMANDE: ${{ fromJSON(needs.plan.outputs.details)[matrix.groupe].commande }}
+        run: chmod +x gradlew && bash -c "$COMMANDE"
+      # Mêmes jars que scripts/jars-de-test.sh : ni -sources, ni -dev (non remappés).
+      - name: Ranger les jars
+        env:
+          LIBS: ${{ fromJSON(needs.plan.outputs.details)[matrix.groupe].libs }}
+        run: |
+          mkdir -p dist
+          for d in $LIBS; do
+            for j in "$d"/build/libs/*.jar; do
+              [ -e "$j" ] || continue
+              case "$j" in *-sources.jar|*-dev.jar|*-javadoc.jar|*-all-dev.jar) continue ;; esac
+              cp "$j" dist/
+            done
+          done
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars-${{ matrix.groupe }}
+          path: dist/*.jar
+          if-no-files-found: error
+
+  # Tests en jeu (#49 à #53) : chaque jar est lancé dans un vrai client Minecraft sans écran, dans l'image Docker de
+  # scripts/jeu-docker (Xvfb + Mesa, HeadlessMC, MC-Runtime-Test patché, fausse API XPack, mini-modpacks FTB Quests).
+  # Lancé même si un autre jar n'a pas pu être construit (un 429 sur une version ne cache pas les autres).
+  jeu:
+    name: En jeu ${{ matrix.version }}
+    needs: [plan, construire]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.jeu != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.jeu) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jars-*
+          merge-multiple: true
+          path: build/test-jars/${{ github.sha }}
+      - name: Nom de l'image
+        id: image
+        run: echo "tag=$(sed -n 's/^IMAGE="\([^"]*\)".*/\1/p' scripts/jeu-docker/lancer.sh)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      # Image en cache GitHub : JDK et HeadlessMC ne se retéléchargent que si le Dockerfile change.
+      - uses: docker/build-push-action@v6
+        with:
+          context: scripts/jeu-docker
+          tags: ${{ steps.image.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=jeu-docker
+          cache-to: type=gha,scope=jeu-docker,mode=max
+      - name: Lancer le client sans écran
+        env:
+          XPACK_MEMOIRE: 8g
+        run: |
+          chmod +x scripts/jeu-docker/*.sh
+          scripts/jeu-docker/lancer.sh "build/test-jars/${{ github.sha }}" --parallele 1 --seulement "${{ matrix.version }}-"
+      - name: Résumé
+        if: always()
+        run: |
+          f=$(ls scripts/.sortie/jeu-docker/*/resume.txt 2>/dev/null | head -1)
+          [ -n "$f" ] && { echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jeu-${{ matrix.version }}
+          path: |
+            scripts/.sortie/jeu-docker/*/resume.txt
+            scripts/.sortie/jeu-docker/*/galerie.html
+            scripts/.sortie/jeu-docker/*/*/logs/
+            scripts/.sortie/jeu-docker/*/*/crash-reports/
+            scripts/.sortie/jeu-docker/*/*/captures/
+            scripts/.sortie/jeu-docker/*/*/*.txt
+            scripts/.sortie/jeu-docker/*/*/*.log
+            scripts/.sortie/jeu-docker/*/*/api-recue.jsonl
+          if-no-files-found: ignore
+
+  # Variantes du scénario (#54) : coupure de l'envoi, alerte, config/xpack.json forgée (adresse, consentement).
+  # Sur les représentants (une version par loader), quand le code commun ou l'outillage des tests change.
+  variantes:
+    name: En jeu ${{ matrix.version }} (${{ matrix.cas }})
+    needs: [plan, construire]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.variantes != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.variantes) }}
+        cas: [pause, alerte, config-url, config-consent]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jars-*
+          merge-multiple: true
+          path: build/test-jars/${{ github.sha }}
+      - name: Nom de l'image
+        id: image
+        run: echo "tag=$(sed -n 's/^IMAGE="\([^"]*\)".*/\1/p' scripts/jeu-docker/lancer.sh)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: scripts/jeu-docker
+          tags: ${{ steps.image.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=jeu-docker
+          cache-to: type=gha,scope=jeu-docker,mode=max
+      - name: Lancer le client sans écran
+        env:
+          XPACK_MEMOIRE: 8g
+        run: |
+          chmod +x scripts/jeu-docker/*.sh
+          scripts/jeu-docker/lancer.sh "build/test-jars/${{ github.sha }}" --parallele 1 --seulement "${{ matrix.version }}-" --cas "${{ matrix.cas }}"
+      - name: Résumé
+        if: always()
+        run: |
+          f=$(ls scripts/.sortie/jeu-docker/*/resume.txt 2>/dev/null | head -1)
+          [ -n "$f" ] && { echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jeu-${{ matrix.version }}-${{ matrix.cas }}
+          path: |
+            scripts/.sortie/jeu-docker/*/resume.txt
+            scripts/.sortie/jeu-docker/*/galerie.html
+            scripts/.sortie/jeu-docker/*/*/logs/
+            scripts/.sortie/jeu-docker/*/*/crash-reports/
+            scripts/.sortie/jeu-docker/*/*/captures/
+            scripts/.sortie/jeu-docker/*/*/*.txt
+            scripts/.sortie/jeu-docker/*/*/*.log
+            scripts/.sortie/jeu-docker/*/*/api-recue.jsonl
+          if-no-files-found: ignore
