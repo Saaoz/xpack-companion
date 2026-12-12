@@ -15,7 +15,7 @@ Thanks for your interest! This repository holds the source code of the XPack Com
 | Forge 1.7.10 | `cd forge/1.7.10 && ./gradlew build` | 25 for Gradle, 8 installed for compiling |
 | Fabric 26.x (one jar per range) | `cd fabric/26.x && ./gradlew build -Pfabric26_minecraft_version=26.4` (or `26.1.2`, `26.2`, `26.3`) | 25 |
 
-`./gradlew build` does **not** rebuild the 1.16.5, 1.12.2, 1.7.10 and Fabric 26.x jars: they are separate Gradle projects. Details are in [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (French).
+`./gradlew build` does **not** rebuild the 1.16.5, 1.12.2, 1.7.10 and Fabric 26.x jars: they are separate Gradle projects. Details are in [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (French). A map of the code: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Layout: one folder per loader, one subfolder per version (`fabric/1.21.5`, `forge/1.19.2`, `neoforge/1.21.1`); Minecraft code shared across loaders lives in `shared/commun` plus one layer per version (`shared/1.21.4`…). `versions.json` lists every jar: Gradle and the CI read it. The CI (workflow « Mod ») only builds and tests what a pull request changes; a docs-only pull request runs nothing.
 
@@ -70,7 +70,7 @@ Merci de ton intérêt ! Ce dépôt contient le code source du mod client XPack 
 | Forge 1.7.10 | `cd forge/1.7.10 && ./gradlew build` | 25 pour Gradle, 8 installé pour compiler |
 | Fabric 26.x (un jar par plage) | `cd fabric/26.x && ./gradlew build -Pfabric26_minecraft_version=26.4` (ou `26.1.2`, `26.2`, `26.3`) | 25 |
 
-`./gradlew build` ne reconstruit **pas** les jars 1.16.5, 1.12.2, 1.7.10 et Fabric 26.x : ce sont des projets Gradle à part. Tous les détails sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
+`./gradlew build` ne reconstruit **pas** les jars 1.16.5, 1.12.2, 1.7.10 et Fabric 26.x : ce sont des projets Gradle à part. Tous les détails sont dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md). Une carte du code : [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Organisation : un dossier par loader, un sous-dossier par version (`fabric/1.21.5`, `forge/1.19.2`, `neoforge/1.21.1`) ; le code Minecraft commun aux loaders est dans `shared/commun` et une couche par version (`shared/1.21.4`…). `versions.json` liste tous les jars : Gradle et la CI le lisent. La CI (workflow « Mod ») ne construit et ne teste que ce que la PR modifie ; une PR de documentation ne lance rien.
 
