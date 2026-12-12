@@ -6,6 +6,9 @@
 #   dossier-de-jars   dossier produit par scripts/jars-de-test.sh (défaut : le plus récent build/test-jars/*/)
 #   --parallele N     nombre de clients en même temps (défaut 2)
 #   --seulement motif ne lance que les jars dont le nom contient motif (ex. forge-1.20 ou 26.2)
+#   --cas nom         variante du scénario (#54) : pause (coupure de l'envoi), alerte (détection automatique + lien du chat),
+#                     config-url, config-consent (config forgée) ;
+#                     sortie dans <sha>-cas-<nom>/ ; 1.12.2 et 1.7.10 ne les jouent pas (NON GÉRÉ)
 #
 # Variables : XPACK_DELAI_S (délai maximal par version, défaut 600), XPACK_MEMOIRE (mémoire par client, défaut 6g),
 # XPACK_FAUSSE_API_CAS (cas forcés de la fausse API, voir fausse-api/serveur.js ; vide par défaut).
@@ -18,18 +21,21 @@ export MSYS_NO_PATHCONV=1   # Git Bash ne doit pas réécrire les chemins « /ca
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ICI="$RACINE/scripts/jeu-docker"
-IMAGE="xpack-jeu-docker:9"       # à incrémenter quand le Dockerfile ou entree.sh change
+IMAGE="xpack-jeu-docker:12"       # à incrémenter quand le Dockerfile ou entree.sh change
 VOLUME="xpack-jeu-cache"
 DELAI="${XPACK_DELAI_S:-600}"
 MEMOIRE="${XPACK_MEMOIRE:-6g}"
 PARALLELE=2
 MOTIF=""
+CAS=""
 DOSSIER=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --parallele) PARALLELE="${2:?nombre attendu}"; shift 2 ;;
         --seulement) MOTIF="${2:?motif attendu}"; shift 2 ;;
+        --cas) CAS="${2:?nom attendu}"; shift 2
+            case "$CAS" in pause|alerte|config-url|config-consent) ;; *) echo "Cas inconnu : $CAS (pause, alerte, config-url, config-consent)"; exit 2 ;; esac ;;
         --aide|-h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
         -*) echo "Option inconnue : $1 (voir --aide)"; exit 2 ;;
         *) DOSSIER="$1"; shift ;;
@@ -47,7 +53,7 @@ fi
 [ -d "$DOSSIER" ] || { echo "Dossier introuvable : $DOSSIER"; exit 2; }
 DOSSIER="$(cd "$DOSSIER" && pwd)"
 SHA="$(basename "$DOSSIER")"
-SORTIE="$RACINE/scripts/.sortie/jeu-docker/$SHA"
+SORTIE="$RACINE/scripts/.sortie/jeu-docker/$SHA${CAS:+-cas-$CAS}"
 command -v docker >/dev/null 2>&1 || { echo "docker introuvable : démarrer Docker Desktop"; exit 2; }
 docker info >/dev/null 2>&1 || { echo "Docker ne répond pas : démarrer Docker Desktop"; exit 2; }
 
@@ -122,12 +128,14 @@ lance_une() {
     jdk="$(jdk_pour "$MC")"
     local prep; prep="$(cat "$dest/preparation.code" 2>/dev/null || echo 1)"
     [ "$prep" = 0 ] || return 0
+    if [ -n "$CAS" ]; then case "$MC" in 1.12.2|1.7.10) return 0 ;; esac; fi   # variantes non codées dans ces ports
     mkdir -p "$dest/sortie-conteneur"
     local t0; t0=$(date +%s)
     local nom="xpack-jeu-$SHA-$id-$$"
     timeout $((DELAI + 180)) docker run --rm --name "$nom" --memory "$MEMOIRE" \
         -v "$VOLUME:/cache" -v "$(chemin_docker "$jar"):/jar/mod.jar:ro" -v "$(chemin_docker "$dest/sortie-conteneur"):/out" \
-        -v "$(chemin_docker "$ICI/fausse-api"):/opt/xpack/fausse-api:ro" -v "$(chemin_docker "$ICI/packs"):/opt/xpack/packs:ro" -e "XPACK_FAUSSE_API_CAS=${XPACK_FAUSSE_API_CAS:-}" \
+        -v "$(chemin_docker "$ICI/fausse-api"):/opt/xpack/fausse-api:ro" -v "$(chemin_docker "$ICI/packs"):/opt/xpack/packs:ro" -e "XPACK_FAUSSE_API_CAS=${XPACK_FAUSSE_API_CAS:-}" -e "XPACK_CAS=$CAS" \
+        --add-host api.xpack.saaoz.fr:127.0.0.1 --add-host xpack.saaoz.fr:127.0.0.1 --add-host evil.example:127.0.0.1 \
         "$IMAGE" lancer "$LOADER" "$MC" "$jdk" "$DELAI" /jar/mod.jar >"$dest/console.txt" 2>&1
     local code=$?
     [ "$code" = 124 ] && docker rm -f "$nom" >/dev/null 2>&1
@@ -176,7 +184,9 @@ for jar in "${JARS[@]}"; do
     [ -d "$dest/crash-reports" ] && crashs="$(ls -A "$dest/crash-reports" 2>/dev/null)"
     ls "$dest"/hs_err_pid*.log >/dev/null 2>&1 && crashs="$crashs hs_err"
 
-    if [ "$prep" = 3 ]; then
+    if [ -n "$CAS" ] && { [ "$MC" = 1.12.2 ] || [ "$MC" = 1.7.10 ]; }; then
+        verdict="NON GÉRÉ"; detail="les variantes (--cas) ne sont pas codées en 1.12.2 et 1.7.10 : rien n'a été lancé"
+    elif [ "$prep" = 3 ]; then
         verdict="NON GÉRÉ"; detail="MC-Runtime-Test 5.0.0 n'a pas de version pour $LOADER $MC : le client ne peut pas rejoindre un monde tout seul, rien n'a été lancé"
     elif [ "$prep" != 0 ]; then
         verdict="ERREUR OUTIL"; detail="installation de Minecraft/$LOADER impossible (preparation.log), le mod n'est pas en cause"; ECHECS=$((ECHECS + 1))
@@ -196,12 +206,52 @@ for jar in "${JARS[@]}"; do
         joint="$(grep -cE 'joined the game|logged in with entity id' "$log")"
         complet="$(cat "$dest/sortie-conteneur/scenario-complet.txt" 2>/dev/null || echo non)"
         echecs_scenario="$(grep -F '[SMOKE] FAIL' "$log" | sed 's/.*\[SMOKE\] FAIL //' | head -3 | tr '\n' ';')"
-        if [ "$complet" = oui ]; then
+        ancien=""; case "$MC" in 1.12.2|1.7.10) ancien=1 ;; esac
+        verif_api="$dest/sortie-conteneur/verification-api.txt"
+        if [ -n "$CAS" ]; then
+            # Variantes (#54). Une vérification absente = ÉCHEC avec sa raison.
+            raisons=""
+            ajoute() { raisons="${raisons}${raisons:+ ; }$1"; }
+            [ -n "$exc" ] && ajoute "exception citant xpack : $(echo "$exc" | head -1 | cut -c1-120)"
+            [ -n "$echecs_scenario" ] && ajoute "scénario : $(echo "$echecs_scenario" | cut -c1-200)"
+            if [ ! -f "$verif_api" ]; then
+                ajoute "requêtes reçues par la fausse API non contrôlées (verification-api.txt absent)"
+            elif grep -q '^MANQUE' "$verif_api"; then
+                ajoute "fausse API : $(grep '^MANQUE' "$verif_api" | sed 's/^MANQUE: //' | head -3 | tr '\n' ';' | cut -c1-240)"
+            fi
+            case "$CAS" in
+                pause)
+                    grep -qE '\[SMOKE\] in world, status=COUNTED' "$log" || ajoute "monde non comptabilisé au départ"
+                    grep -qF '[SMOKE] stop confirmation shown' "$log" || ajoute "pas d'écran de confirmation avant la coupure"
+                    apres="$(grep -oE 'after rejoin status=[A-Z_]*' "$log" | head -1)"
+                    [ "$apres" = "after rejoin status=TRACKING_STOPPED" ] || ajoute "monde pas arrêté après sortie et retour (${apres:-pas de ligne after rejoin})"
+                    grep -qF '[SMOKE] quitting' "$log" || ajoute "scénario pas allé au bout (code $code)"
+                    ok="coupure confirmée (capture), progrès pendant la coupure envoyé duringPause, blocs de diamant via pause, tracking_paused reçu, monde TRACKING_STOPPED après sortie et retour (simulés côté mod)" ;;
+                alerte)
+                    grep -qE '\[SMOKE\] in world, status=COUNTED' "$log" || ajoute "monde non comptabilisé au départ"
+                    grep -qF '[SMOKE] alert xpack.flagged.creative' "$log" || ajoute "pas d'alerte automatique pour le mode créatif"
+                    grep -qF '[Contacter le support]' "$log" || grep -qF '[Contact support]' "$log" || ajoute "lien du support absent du chat"
+                    grep -qF 'entrée OK : lien « [Contacter le support] » cliqué dans le chat' "$log" || ajoute "clic sur le lien du chat non vérifié"
+                    grep -qF '[SMOKE] quitting' "$log" || ajoute "scénario pas allé au bout (code $code)"
+                    ok="mode créatif détecté seul, alerte (capture), lien « [Contacter le support] » du chat cliqué à la souris → écran du support" ;;
+                config-url)
+                    [ "$joint" -gt 0 ] || ajoute "monde non rejoint (code $code)"
+                    ok="adresse d'API forgée ignorée : aucune requête vers evil.example" ;;
+                config-consent)
+                    [ "$joint" -gt 0 ] || ajoute "monde non rejoint (code $code)"
+                    grep -qF 'consent auto-refused (CI)' "$log" || ajoute "consentement pas redemandé malgré consented: true forgé"
+                    ok="consented: true forgé ignoré : consentement redemandé (refusé en CI), aucune session envoyée" ;;
+            esac
+            if [ -n "$raisons" ]; then
+                verdict="ÉCHEC"; detail="cas $CAS : $raisons"; ECHECS=$((ECHECS + 1))
+            else
+                verdict="RÉUSSI"; detail="cas $CAS : $ok"
+            fi
+        elif [ "$complet" = oui ]; then
             # Scénario complet (#51, #52) : triche + alerte, progrès, écran pause, audit des écrans du mod, et ce que la
             # fausse API a reçu. Une vérification absente = ÉCHEC avec sa raison, jamais « réussi » sans preuve.
             raisons=""
             ajoute() { raisons="${raisons}${raisons:+ ; }$1"; }
-            verif_api="$dest/sortie-conteneur/verification-api.txt"
             # Mini-modpack de test (#50) : si un manifeste existe pour cette version, il DOIT avoir été installé (mods de
             # quêtes + livre + manifeste de modpack) ; sans manifeste, on le dit (pas de FTB Quests pour cette version).
             pack_manifeste="$ICI/packs/$id.json"; pack_installe="$(cat "$dest/sortie-conteneur/pack.txt" 2>/dev/null || echo absent)"
@@ -219,6 +269,19 @@ for jar in "${JARS[@]}"; do
             fi
             grep -qF '[SMOKE] warning screen shown' "$log" || ajoute "écran d'alerte de triche non affiché (« [SMOKE] warning screen shown » absent)"
             grep -qF 'alerte de triche non vérifiée' "$log" && ajoute "alerte de triche non vérifiée (monde non suivi)"
+            if [ -z "$ancien" ]; then
+                # Toasts (#54) : un par coin. La limite du support : verifier.js et les lignes FAIL du scénario.
+                nt="$(grep -cF '[SMOKE] toast affiché' "$log")"
+                [ "$nt" -ge 4 ] || ajoute "toasts de succès : $nt coin(s) sur 4"
+                grep -qF '[SMOKE] support 3 : xpack.support.limitedNoTime' "$log" || ajoute "limite du support pas vérifiée jusqu'au bout"
+                # Vraies entrées clavier et souris (xdotool, #54) : commandes tapées, complétion, touches, F3+F4, Mod Menu.
+                entrees="$(grep -oE 'entrées réelles \(principal\) : [0-9]+ OK, [0-9]+ échec' "$log" | head -1)"
+                if [ -z "$entrees" ]; then ajoute "vraies entrées clavier et souris non jouées"
+                else
+                    n_ok="$(echo "$entrees" | grep -oE '[0-9]+ OK' | grep -oE '[0-9]+')"
+                    [ "$n_ok" -ge 12 ] || ajoute "vraies entrées : seulement $n_ok vérifiées"
+                fi
+            fi
             if [ ! -f "$verif_api" ]; then
                 ajoute "requêtes reçues par la fausse API non contrôlées (verification-api.txt absent)"
             elif grep -q '^MANQUE' "$verif_api"; then
@@ -228,7 +291,7 @@ for jar in "${JARS[@]}"; do
                 verdict="ÉCHEC"; detail="scénario complet : $raisons"; ECHECS=$((ECHECS + 1))
             else
                 n="$(grep -cF '[SMOKE]' "$log")"; nreq="$(wc -l < "$dest/api-recue.jsonl" 2>/dev/null || echo 0)"
-                verdict="RÉUSSI"; detail="scénario complet ($n étapes [SMOKE], aucun FAIL, monde COUNTED), alerte de triche affichée et confirmée, fausse API : integrity /give + progrès reçus ($nreq requêtes) + XPACK SMOKE OK"
+                verdict="RÉUSSI"; detail="scénario complet ($n étapes [SMOKE], aucun FAIL, monde COUNTED), alerte de triche affichée et confirmée$([ -z "$ancien" ] && echo ", 4 toasts de succès, limite du support (200 puis 429 avec et sans délai), $(grep -oE 'entrées réelles \(principal\) : [0-9]+ OK' "$log" | head -1 | grep -oE '[0-9]+ OK') entrées réelles (commandes tapées, complétion, touches, F3+F4$(grep -qF 'entrée OK : Mod Menu' "$log" && echo ", Mod Menu"))"), fausse API : integrity /give + progrès reçus ($nreq requêtes) + XPACK SMOKE OK"
                 if [ -f "$pack_manifeste" ]; then detail="$detail ; mini-modpack $(tr '\n' ' ' < "$dest/sortie-conteneur/pack-mods.txt" | cut -c1-200) : modpack reconnu, catalogue de quêtes + quêtes terre/pierre terminées reçus, 3e quête jamais envoyée"; else detail="$detail ; sans mini-modpack (pas de manifeste packs/$id.json : pas de FTB Quests pour cette version)"; fi
             fi
             [ -n "$exc" ] && detail="$detail ; ATTN exception citant xpack : $(echo "$exc" | head -1 | cut -c1-120)"

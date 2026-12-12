@@ -60,22 +60,7 @@ public final class SettingsScreen extends XScreen {
         }
         if (y < 0) y = layout(rows + (worldRows ? 2 : 0), false);
         addRenderableWidget(Widgets.onOff(Boolean.TRUE.equals(c.consented) && c.enabled,
-                x, y, 175, 20, Texts.tr("xpack.settings.sending"), v -> {
-                    // Couper l'envoi dans un monde comptabilisé est définitif pour ce monde : on demande d'abord.
-                    if (!v && core.sendingOffStopsWorld()) {
-                        Screens.set(minecraft, new ConfirmScreen(ok -> {
-                            if (ok) {
-                                c.enabled = false;
-                                core.saveConfig();
-                            }
-                            Screens.set(minecraft, this);
-                        }, Texts.tr("xpack.settings.sendingOffTitle"), Texts.tr("xpack.settings.sendingOffConfirm")));
-                        return;
-                    }
-                    if (v) core.setConsent(true);
-                    c.enabled = v;
-                    core.saveConfig();
-                }));
+                x, y, 175, 20, Texts.tr("xpack.settings.sending"), this::onSending));
         // Speedrun à côté de l'envoi, à la place de l'ancienne touche K (#45) : le bas ne garde que « Terminé ».
         addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.speedrun"), b -> Screens.set(minecraft, new SpeedrunScreen(this)), x + 180, y, 130, 20));
         y += step;
@@ -185,6 +170,39 @@ public final class SettingsScreen extends XScreen {
      * ne fait que 240 de haut et les boutons passaient sous « Terminé » (vu par la galerie des tests auto, #52).
      * Renvoie le y de la première ligne et fixe {@link #step}, ou -1 si rien ne tient avec le texte de confidentialité.
      */
+    /** Bouton « Envoyer la progression ». Couper l'envoi dans un monde comptabilisé est définitif pour ce monde : on demande d'abord. */
+    private void onSending(boolean v) {
+        XPackCore core = XPackClient.core();
+        if (core == null) return;
+        Config c = core.config();
+        if (!v && core.sendingOffStopsWorld()) {
+            Screens.set(minecraft, new ConfirmScreen(this::confirmStop, Texts.tr("xpack.settings.sendingOffTitle"), Texts.tr("xpack.settings.sendingOffConfirm")));
+            return;
+        }
+        if (v) core.setConsent(true);
+        c.enabled = v;
+        core.saveConfig();
+    }
+
+    private void confirmStop(boolean ok) {
+        XPackCore core = XPackClient.core();
+        if (ok && core != null) {
+            core.config().enabled = false;
+            core.saveConfig();
+        }
+        Screens.set(minecraft, this);
+    }
+
+    /** Test en jeu (SmokeTest, #54) : comme un clic sur « Envoyer la progression ». */
+    void sendingForTest(boolean v) {
+        onSending(v);
+    }
+
+    /** Test en jeu (SmokeTest, #54) : réponse à l'écran de confirmation ouvert par {@link #sendingForTest}. */
+    void confirmStopForTest(boolean ok) {
+        confirmStop(ok);
+    }
+
     private int layout(int rows, boolean privacy) {
         int bottom = height - (privacy ? 48 : 32);
         showPrivacy = privacy;

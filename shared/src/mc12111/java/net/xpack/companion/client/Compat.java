@@ -74,4 +74,20 @@ public final class Compat {
     static boolean allowCommands(IntegratedServer server) {
         return server.getWorldData().isAllowCommands();
     }
+
+    // Tests Docker (SmokeInputs, #54) : vraies entrées clavier et souris.
+
+    /** Échelle de l'interface (pixels de la fenêtre par unité d'interface). */
+    static double guiScale(net.minecraft.client.Minecraft mc) {
+        return mc.getWindow().getGuiScale();
+    }
+
+    /** Style du texte du chat sous ce point de l'interface (chat ouvert), ou null. */
+    static net.minecraft.network.chat.Style chatStyleAt(net.minecraft.client.Minecraft mc, double x, double y) {
+        // Comme ChatScreen.mouseClicked : le chat collecte le texte cliquable sous le point.
+        net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder finder = new net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder(mc.font, (int) x, (int) y);
+        mc.gui.getChat().captureClickableText(finder, mc.getWindow().getGuiScaledHeight(), mc.gui.getGuiTicks(), true);
+        return finder.result();
+    }
+
 }

@@ -93,4 +93,10 @@ final class Versioned {
     static Style hoverText(Style style, Component text) {
         return style.withHoverEvent(new HoverEvent.ShowText(text));
     }
+
+    /** Commande lancée par un clic sur ce style, ou null (tests Docker, SmokeInputs). */
+    static String clickCommand(net.minecraft.network.chat.Style style) {
+        ClickEvent e = style == null ? null : style.getClickEvent();
+        return e instanceof ClickEvent.RunCommand ? ((ClickEvent.RunCommand) e).command() : null;
+    }
 }

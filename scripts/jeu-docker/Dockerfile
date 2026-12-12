@@ -14,7 +14,7 @@ RUN apt-get update \
       ca-certificates curl xvfb xauth x11-xserver-utils \
       libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 mesa-vulkan-drivers \
       libxrender1 libxtst6 libxi6 libxrandr2 libxcursor1 libxxf86vm1 libxinerama1 libxext6 libxfixes3 \
-      libopenal1 libpulse0 libfreetype6 fontconfig unzip procps \
+      libopenal1 libpulse0 libfreetype6 fontconfig unzip procps xdotool \
  && rm -rf /var/lib/apt/lists/*
 
 # JDK Temurin à version fixée (GitHub releases d'Adoptium), somme de contrôle vérifiée.

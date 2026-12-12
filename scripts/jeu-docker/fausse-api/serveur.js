@@ -6,6 +6,8 @@
 // Cas forcés, variable d'environnement XPACK_FAUSSE_API_CAS (noms séparés par des virgules) :
 //   support_429_retry        POST /v1/support/reports -> 429 { error: "too_many_reports", retryAfter: 3600 }
 //   support_429_sans_retry   POST /v1/support/reports -> 429 { error: "too_many_reports" }
+//   (sans cas forcé, POST /v1/support/reports suit la limite du serveur, #54 : 1re demande 200, 2e 429 avec retryAfter 3600,
+//    3e et suivantes 429 sans retryAfter ; POST .../events répond « unlocked » pour chaque progrès compté d'un monde non signalé)
 //   link_start_vide          POST /v1/link/start      -> 200 {} (réponse mal formée : la liaison doit échouer proprement)
 // Autres variables : XPACK_FAUSSE_API_PORT (8787), XPACK_FAUSSE_API_SORTIE (/out/api-recue.jsonl).
 "use strict";
@@ -20,6 +22,7 @@ const CAS = new Set((process.env.XPACK_FAUSSE_API_CAS || "").split(",").map((s) 
 const sessions = new Map(); // sessionId -> { worldId }
 const mondesSignales = new Map(); // worldId -> date ISO du signalement
 let compteurSessions = 0;
+let demandesSupport = 0;
 
 function enregistrer(entree) {
   try {
@@ -60,7 +63,12 @@ function repondre(methode, chemin, corps, jeton) {
       for (const e of evenements) {
         if (e && e.type === "integrity" && !mondesSignales.has(s.worldId)) mondesSignales.set(s.worldId, new Date().toISOString());
       }
-      return [200, { accepted: evenements.length, integrity: integriteDe(s.worldId), unlocked: [] }];
+      // Succès débloqués (#54) : chaque progrès compté (ni instantané, ni pendant une coupure) d'un monde non signalé, comme le
+      // serveur. Le mod en tire un toast.
+      const unlocked = mondesSignales.has(s.worldId) ? [] : evenements
+        .filter((e) => e && e.type === "advancement" && !e.snapshot && !e.duringPause && typeof e.key === "string")
+        .map((e) => ({ achievementId: e.key, name: "Test " + e.key.replace(/^.*[/:]/, ""), points: 10, rarity: "commun" }));
+      return [200, { accepted: evenements.length, integrity: integriteDe(s.worldId), unlocked }];
     })(sessions.get(m[1])));
   }
   if ((m = /^\/v1\/sessions\/([^/]+)\/catalog$/.exec(chemin)) && methode === "POST") return nonAuth([200, {}]);
@@ -69,7 +77,11 @@ function repondre(methode, chemin, corps, jeton) {
   if (methode === "POST" && chemin === "/v1/support/reports") {
     if (CAS.has("support_429_retry")) return [429, { error: "too_many_reports", retryAfter: 3600 }];
     if (CAS.has("support_429_sans_retry")) return [429, { error: "too_many_reports" }];
-    return nonAuth([200, { ok: true }]);
+    if (!jeton) return [401, { error: "unauthorized" }];
+    demandesSupport++;
+    if (demandesSupport === 2) return [429, { error: "too_many_reports", retryAfter: 3600 }];
+    if (demandesSupport >= 3) return [429, { error: "too_many_reports" }];
+    return [200, { ok: true }];
   }
   if (methode === "POST" && chemin === "/v1/presence") return [200, { players: [] }];
   if (methode === "GET" && chemin === "/v1/speedrun/categories") return [200, []];
@@ -95,7 +107,7 @@ function traiter(req, res) {
     const jeton = auth && /^Bearer .+/.test(auth) ? auth.slice(7) : null;
     const [statut, reponse] = repondre(req.method, chemin, corps, jeton);
     // Le jeton lui-même n'est pas enregistré : seulement sa présence.
-    enregistrer({ at: new Date().toISOString(), methode: req.method, chemin, jeton: !!jeton, corps, statut });
+    enregistrer({ at: new Date().toISOString(), methode: req.method, hote: req.headers.host || "", chemin, jeton: !!jeton, corps, statut });
     const texte = JSON.stringify(reponse);
     res.writeHead(statut, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(texte) });
     res.end(texte);

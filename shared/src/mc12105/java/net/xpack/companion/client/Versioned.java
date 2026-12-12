@@ -73,7 +73,9 @@ final class Versioned {
 
     /** Exécute plus tard sur le thread client (toujours mis en file : l'écran de chat se ferme d'abord). */
     static void later(Minecraft mc, Runnable task) {
-        mc.execute(task);
+        // schedule, pas execute : sur le thread du jeu, execute lance la tâche tout de suite, et l'écran ouvert était aussitôt
+        // refermé par le chat (commande /xpack tapée) ou le sélecteur de F3+F4 (vu par les tests Docker, #54).
+        mc.schedule(task);
     }
 
     /** Ligne ajoutée au chat par le client (pas un message du serveur). */
@@ -100,5 +102,11 @@ final class Versioned {
 
     static Style hoverText(Style style, Component text) {
         return style.withHoverEvent(new HoverEvent.ShowText(text));
+    }
+
+    /** Commande lancée par un clic sur ce style, ou null (tests Docker, SmokeInputs). */
+    static String clickCommand(net.minecraft.network.chat.Style style) {
+        ClickEvent e = style == null ? null : style.getClickEvent();
+        return e instanceof ClickEvent.RunCommand ? ((ClickEvent.RunCommand) e).command() : null;
     }
 }
