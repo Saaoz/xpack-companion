@@ -196,6 +196,7 @@ Un seul workflow, `.github/workflows/mod.yml`, remplace « Build », « Portages
 - **Build racine** : un seul job pour tous ses sous-projets retenus, avec `--configure-on-demand` (seuls les sous-projets demandés sont configurés, donc seules leurs dépendances sont téléchargées). Chaque projet à part (1.7.10, 1.12.2, 1.16.5, chaque plage 26.x) a son job.
 - **Tests en jeu** : lancés même si un autre jar n'a pas pu être construit ; une version sans jar échoue visiblement.
 - **Mod Menu** n'est cherché que chez TerraformersMC (`exclusiveContent`) : avant, Gradle le demandait d'abord à Maven Central, qui ne l'a pas, et un 429 y faisait échouer le build.
+- **Maven Central passe par le miroir Google** (`gradle/maven-central.gradle`, appliqué par `gradle/versions.gradle`) : l'adresse de tout dépôt Maven Central est réécrite, y compris ceux qu'ajoutent Fabric Loom, Architectury Loom ou ModDevGradle (Forge 1.16.5 échouait sur un 429 pour ASM). Le vrai Maven Central reste en dernier recours. Forge 1.12.2 et 1.7.10 gardent leurs dépôts.
 - Ajouter une version : un objet dans `versions.json`, rien à changer dans le workflow.
 
 Simuler le plan en local :

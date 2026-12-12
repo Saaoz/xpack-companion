@@ -1,0 +1,21 @@
+// Maven Central passe par le miroir Google (#60). Sur les machines de GitHub, repo.maven.apache.org répond souvent
+// « 429 Too Many Requests », et Gradle prend un 429 pour une erreur (il ne passe pas au dépôt suivant) : le build échoue.
+// Les outils (Fabric Loom, Architectury Loom, ModDevGradle) ajoutent mavenCentral() eux-mêmes : on réécrit donc l'adresse
+// de tout dépôt Maven Central, déjà déclaré ou ajouté plus tard. Le vrai Maven Central reste en dernier recours, pour un
+// artefact que le miroir n'aurait pas encore (il suit Maven Central avec quelques heures de retard au plus).
+// Appliqué par gradle/versions.gradle, donc par chaque build.gradle sauf Forge 1.12.2 et 1.7.10.
+def miroir = "https://maven-central.storage-download.googleapis.com/maven2/"
+def recours = "MavenCentralEnRecours"
+
+repositories.withType(MavenArtifactRepository).configureEach { r ->
+    if (r.name != recours && r.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+        r.url = miroir
+    }
+}
+// Après les dépôts des outils (ajoutés à l'évaluation) : en tout dernier.
+afterEvaluate {
+    repositories.maven {
+        name = recours
+        url = "https://repo.maven.apache.org/maven2/"
+    }
+}
