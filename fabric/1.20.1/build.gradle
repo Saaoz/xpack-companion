@@ -1,0 +1,49 @@
+// Point d'entrée Fabric 1.20.1. Même code commun que fabric/ (entrée Fabric et Mod Menu réutilisées
+// telles quelles) ; les appels Minecraft qui diffèrent sont dans shared/1.20.1. Sans Fabric API.
+apply plugin: "fabric-loom"
+
+base {
+    archivesName = "xpack-companion-fabric-${fabric1201_minecraft_version}"
+}
+
+// Minecraft 1.20.1 tourne sur Java 17.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+
+loom {
+    mixin {
+        // Fabric Loom 1.13+ : le processeur d'annotations Mixin (refmap) n'est plus activé par défaut.
+        useLegacyMixinAp = true
+        defaultRefmapName = "xpack.refmap.json"
+    }
+}
+
+repositories {
+    // Mod Menu : bouton « Réglages » dans la liste des mods (facultatif à l'exécution). Cherché seulement ici :
+    // jamais sur Maven Central, qui ne l'a pas et dont un « 429 Too Many Requests » faisait échouer le build (#60).
+    exclusiveContent {
+        forRepository { maven { url = "https://maven.terraformersmc.com/releases/" } }
+        filter { includeGroup("com.terraformersmc") }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${fabric1201_minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modCompileOnly("com.terraformersmc:modmenu:${fabric1201_modmenu_version}") { transitive = false }
+}
+// Sources (common, fabric/commun…, couches de shared/) : lues dans versions.json.
+apply from: "${rootDir}/gradle/versions.gradle"
+xpackSources("fabric-1.20.1")
+
+processResources {
+    from("${rootDir}/spec/integrity-rules.json") { into("xpack") }
+    inputs.property("version", project.version)
+    filesMatching("fabric.mod.json") {
+        expand("version": project.version)
+    }
+}
+
+apply from: "${rootDir}/gradle/build-info.gradle"

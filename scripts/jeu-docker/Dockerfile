@@ -1,5 +1,5 @@
 # Client Minecraft sans écran pour tester les jars du mod (#49).
-# Reproduit l'action headlesshq/mc-runtime-test@5.0.0 (celle de .github/workflows/runtime-test.yml) :
+# Reproduit l'action headlesshq/mc-runtime-test@5.0.0 (celle de l'ancien runtime-test.yml, remplacé par le workflow « Mod ») :
 # Xvfb + Mesa (rendu logiciel), JDK 8/17/21/25, HeadlessMC et le mod MC-Runtime-Test.
 # Construire et lancer : scripts/jeu-docker/lancer.sh (ne pas appeler ce fichier à la main).
 # Seules sources de téléchargement : dépôts Ubuntu, GitHub (Adoptium, HeadlessMC) ; Minecraft, loaders et

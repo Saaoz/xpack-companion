@@ -3,7 +3,7 @@ build/
 */build/
 run/
 */run/
-*/run-smoke/
+run-smoke/
 .idea/
 *.iml
 out/

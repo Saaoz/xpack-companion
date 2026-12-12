@@ -7,7 +7,7 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
-// Java 8 : le cœur sert aussi le portage Minecraft 1.12.2 (forge1122/). Les tests restent compilés en Java 21.
+// Java 8 : le cœur sert aussi le portage Minecraft 1.12.2 (forge/1.12.2/). Les tests restent compilés en Java 21.
 compileJava {
     options.release = 8
 }

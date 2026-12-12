@@ -1,7 +1,7 @@
 # Publishes an XPack Companion release to CurseForge.
 #
 # Run it by hand: Actions -> "Publish" -> Run workflow (branch main).
-# Before that: bump mod_version in the three gradle.properties (root, forge1122, forge1710) and
+# Before that: bump mod_version in the three gradle.properties (root, forge/1.12.2, forge/1.7.10) and
 # write the release notes in release-notes/<version>.md (English first, then French).
 # Required secret: CURSEFORGE (CurseForge author API token), stored in the "curseforge" environment.
 #
@@ -48,7 +48,7 @@ jobs:
         run: |
           read_prop() { grep -E '^mod_version=' "$1" | cut -d= -f2 | tr -d '\r '; }
           v=$(read_prop gradle.properties)
-          for f in forge1122/gradle.properties forge1710/gradle.properties; do
+          for f in forge/1.12.2/gradle.properties forge/1.7.10/gradle.properties; do
             if [ "$(read_prop "$f")" != "$v" ]; then
               echo "::error file=$f::mod_version is $(read_prop "$f"), but $v in gradle.properties"
               exit 1
@@ -81,21 +81,21 @@ jobs:
           name: jars-principaux
           if-no-files-found: error
           path: |
-            fabric/build/libs/xpack-companion-fabric-1.21.1-${{ needs.version.outputs.version }}.jar
-            neoforge/build/libs/xpack-companion-neoforge-1.21.1-${{ needs.version.outputs.version }}.jar
-            forge/build/libs/xpack-companion-forge-1.20.1-${{ needs.version.outputs.version }}.jar
-            fabric1201/build/libs/xpack-companion-fabric-1.20.1-${{ needs.version.outputs.version }}.jar
-            forge1192/build/libs/xpack-companion-forge-1.19.2-${{ needs.version.outputs.version }}.jar
-            forge1182/build/libs/xpack-companion-forge-1.18.2-${{ needs.version.outputs.version }}.jar
+            fabric/1.21.1/build/libs/xpack-companion-fabric-1.21.1-${{ needs.version.outputs.version }}.jar
+            neoforge/1.21.1/build/libs/xpack-companion-neoforge-1.21.1-${{ needs.version.outputs.version }}.jar
+            forge/1.20.1/build/libs/xpack-companion-forge-1.20.1-${{ needs.version.outputs.version }}.jar
+            fabric/1.20.1/build/libs/xpack-companion-fabric-1.20.1-${{ needs.version.outputs.version }}.jar
+            forge/1.19.2/build/libs/xpack-companion-forge-1.19.2-${{ needs.version.outputs.version }}.jar
+            forge/1.18.2/build/libs/xpack-companion-forge-1.18.2-${{ needs.version.outputs.version }}.jar
 
-  # Forge 1.16.5: standalone project (Architectury Loom, Java 8 target), same as portages-forge.yml.
+  # Forge 1.16.5: standalone project (Architectury Loom, Java 8 target), same as the « Mod » workflow.
   build-1165:
     needs: version
     if: github.event_name != 'workflow_dispatch' || inputs.jars != 'anciens'
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: forge1165
+        working-directory: forge/1.16.5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -108,7 +108,7 @@ jobs:
         with:
           name: jar-1165
           if-no-files-found: error
-          path: forge1165/build/libs/xpack-companion-forge-1.16.5-${{ needs.version.outputs.version }}.jar
+          path: forge/1.16.5/build/libs/xpack-companion-forge-1.16.5-${{ needs.version.outputs.version }}.jar
 
   build-1122:
     needs: version
@@ -116,7 +116,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: forge1122
+        working-directory: forge/1.12.2
     steps:
       - uses: actions/checkout@v4
       # ForgeGradle 2.3: Gradle 4.10 and Java 8.
@@ -130,7 +130,7 @@ jobs:
         with:
           name: jar-1122
           if-no-files-found: error
-          path: forge1122/build/libs/xpack-companion-forge-1.12.2-${{ needs.version.outputs.version }}.jar
+          path: forge/1.12.2/build/libs/xpack-companion-forge-1.12.2-${{ needs.version.outputs.version }}.jar
 
   build-1710:
     needs: version
@@ -138,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: forge1710
+        working-directory: forge/1.7.10
     steps:
       - uses: actions/checkout@v4
       # RetroFuturaGradle: Gradle runs on Java 25, the mod is compiled with the Java 8 toolchain.
@@ -154,7 +154,7 @@ jobs:
         with:
           name: jar-1710
           if-no-files-found: error
-          path: forge1710/build/libs/xpack-companion-forge-1.7.10-${{ needs.version.outputs.version }}.jar
+          path: forge/1.7.10/build/libs/xpack-companion-forge-1.7.10-${{ needs.version.outputs.version }}.jar
 
   curseforge:
     needs: [version, build, build-1165, build-1122, build-1710]
@@ -175,7 +175,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      # upload-artifact keeps folders (fabric/build/libs/...) when given several paths: flatten everything into dist/.
+      # upload-artifact keeps folders (fabric/1.21.1/build/libs/...) when given several paths: flatten everything into dist/.
       - run: find dist -mindepth 2 -name "*.jar" -exec mv -t dist {} + && ls -l dist
 
       - name: Fabric 1.21.1

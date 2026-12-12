@@ -1,0 +1,34 @@
+{
+  "_lisezmoi": [
+    "La liste unique des versions du mod : un objet par jar construit. Lue par Gradle (settings.gradle, gradle/versions.gradle)",
+    "et par la CI (scripts/ci/plan.mjs, workflow « Mod »). Ajouter une version = un objet ici, son dossier sous fabric/, forge/",
+    "ou neoforge/, et sa couche sous shared/ si des appels Minecraft changent. Voir DEVELOPPEMENT.md, « Structure » et « CI ».",
+    "id : début du nom du jar (xpack-companion-<id>-<version>.jar), utilisé par les tests en jeu et le bouton de rebuild.",
+    "projet : sous-projet Gradle du build racine ; null = projet à part (son propre wrapper, dans « dossier »).",
+    "couches : couches de shared/, la plus prioritaire d'abord (un fichier remplace celui du même chemin dans les suivantes).",
+    "partage : autres dossiers de sources compilés dans ce jar (en plus de common/ et des couches).",
+    "options : arguments Gradle en plus. java : JDK(s) pour construire (le dernier = JAVA_HOME).",
+    "representant : testé en jeu quand le code commun change (une version par loader)."
+  ],
+  "versions": [
+    { "id": "fabric-1.20.1", "nom": "Fabric 1.20.1", "loader": "fabric", "dossier": "fabric/1.20.1", "projet": "fabric1201", "couches": ["1.20.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-1.21.1", "nom": "Fabric 1.21.1", "loader": "fabric", "dossier": "fabric/1.21.1", "projet": "fabric", "couches": ["1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21], "representant": true },
+    { "id": "fabric-1.21.3", "nom": "Fabric 1.21.2–1.21.3", "loader": "fabric", "dossier": "fabric/1.21.3", "projet": "fabric12103", "couches": ["1.21.4", "1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-1.21.4", "nom": "Fabric 1.21.4", "loader": "fabric", "dossier": "fabric/1.21.4", "projet": "fabric12104", "couches": ["1.21.4", "1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-1.21.5", "nom": "Fabric 1.21.5", "loader": "fabric", "dossier": "fabric/1.21.5", "projet": "fabric12105", "couches": ["1.21.5", "1.21.4", "1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-1.21.8", "nom": "Fabric 1.21.6–1.21.8", "loader": "fabric", "dossier": "fabric/1.21.8", "projet": "fabric12108", "couches": ["1.21.6", "1.21.10", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-1.21.10", "nom": "Fabric 1.21.9–1.21.10", "loader": "fabric", "dossier": "fabric/1.21.10", "projet": "fabric12110", "couches": ["1.21.10", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-1.21.11", "nom": "Fabric 1.21.11", "loader": "fabric", "dossier": "fabric/1.21.11", "projet": "fabric12111", "couches": ["1.21.11", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-26.1.2", "nom": "Fabric 26.1–26.1.2", "loader": "fabric", "dossier": "fabric/26.x", "projet": null, "options": "-Pfabric26_minecraft_version=26.1.2", "couches": ["26.1", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [25] },
+    { "id": "fabric-26.2", "nom": "Fabric 26.2", "loader": "fabric", "dossier": "fabric/26.x", "projet": null, "options": "-Pfabric26_minecraft_version=26.2", "couches": ["26.2", "26.1", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [25] },
+    { "id": "fabric-26.3", "nom": "Fabric 26.3", "loader": "fabric", "dossier": "fabric/26.x", "projet": null, "options": "-Pfabric26_minecraft_version=26.3", "couches": ["26.3", "26.2", "26.1", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [25] },
+    { "id": "fabric-26.4", "nom": "Fabric 26.4", "loader": "fabric", "dossier": "fabric/26.x", "projet": null, "options": "-Pfabric26_minecraft_version=26.4", "couches": ["26.4", "26.3", "26.2", "26.1", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [25] },
+    { "id": "forge-1.7.10", "nom": "Forge 1.7.10", "loader": "forge", "dossier": "forge/1.7.10", "projet": null, "options": "-Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64", "couches": [], "partage": ["forge/legacy"], "java": [8, 25] },
+    { "id": "forge-1.12.2", "nom": "Forge 1.12.2", "loader": "forge", "dossier": "forge/1.12.2", "projet": null, "couches": [], "partage": ["forge/legacy"], "java": [8] },
+    { "id": "forge-1.16.5", "nom": "Forge 1.16.5", "loader": "forge", "dossier": "forge/1.16.5", "projet": null, "couches": ["1.16.5", "1.18.2", "1.19.2", "1.20.1", "commun"], "partage": [], "java": [21] },
+    { "id": "forge-1.18.2", "nom": "Forge 1.18.2", "loader": "forge", "dossier": "forge/1.18.2", "projet": "forge1182", "couches": ["1.18.2", "1.19.2", "1.20.1", "commun"], "partage": [], "java": [21] },
+    { "id": "forge-1.19.2", "nom": "Forge 1.19.2", "loader": "forge", "dossier": "forge/1.19.2", "projet": "forge1192", "couches": ["1.19.2", "1.20.1", "commun"], "partage": [], "java": [21] },
+    { "id": "forge-1.20.1", "nom": "Forge 1.20.1", "loader": "forge", "dossier": "forge/1.20.1", "projet": "forge", "couches": ["1.20.1", "commun"], "partage": [], "java": [21], "representant": true },
+    { "id": "neoforge-1.21.1", "nom": "NeoForge 1.21.1", "loader": "neoforge", "dossier": "neoforge/1.21.1", "projet": "neoforge", "couches": ["1.21.1", "commun"], "partage": [], "java": [21], "representant": true }
+  ]
+}
