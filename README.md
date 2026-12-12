@@ -124,7 +124,7 @@ if (xpackLoaded) {
 
 ## Code source et contributions
 
-Le code du mod est ici, sous [licence MIT](LICENSE) : tu peux le lire, vérifier exactement ce qu’il envoie, le compiler toi-même et proposer des améliorations. Le guide est dans [CONTRIBUTING.md](CONTRIBUTING.md), et la documentation technique dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md). Une faille de sécurité ? Lis [SECURITY.md](SECURITY.md) avant de publier quoi que ce soit.
+Le code du mod est ici, sous [licence MIT](LICENSE) : tu peux le lire, vérifier exactement ce qu’il envoie, le compiler toi-même et proposer des améliorations. Le guide est dans [CONTRIBUTING.md](CONTRIBUTING.md), la carte du code dans [ARCHITECTURE.md](ARCHITECTURE.md) et la documentation technique dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md). Une faille de sécurité ? Lis [SECURITY.md](SECURITY.md) avant de publier quoi que ce soit.
 
 ## Un problème ?
 
@@ -167,7 +167,7 @@ if (xpackLoaded) {
 
 The player must enable `eventsApi` (`true`) in `config/xpack.json`: it is **off by default**, and nothing is called without it. Depend on XPack Companion as `compileOnly` only, never as a required dependency. Listeners run on the game thread. See [DEVELOPPEMENT.md](DEVELOPPEMENT.md) for details and stability guarantees.
 
-**Source code:** the mod is open source under the [MIT license](LICENSE). You can read exactly what it sends, build it yourself and contribute: see [CONTRIBUTING.md](CONTRIBUTING.md). Security issue? See [SECURITY.md](SECURITY.md). The XPack website and API remain closed source.
+**Source code:** the mod is open source under the [MIT license](LICENSE). You can read exactly what it sends, build it yourself and contribute: see [CONTRIBUTING.md](CONTRIBUTING.md), and [ARCHITECTURE.md](ARCHITECTURE.md) for a map of the code. Security issue? See [SECURITY.md](SECURITY.md). The XPack website and API remain closed source.
 
 ---
 
