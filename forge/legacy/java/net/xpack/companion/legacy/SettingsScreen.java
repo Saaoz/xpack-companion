@@ -253,8 +253,14 @@ public final class SettingsScreen extends LegacyGuiScreen {
                 core.cancelLinking();
                 break;
             case PRACTICE:
-                core.markWorldPractice();
-                break;
+                // Définitif pour ce monde : on demande d'abord, comme les versions récentes (ConfirmScreen).
+                // Affiché tout de suite, pas par LegacyUi.ask (sa file attend que tous les écrans soient fermés).
+                mc.displayGuiScreen(new PromptScreen(Lang.tr("xpack.settings.practiceConfirmTitle"), LegacyUi.text(Lang.tr("xpack.settings.practiceConfirm")),
+                        I18n.format("gui.yes"), I18n.format("gui.no"), true, ok -> {
+                            if (ok) core.markWorldPractice();
+                            mc.displayGuiScreen(this);
+                        }));
+                return;
             case SERVER:
                 core.useLocalServer(!c.usesLocalServer());
                 initGui();
