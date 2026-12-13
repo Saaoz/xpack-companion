@@ -18,7 +18,7 @@ on:
         options: [beta, release, alpha]
         default: beta
       jars:
-        description: "Jars to publish (principaux = 1.16.5 to 1.21.1; anciens = Forge 1.12.2 and 1.7.10; tous = all)"
+        description: "Jars to publish (principaux = Fabric 1.20.1 to 26.3 and Forge/NeoForge 1.16.5 to 1.21.1; anciens = Forge 1.12.2 and 1.7.10; tous = all)"
         type: choice
         options: [tous, principaux, anciens]
         default: tous
@@ -87,6 +87,12 @@ jobs:
             fabric/1.20.1/build/libs/xpack-companion-fabric-1.20.1-${{ needs.version.outputs.version }}.jar
             forge/1.19.2/build/libs/xpack-companion-forge-1.19.2-${{ needs.version.outputs.version }}.jar
             forge/1.18.2/build/libs/xpack-companion-forge-1.18.2-${{ needs.version.outputs.version }}.jar
+            fabric/1.21.3/build/libs/xpack-companion-fabric-1.21.3-${{ needs.version.outputs.version }}.jar
+            fabric/1.21.4/build/libs/xpack-companion-fabric-1.21.4-${{ needs.version.outputs.version }}.jar
+            fabric/1.21.5/build/libs/xpack-companion-fabric-1.21.5-${{ needs.version.outputs.version }}.jar
+            fabric/1.21.8/build/libs/xpack-companion-fabric-1.21.8-${{ needs.version.outputs.version }}.jar
+            fabric/1.21.10/build/libs/xpack-companion-fabric-1.21.10-${{ needs.version.outputs.version }}.jar
+            fabric/1.21.11/build/libs/xpack-companion-fabric-1.21.11-${{ needs.version.outputs.version }}.jar
 
   # Forge 1.16.5: standalone project (Architectury Loom, Java 8 target), same as the « Mod » workflow.
   build-1165:
@@ -109,6 +115,32 @@ jobs:
           name: jar-1165
           if-no-files-found: error
           path: forge/1.16.5/build/libs/xpack-companion-forge-1.16.5-${{ needs.version.outputs.version }}.jar
+
+  # Fabric 26.x: standalone project (Gradle 9, Java 25), one jar per game range. 26.4 is not published yet
+  # (never run in game, Saaoz/xpack-companion#55): add it to the matrix and to the upload steps once covered.
+  build-26x:
+    needs: version
+    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'anciens'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        mc: ["26.1.2", "26.2", "26.3"]
+    defaults:
+      run:
+        working-directory: fabric/26.x
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew build --console=plain -Pfabric26_minecraft_version=${{ matrix.mc }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar-fabric-${{ matrix.mc }}
+          if-no-files-found: error
+          path: fabric/26.x/build/libs/xpack-companion-fabric-${{ matrix.mc }}-${{ needs.version.outputs.version }}.jar
 
   build-1122:
     needs: version
@@ -157,12 +189,13 @@ jobs:
           path: forge/1.7.10/build/libs/xpack-companion-forge-1.7.10-${{ needs.version.outputs.version }}.jar
 
   curseforge:
-    needs: [version, build, build-1165, build-1122, build-1710]
+    needs: [version, build, build-1165, build-26x, build-1122, build-1710]
     # Publishes only on a manual run from main; the 1.12.2 / 1.7.10 jobs may be skipped.
     if: >-
       always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
       && (needs.build.result == 'success' || (inputs.jars == 'anciens' && needs.build.result == 'skipped'))
       && (needs.build-1165.result == 'success' || (inputs.jars == 'anciens' && needs.build-1165.result == 'skipped'))
+      && (needs.build-26x.result == 'success' || (inputs.jars == 'anciens' && needs.build-26x.result == 'skipped'))
       && (needs.build-1122.result == 'success' || (inputs.jars == 'principaux' && needs.build-1122.result == 'skipped'))
       && (needs.build-1710.result == 'success' || (inputs.jars == 'principaux' && needs.build-1710.result == 'skipped'))
     runs-on: ubuntu-latest
@@ -288,6 +321,115 @@ jobs:
           environment: client
           retry-attempts: 3
 
+      - name: Fabric 1.21.2-1.21.3
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.21.3-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.21.2-1.21.3)
+          version: ${{ env.V }}+fabric-1.21.3
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: |
+            1.21.2
+            1.21.3
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 1.21.4
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.21.4-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.21.4)
+          version: ${{ env.V }}+fabric-1.21.4
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: 1.21.4
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 1.21.5
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.21.5-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.21.5)
+          version: ${{ env.V }}+fabric-1.21.5
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: 1.21.5
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 1.21.6-1.21.8
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.21.8-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.21.6-1.21.8)
+          version: ${{ env.V }}+fabric-1.21.8
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: |
+            1.21.6
+            1.21.7
+            1.21.8
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 1.21.9-1.21.10
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.21.10-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.21.9-1.21.10)
+          version: ${{ env.V }}+fabric-1.21.10
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: |
+            1.21.9
+            1.21.10
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 1.21.11
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.21.11-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.21.11)
+          version: ${{ env.V }}+fabric-1.21.11
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: 1.21.11
+          java: 21
+          environment: client
+          retry-attempts: 3
+
       - name: Forge 1.16.5
         if: inputs.jars != 'anciens'
         uses: Kir-Antipov/mc-publish@v3.3
@@ -336,6 +478,61 @@ jobs:
           loaders: forge
           game-versions: 1.7.10
           java: 8
+          environment: client
+          retry-attempts: 3
+
+      # Last on purpose: if CurseForge does not know a 26.x game version or Java 25 yet, only these are left to upload by hand.
+      - name: Fabric 26.1-26.1.2
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-26.1.2-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 26.1-26.1.2)
+          version: ${{ env.V }}+fabric-26.1.2
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric
+          game-versions: |
+            26.1
+            26.1.1
+            26.1.2
+          java: 25
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 26.2
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-26.2-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 26.2)
+          version: ${{ env.V }}+fabric-26.2
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric
+          game-versions: 26.2
+          java: 25
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 26.3
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-26.3-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 26.3)
+          version: ${{ env.V }}+fabric-26.3
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric
+          game-versions: 26.3
+          java: 25
           environment: client
           retry-attempts: 3
 
