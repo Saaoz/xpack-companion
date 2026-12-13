@@ -4,7 +4,7 @@ Le mod compagnon de **[XPack](https://xpack.saaoz.fr)** : chaque progrès que tu
 
 **Mod client uniquement.** Les serveurs n'ont pas besoin du mod, et aucun modpack n'a à le déclarer comme dépendance : un serveur sans le mod t'accepte normalement, et un modpack sans lui fonctionne comme avant.
 
-> Le code source du mod est ouvert, sous licence MIT. Pour le compiler ou contribuer : [CONTRIBUTING.md](CONTRIBUTING.md). Le site et l’API XPack restent privés.
+> Le code source du mod est ouvert, sous licence MIT. Pour le compiler ou contribuer : [CONTRIBUTING.md](CONTRIBUTING.md) ; pour comprendre comment il est organisé : [ARCHITECTURE.md](ARCHITECTURE.md). Le site et l’API XPack restent privés.
 
 ## Ce que fait le mod
 
@@ -135,6 +135,8 @@ Le code du mod est ici, sous [licence MIT](LICENSE) : tu peux le lire, vérifier
 # English
 
 **XPack Companion** links your Minecraft modpacks to [XPack](https://xpack.saaoz.fr): every advancement you earn becomes an achievement on your XPack profile, with points, rarity, completion tiers and rankings. It is **client-side only**: servers don't need it and no modpack has to declare it.
+
+> The mod is open source under the MIT license. To build it or contribute: [CONTRIBUTING.md](CONTRIBUTING.md); to see how the code is organised: [ARCHITECTURE.md](ARCHITECTURE.md). The XPack website and API remain closed source.
 
 **Features**
 - Your modpack's advancements become achievements, with the texts the game shows, in your language, and the real item icons on the site.
