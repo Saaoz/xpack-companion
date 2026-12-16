@@ -1749,7 +1749,9 @@ public final class XPackCore {
             if (info.name() != null) m.addProperty("name", info.name());
             if (info.version() != null) m.addProperty("version", info.version());
             r.add("modpack", m);
-            r.add("fingerprint", world.fingerprint() == null ? new JsonObject() : J8.copy(world.fingerprint()));
+            JsonObject fp = world.fingerprint() == null ? new JsonObject() : J8.copy(world.fingerprint());
+            fp.remove("modFiles"); // des centaines d'empreintes : inutiles dans ce rapport
+            r.add("fingerprint", fp);
         }
         JsonArray detections = new JsonArray();
         for (WorldIntegrity.Flag f : integrity.reasons()) {
