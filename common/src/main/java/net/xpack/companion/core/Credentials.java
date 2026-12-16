@@ -4,8 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -147,13 +145,8 @@ public final class Credentials {
             tmp = file.resolveSibling(file.getFileName() + ".tmp");
             createPrivate(tmp);
             Files.write(tmp, GSON.toJson(data).getBytes(StandardCharsets.UTF_8));
-            try {
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException | AccessDeniedException e) {
-                // Système de fichiers sans déplacement atomique : repli non atomique.
-                XLog.warn("déplacement atomique du fichier de liaison impossible, repli", e);
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            }
+            replace(tmp, file, (from, to) ->
+                    Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE));
         } catch (IOException | RuntimeException e) {
             XLog.warn("liaison du compte non enregistrée", e);
             // disque indisponible : la liaison reste valable pour cette session
@@ -164,6 +157,24 @@ public final class Credentials {
                     // rien de plus à faire
                 }
             }
+        }
+    }
+
+    /** Déplacement atomique, remplaçable dans les tests. */
+    interface Move {
+        void apply(Path from, Path to) throws IOException;
+    }
+
+    /**
+     * Met {@code tmp} à la place de {@code file}. Si le déplacement atomique échoue, quelle que soit l'erreur (système
+     * de fichiers sans déplacement atomique, dossier synchronisé par OneDrive ou Dropbox, antivirus), repli non atomique.
+     */
+    static void replace(Path tmp, Path file, Move atomic) throws IOException {
+        try {
+            atomic.apply(tmp, file);
+        } catch (IOException e) {
+            XLog.warn("déplacement atomique du fichier de liaison impossible, repli", e);
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
