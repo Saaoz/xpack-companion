@@ -68,6 +68,7 @@ import net.xpack.companion.core.IntegrityRules;
 import net.xpack.companion.core.ItemArrivals;
 import net.xpack.companion.core.J8;
 import net.xpack.companion.core.LegacyStats;
+import net.xpack.companion.core.ModFiles;
 import net.xpack.companion.core.ModpackDetector;
 import net.xpack.companion.core.QuestRewards;
 import net.xpack.companion.core.QuestWatcher;
@@ -121,6 +122,7 @@ public final class Client1122 {
     static void init() {
         Minecraft mc = Minecraft.getMinecraft();
         gameDir = mc.gameDir.toPath();
+        ModFiles.start(gameDir); // empreintes des jars (#76), en fond, envoyées seulement avec une session
         configDir = new File(mc.gameDir, "config").toPath();
         List<String> ids = new ArrayList<>();
         for (ModContainer m : Loader.instance().getModList()) ids.add(m.getModId());
@@ -276,6 +278,7 @@ public final class Client1122 {
         fingerprint.addProperty("loader", "forge");
         fingerprint.addProperty("modsHash", ModpackDetector.modsHash(modIds));
         fingerprint.addProperty("modCount", modIds.size());
+        ModFiles.addTo(fingerprint, gameDir); // recouvrement avec la version officielle du pack (#76)
         fingerprint.addProperty("modVersion", MOD_VERSION);
         JsonArray helpers = new JsonArray();
         for (String h : core.miningHelpers()) helpers.add(new com.google.gson.JsonPrimitive(h));

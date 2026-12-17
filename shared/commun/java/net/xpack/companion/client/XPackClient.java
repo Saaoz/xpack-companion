@@ -39,6 +39,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.xpack.companion.core.IntegrityRules;
 import net.xpack.companion.core.ItemArrivals;
+import net.xpack.companion.core.ModFiles;
 import net.xpack.companion.core.ModpackDetector;
 import net.xpack.companion.core.QuestRewards;
 import net.xpack.companion.core.J8;
@@ -70,6 +71,7 @@ public final class XPackClient {
     public static void init(Path configDirectory, Path gameDirectory, String loaderName, List<String> loadedModIds, String version) {
         configDir = configDirectory;
         gameDir = gameDirectory;
+        ModFiles.start(gameDir); // empreintes des jars (#76), en fond, envoyées seulement avec une session
         loader = loaderName;
         modIds = J8.copyOf(loadedModIds);
         modVersion = version;
@@ -407,6 +409,7 @@ public final class XPackClient {
         fingerprint.addProperty("loader", loader);
         fingerprint.addProperty("modsHash", ModpackDetector.modsHash(modIds));
         fingerprint.addProperty("modCount", modIds.size());
+        ModFiles.addTo(fingerprint, gameDir); // recouvrement avec la version officielle du pack (#76)
         fingerprint.addProperty("modVersion", modVersion);
         // Mods qui minent plusieurs blocs d'un coup ou pour le joueur (#129) : expliquent un ratio de minerais élevé.
         com.google.gson.JsonArray helpers = new com.google.gson.JsonArray();

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -33,6 +34,20 @@ class CredentialsSaveTest {
         c.put("u", UUID, "A", "t1");
         c.put("u", UUID, "A", "t2");
         assertEquals("t2", new Credentials(file).token("u", UUID));
+    }
+
+    /** OneDrive, Dropbox ou un antivirus : une erreur quelconque du déplacement atomique ne fait pas perdre la liaison (#17). */
+    @Test
+    void repliSurTouteErreurDuDeplacementAtomique() throws Exception {
+        Path tmp = dir.resolve("credentials.json.tmp");
+        Path file = dir.resolve("credentials.json");
+        Files.writeString(tmp, "nouveau");
+        Files.writeString(file, "ancien");
+        Credentials.replace(tmp, file, (from, to) -> {
+            throw new FileSystemException(to.toString(), null, "fichier utilisé par un autre processus");
+        });
+        assertEquals("nouveau", Files.readString(file));
+        assertFalse(Files.exists(tmp));
     }
 
     @Test
