@@ -1,0 +1,36 @@
+// Point d'entrée Forge 1.21.1 (Java 21). Même code commun que Fabric et NeoForge ; les appels Minecraft sont ceux de
+// shared/1.21.1 (les mêmes que NeoForge 1.21.1). ModDevGradle « legacyforge » s'arrête à la 1.20.1 : Forge 1.21.1
+// se construit avec ForgeGradle 6 (noms officiels de Mojang). Forge 52 tourne aussi en noms officiels : le jar n'est
+// pas remappé et les mixins n'ont pas de refmap, comme NeoForge 1.21.1 (un jar remappé en SRG plante au démarrage).
+plugins {
+    id "net.minecraftforge.gradle"
+}
+
+base {
+    archivesName = "xpack-companion-forge-${forge1211_minecraft_version}"
+}
+
+minecraft {
+    mappings channel: "official", version: forge1211_minecraft_version
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${forge1211_version}"
+}
+// Sources (common, fabric/commun…, couches de shared/) : lues dans versions.json.
+apply from: "${rootDir}/gradle/versions.gradle"
+xpackSources("forge-1.21.1")
+
+processResources {
+    from("${rootDir}/spec/integrity-rules.json") { into("xpack") }
+    inputs.property("version", project.version)
+    filesMatching("META-INF/mods.toml") {
+        expand("version": project.version)
+    }
+}
+
+jar {
+    manifest.attributes("MixinConfigs": "xpack.mixins.json,xpack.optional.mixins.json")
+}
+
+apply from: "${rootDir}/gradle/build-info.gradle"
