@@ -8,9 +8,8 @@ plugins {
     id "net.neoforged.moddev" version "2.0.148" apply false
     // Forge 1.20.1 : même outil, en mode « legacy » (remappage vers les noms SRG de Forge).
     id "net.neoforged.moddev.legacyforge" version "2.0.148" apply false
-    // Forge 1.21.1 : ForgeGradle 6 (ModDevGradle ne gère pas Forge au-delà de la 1.20.1) et MixinGradle (refmap).
+    // Forge 1.21.1 : ForgeGradle 6 (ModDevGradle ne gère pas Forge au-delà de la 1.20.1).
     id "net.minecraftforge.gradle" version "6.0.53" apply false
-    id "org.spongepowered.mixin" version "0.7.38" apply false
 }
 
 subprojects {

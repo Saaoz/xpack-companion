@@ -1,10 +1,9 @@
 // Point d'entrée Forge 1.21.1 (Java 21). Même code commun que Fabric et NeoForge ; les appels Minecraft sont ceux de
 // shared/1.21.1 (les mêmes que NeoForge 1.21.1). ModDevGradle « legacyforge » s'arrête à la 1.20.1 : Forge 1.21.1
-// se construit avec ForgeGradle 6 (noms officiels de Mojang). Forge 52 tourne encore en noms SRG : le jar est remappé
-// (reobfJar), mixins compris (refmap).
+// se construit avec ForgeGradle 6 (noms officiels de Mojang). Forge 52 tourne aussi en noms officiels : le jar n'est
+// pas remappé et les mixins n'ont pas de refmap, comme NeoForge 1.21.1 (un jar remappé en SRG plante au démarrage).
 plugins {
     id "net.minecraftforge.gradle"
-    id "org.spongepowered.mixin"
 }
 
 base {
@@ -15,20 +14,8 @@ minecraft {
     mappings channel: "official", version: forge1211_minecraft_version
 }
 
-mixin {
-    add sourceSets.main, "xpack.refmap.json"
-    config "xpack.mixins.json"
-    config "xpack.optional.mixins.json"
-}
-
-repositories {
-    // Processeur d'annotations Mixin (génère le refmap).
-    maven { url = "https://repo.spongepowered.org/repository/maven-public/" }
-}
-
 dependencies {
     minecraft "net.minecraftforge:forge:${forge1211_version}"
-    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
 }
 // Sources (common, fabric/commun…, couches de shared/) : lues dans versions.json.
 apply from: "${rootDir}/gradle/versions.gradle"
@@ -42,14 +29,8 @@ processResources {
     }
 }
 
-// Remappe le jar vers les noms SRG de Forge 52.
-reobf {
-    jar {}
-}
-
 jar {
     manifest.attributes("MixinConfigs": "xpack.mixins.json,xpack.optional.mixins.json")
-    finalizedBy "reobfJar"
 }
 
 apply from: "${rootDir}/gradle/build-info.gradle"

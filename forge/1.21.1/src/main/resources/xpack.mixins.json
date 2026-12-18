@@ -2,7 +2,6 @@
   "required": true,
   "minVersion": "0.8",
   "package": "net.xpack.companion.mixin",
-  "refmap": "xpack.refmap.json",
   "compatibilityLevel": "JAVA_21",
   "client": ["MinecraftMixin", "ClientAdvancementsMixin", "ClientPacketListenerMixin"],
   "injectors": { "defaultRequire": 1 }
