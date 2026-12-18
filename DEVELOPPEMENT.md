@@ -17,6 +17,10 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | Fabric (sans Fabric API) | 1.21.2 à 1.21.3 | `fabric/1.21.3/build/libs/xpack-companion-fabric-1.21.3-<version>.jar` (un seul jar, voir « Fabric 1.21.2 à 1.21.3 ») |
 | Fabric (sans Fabric API) | 1.21.6 à 1.21.8 | `fabric/1.21.8/build/libs/xpack-companion-fabric-1.21.8-<version>.jar` (un seul jar, voir « Fabric 1.21.6 à 1.21.8 ») |
 | NeoForge | 1.21.1 | `neoforge/1.21.1/build/libs/xpack-companion-neoforge-1.21.1-<version>.jar` |
+| NeoForge | 1.21.11 | `neoforge/1.21.11/build/libs/xpack-companion-neoforge-1.21.11-<version>.jar` (voir « NeoForge 1.21.4 à 1.21.11 ») |
+| NeoForge | 1.21.9 à 1.21.10 | `neoforge/1.21.10/build/libs/xpack-companion-neoforge-1.21.10-<version>.jar` (un seul jar) |
+| NeoForge | 1.21.6 à 1.21.8 | `neoforge/1.21.8/build/libs/xpack-companion-neoforge-1.21.8-<version>.jar` (un seul jar) |
+| NeoForge | 1.21.4 | `neoforge/1.21.4/build/libs/xpack-companion-neoforge-1.21.4-<version>.jar` |
 | Forge et NeoForge | 1.20.1 (Java 17) | `forge/1.20.1/build/libs/xpack-companion-forge-1.20.1-<version>.jar` (remappé pour Forge : c'est celui-là qu'il faut distribuer, pas celui de `build/devlibs`) ; un jar, deux loaders (voir plus bas) |
 | Forge | 1.19.2 (Java 17) | `forge/1.19.2/build/libs/xpack-companion-forge-1.19.2-<version>.jar` (remappé, comme 1.20.1) ; voir « Portages Forge » |
 | Forge | 1.18.2 et 1.18.1 (Java 17) | `forge/1.18.2/build/libs/xpack-companion-forge-1.18.2-<version>.jar` (remappé) ; voir « Portages Forge » |
@@ -104,6 +108,10 @@ forge/
   1.20.1/      Forge 1.20.1 (ModDevGradle « legacyforge » : remappage SRG et refmap des mixins). Sous-projet :forge.
 neoforge/
   1.21.1/      NeoForge 1.21.1. Sous-projet :neoforge.
+  1.21.4/      NeoForge 1.21.4. Couches 1.21.4, 1.21.1, commun. Sous-projet :neoforge12104.
+  1.21.8/      NeoForge 1.21.6 à 1.21.8, un jar. Couches 1.21.6, 1.21.10, 1.21.11, commun. Sous-projet :neoforge12108.
+  1.21.10/     NeoForge 1.21.9 à 1.21.10, un jar. Couches 1.21.10, 1.21.11, commun. Sous-projet :neoforge12110.
+  1.21.11/     NeoForge 1.21.11. Couches 1.21.11, commun. Sous-projet :neoforge12111.
 scripts/       Série de tests locale, jars de test, tests en jeu dans Docker (jeu-docker/).
 ```
 
@@ -160,7 +168,7 @@ Le premier lancement a besoin du réseau (le jeu télécharge ses ressources). T
 scripts/jars-de-test.sh
 ```
 
-Il lance `./gradlew build` à la racine (Fabric 1.21.1 et 1.20.1, NeoForge 1.21.1, Forge 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8), `forge1710` (JDK 25) et les quatre jars de `fabric26` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
+Il lance `./gradlew build` à la racine (Fabric 1.21.1 et 1.20.1, NeoForge 1.21.1, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8 et 1.21.4, Forge 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8), `forge1710` (JDK 25) et les quatre jars de `fabric26` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
 
 Le commit est écrit dans chaque jar au build (`gradle/build-info.gradle`, appliqué par chaque loader : ressource `xpack/build-info.properties`, y compris en 1.12.2 et 1.7.10) et `/xpack diagnostic` l'affiche (« Commit : … ») et l'écrit dans le résumé du dossier produit. Le testeur compare avec le commit demandé. Un build sans git (archive) n'échoue pas : le commit vaut « inconnu ».
 
@@ -414,9 +422,13 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 - `fabric.mod.json` déclare `minecraft >=1.20 <1.20.2` (1.20 et 1.20.1 : correctif sans changement de code ni de mappings des cibles de mixin), `java >=17`.
 - Non vérifié en jeu (client 1.20 et 1.20.1, écran titre, monde, Mod Menu, toasts, bouton du menu pause) : à faire par le propriétaire.
 
+## NeoForge 1.21.4 à 1.21.11 (#28)
+
+Quatre sous-projets du build racine, un jar chacun : `neoforge/1.21.4` (`:neoforge12104`), `neoforge/1.21.8` (`:neoforge12108`, 1.21.6 à 1.21.8), `neoforge/1.21.10` (`:neoforge12110`, 1.21.9 à 1.21.10) et `neoforge/1.21.11` (`:neoforge12111`). Couches de `shared/` identiques à celles du jar Fabric de la même plage (`versions.json`), même liste de mixins (`ClientCommonPacketListenerMixin` en plus dès 1.21.8). Le point d'entrée `XPackNeoForge` est le même qu'en 1.21.1 : les API NeoForge utilisées (`@Mod(dist = CLIENT)`, `IConfigScreenFactory`, `FMLPaths`, `ModList`) n'ont pas changé jusqu'à 21.11, et NeoForge reste en noms Mojang (pas de refmap). Versions de compilation dans le `gradle.properties` racine (`neoforge12111_…` : 21.11.48, 21.10.64, 21.8.57, 21.4.161). `neoforge.mods.toml` déclare la plage exacte de Minecraft et de NeoForge (21.6 à 21.8, 21.9 à 21.10). Jars vérifiés à la compilation et à l'inspection seulement, pas en jeu.
+
 ## Fabric 1.21.11 (#28)
 
-**Décision : troisième sous-projet Fabric `fabric/1.21.11/`, dans le build racine** (`settings.gradle`, `./gradlew build`), avec une couche de code Minecraft propre `shared/1.21.11`. Jar : `fabric/1.21.11/build/libs/xpack-companion-fabric-1.21.11-<version>.jar`, sans Fabric API. Pas de NeoForge 1.21.11 ni de 1.21.2–1.21.10 pour l'instant.
+**Décision : troisième sous-projet Fabric `fabric/1.21.11/`, dans le build racine** (`settings.gradle`, `./gradlew build`), avec une couche de code Minecraft propre `shared/1.21.11`. Jar : `fabric/1.21.11/build/libs/xpack-companion-fabric-1.21.11-<version>.jar`, sans Fabric API. NeoForge 1.21.11 : voir « NeoForge 1.21.4 à 1.21.11 ».
 
 **Outils** (versions dans le `gradle.properties` racine, `fabric12111_…`) :
 - **Fabric Loom 1.13.6** (monté depuis 1.11.8 pour tout le build racine, pas de projet à part). Raison : Mod Menu 17 (le seul pour la 1.21.11, `>=1.21.11 <26`) est compilé avec Loom 1.13.6, et Loom refuse de remapper un mod construit par un Loom plus récent que lui. La montée n'a rien cassé dans `fabric`, `fabric1201`, `neoforge`, `forge`, `forge1192`, `forge1182` ni `forge1165` (qui a son propre Loom). Un seul changement de configuration : depuis Loom 1.13 le processeur d'annotations Mixin n'est plus actif par défaut, donc `loom { mixin { useLegacyMixinAp = true } }` dans `fabric`, `fabric1201` et `fabric12111` (sinon plus de refmap : `xpack.refmap.json` vérifié présent dans les trois jars).

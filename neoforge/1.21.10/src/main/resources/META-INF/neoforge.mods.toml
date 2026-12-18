@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/Saaoz/xpack-companion/issues"
+
+[[mods]]
+modId = "xpack"
+version = "${version}"
+displayName = "XPack Companion"
+logoFile = "assets/xpack/icon.png"
+description = "Suit tes succès de modpacks sur XPack. Mod client optionnel : aucun modpack n'a besoin de le déclarer."
+authors = "XPack"
+displayURL = "https://xpack.saaoz.fr"
+
+[[mixins]]
+config = "xpack.mixins.json"
+
+[[mixins]]
+config = "xpack.optional.mixins.json"
+
+[[dependencies.xpack]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.9,21.11)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.xpack]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.9,1.21.11)"
+ordering = "NONE"
+side = "CLIENT"
