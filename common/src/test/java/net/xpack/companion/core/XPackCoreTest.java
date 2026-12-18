@@ -1411,6 +1411,76 @@ class XPackCoreTest {
         assertNull(fresh.consent());
     }
 
+    // ------------------------------------------------------------------ #66 : liste allongée, accord redemandé une fois
+
+    XPackCore.WorldContext worldWithJars() {
+        JsonObject fp = new JsonObject();
+        fp.addProperty("modsHash", "abc");
+        JsonArray jars = new JsonArray();
+        jars.add(new com.google.gson.JsonPrimitive("da39a3ee5e6b4b0d3255bfef95601890afd80709"));
+        fp.add("modFiles", jars);
+        return new XPackCore.WorldContext(dir.resolve("world/xpack.json"), "singleplayer", "2026-10-01T10:00:00Z", false, UUID, "Steve",
+                new ModpackDetector.ModpackInfo("modrinth", null, null, "Engrenages", "1.4.0"), fp, false);
+    }
+
+    XPackCore coreWithStoredConsent(String json) throws Exception {
+        Path file = dir.resolve("old-" + System.nanoTime() + ".json");
+        Files.writeString(file, json);
+        Credentials old = new Credentials(file);
+        old.put(config.apiUrl, UUID, "Steve", "jeton");
+        Config c = new Config();
+        return new XPackCore(c, dir.resolve("old-xpack.json"), old, new ApiClient(api), ui, Runnable::run, clock, IntegrityRules.bundled());
+    }
+
+    @Test
+    void unOuiAUneListePlusCourteEstRedemandeUneFoisSansCouperLeSuivi() throws Exception {
+        XPackCore c = coreWithStoredConsent("{\"consent\":true}");
+        assertTrue(c.config().consented);
+        assertTrue(c.config().consentOutdated);
+        api.reply(201, SESSION);
+        c.onJoinWorld(worldWithJars());
+        assertEquals(1, ui.consentAsked, "l'écran revient une fois");
+        JsonObject fp = api.last("/v1/sessions").body().getAsJsonObject("fingerprint");
+        assertEquals("abc", fp.get("modsHash").getAsString(), "le suivi continue");
+        assertFalse(fp.has("modFiles"), "pas d'empreintes des jars avant la nouvelle réponse");
+        c.onLeaveWorld();
+        c.onJoinWorld(worldWithJars());
+        assertEquals(1, ui.consentAsked, "une seule fois par lancement");
+    }
+
+    @Test
+    void lOuiALaNouvelleListeEnvoieLesEmpreintesEtNeRedemandePlus() throws Exception {
+        XPackCore c = coreWithStoredConsent("{\"consent\":true}");
+        api.reply(201, SESSION);
+        c.onJoinWorld(worldWithJars());
+        ui.consent.accept(true);
+        assertFalse(c.config().consentOutdated);
+        c.onLeaveWorld();
+        api.reply(201, SESSION);
+        c.onJoinWorld(worldWithJars());
+        assertTrue(api.last("/v1/sessions").body().getAsJsonObject("fingerprint").has("modFiles"));
+        Path file = dir.resolve("again.json");
+        Files.writeString(file, "{\"consent\":true,\"consentVersion\":" + Credentials.CONSENT_VERSION + "}");
+        assertFalse(coreWithStoredConsent(Files.readString(file)).config().consentOutdated, "réponse à jour : pas redemandée");
+    }
+
+    @Test
+    void unNonALaNouvelleListeCoupeLEnvoi() throws Exception {
+        XPackCore c = coreWithStoredConsent("{\"consent\":true}");
+        api.reply(201, SESSION);
+        c.onJoinWorld(worldWithJars());
+        ui.consent.accept(false);
+        assertFalse(c.config().consented);
+    }
+
+    @Test
+    void unAncienNonNEstPasRedemande() throws Exception {
+        XPackCore c = coreWithStoredConsent("{\"consent\":false}");
+        assertFalse(c.config().consentOutdated);
+        c.onJoinWorld(worldWithJars());
+        assertEquals(0, ui.consentAsked);
+    }
+
     @Test
     void neLitQueLesAdressesXPackConnuesExactement() throws Exception {
         for (String bad : new String[] {"http://localhost:8787.evil.com", "http://localhost:8787@evil.com", "http://api.xpack.saaoz.fr", "https://api.xpack.saaoz.fr.evil.com", "https://evil.com"}) {
