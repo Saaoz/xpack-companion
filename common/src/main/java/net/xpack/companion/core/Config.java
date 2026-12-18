@@ -83,6 +83,11 @@ public final class Config {
      * La réponse est rangée hors de l'instance, dans {@link Credentials}.
      */
     public transient Boolean consented;
+    /**
+     * Oui donné à une liste plus courte que l'actuelle (#66) : l'écran d'accord est redemandé et, d'ici la réponse, le
+     * suivi continue sans ce qui manquait à l'ancienne liste (les empreintes des jars). Jamais lu ni écrit dans le fichier.
+     */
+    public transient boolean consentOutdated;
     /** Envoi activé (désactivable sans délier le compte). */
     public boolean enabled = true;
     /** Notifications « Succès débloqué » en jeu (#39). */

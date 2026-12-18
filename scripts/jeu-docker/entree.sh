@@ -153,10 +153,10 @@ lancer)
     # --username / --uuid de toutes les versions). Jeton factice : la fausse API accepte tout jeton non vide.
     CRED_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/xpack"
     mkdir -p "$CRED_DIR"
-    printf '{"servers":{"http://localhost:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}},"consent":true}\n' > "$CRED_DIR/credentials.json"
+    printf '{"servers":{"http://localhost:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}},"consent":true,"consentVersion":2}\n' > "$CRED_DIR/credentials.json"
     case "${XPACK_CAS:-}" in
         # Jeton aussi pour evil.example : si le mod gardait l'adresse forgée, il ouvrirait une session là-bas (vue par la fausse API).
-        config-url) printf '{"servers":{"http://evil.example:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}},"consent":true}\n' > "$CRED_DIR/credentials.json" ;;
+        config-url) printf '{"servers":{"http://evil.example:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}},"consent":true,"consentVersion":2}\n' > "$CRED_DIR/credentials.json" ;;
         # Compte lié mais aucun consentement rangé hors de l'instance : seul « consented » du fichier forgé dit oui.
         config-consent) printf '{"servers":{"http://localhost:8787":{"22689332a7fd41919600b0fe1135ee34":{"token":"jeton-factice-fausse-api","minecraftName":"Offline"}}}}\n' > "$CRED_DIR/credentials.json" ;;
     esac
