@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "net.xpack.companion.mixin",
+  "refmap": "xpack.refmap.json",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["PauseBadgeMixin", "PauseScreenMixin", "CommandTreeMixin", "ToastComponentAccessor", "GameRendererToastsMixin", "MultiPlayerGameModeMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
