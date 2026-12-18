@@ -207,7 +207,7 @@ node scripts/ci/plan.mjs --fichiers shared/1.21.4/java/X.java README.md       # 
 node scripts/ci/plan.mjs --versions "forge-1.16.5 fabric-26.3" --raison "…"  # comme le bouton
 ```
 
-Le scénario sans écran le plus court (`-Dxpack.smoke.ci=true`) reste dans le mod : le client rejoint un monde solo, le mod accorde `minecraft:story/root` via le serveur intégré et écrit `XPACK SMOKE OK` dans `run/logs/latest.log` quand le mixin le détecte (code dans `SmokeTest`, inactif sans la propriété). Les tests en jeu Docker ci-dessous le jouent, avec le reste du scénario.
+Le scénario sans écran le plus court (`-Dxpack.smoke.ci=true`) reste dans le mod : le client rejoint un monde solo, le mod accorde `minecraft:story/root` via le serveur intégré et écrit `XPACK SMOKE OK` dans `run/logs/latest.log` quand le mixin le détecte (code dans `SmokeTest`, inactif sans la propriété **et** sans l'API locale `http://localhost:8787` : un modpack ou un profil de lanceur qui passerait l'argument à un joueur ne fait rien, pas même refuser le consentement, #13). Les tests en jeu Docker ci-dessous le jouent, avec le reste du scénario.
 
 ### Test en jeu local sans écran : les 19 jars dans Docker (#49)
 
