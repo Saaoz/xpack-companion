@@ -1,0 +1,24 @@
+// Point d'entrée NeoForge 1.21.4. Même code partagé que Fabric ; NeoForge 1.21 tourne en noms Mojang,
+// donc les mixins n'ont pas besoin de refmap.
+apply plugin: "net.neoforged.moddev"
+
+base {
+    archivesName = "xpack-companion-neoforge-${neoforge12104_minecraft_version}"
+}
+
+neoForge {
+    version = neoforge12104_version
+}
+// Sources (common, fabric/commun…, couches de shared/) : lues dans versions.json.
+apply from: "${rootDir}/gradle/versions.gradle"
+xpackSources("neoforge-1.21.4")
+
+processResources {
+    from("${rootDir}/spec/integrity-rules.json") { into("xpack") }
+    inputs.property("version", project.version)
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand("version": project.version)
+    }
+}
+
+apply from: "${rootDir}/gradle/build-info.gradle"
