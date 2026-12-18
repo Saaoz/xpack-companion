@@ -29,6 +29,7 @@
     { "id": "forge-1.18.2", "nom": "Forge 1.18.2", "loader": "forge", "dossier": "forge/1.18.2", "projet": "forge1182", "couches": ["1.18.2", "1.19.2", "1.20.1", "commun"], "partage": [], "java": [21] },
     { "id": "forge-1.19.2", "nom": "Forge 1.19.2", "loader": "forge", "dossier": "forge/1.19.2", "projet": "forge1192", "couches": ["1.19.2", "1.20.1", "commun"], "partage": [], "java": [21] },
     { "id": "forge-1.20.1", "nom": "Forge 1.20.1", "loader": "forge", "dossier": "forge/1.20.1", "projet": "forge", "couches": ["1.20.1", "commun"], "partage": [], "java": [21], "representant": true },
-    { "id": "neoforge-1.21.1", "nom": "NeoForge 1.21.1", "loader": "neoforge", "dossier": "neoforge/1.21.1", "projet": "neoforge", "couches": ["1.21.1", "commun"], "partage": [], "java": [21], "representant": true }
+    { "id": "neoforge-1.21.1", "nom": "NeoForge 1.21.1", "loader": "neoforge", "dossier": "neoforge/1.21.1", "projet": "neoforge", "couches": ["1.21.1", "commun"], "partage": [], "java": [21], "representant": true },
+    { "id": "neoforge-1.21.11", "nom": "NeoForge 1.21.11", "loader": "neoforge", "dossier": "neoforge/1.21.11", "projet": "neoforge12111", "couches": ["1.21.11", "commun"], "partage": [], "java": [21] }
   ]
 }
