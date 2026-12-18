@@ -405,6 +405,8 @@ public final class XPackCore {
     private void loadConsent() {
         Boolean stored = credentials.consent();
         if (stored != null) config.consented = stored;
+        // Un non reste un non ; un oui à une liste plus courte est redemandé une fois (#66).
+        config.consentOutdated = Boolean.TRUE.equals(stored) && credentials.consentVersion() < Credentials.CONSENT_VERSION;
     }
 
     /** Anciennes versions : jeton rangé dans config/xpack.json, exporté avec les modpacks. On le déplace. */
@@ -423,6 +425,7 @@ public final class XPackCore {
     /** Choix du joueur sur l'écran de consentement (aussi utilisable depuis un écran de réglages). */
     public void setConsent(boolean accepted) {
         config.consented = accepted;
+        config.consentOutdated = false;
         credentials.setConsent(accepted);
         if (accepted && world != null && !practice) startTracking();
     }
@@ -685,6 +688,10 @@ public final class XPackCore {
             announceJoin();
             return;
         }
+        if (config.consentOutdated && !consentShown) {
+            consentShown = true; // liste allongée depuis le oui (#66) : redemandée une fois par lancement, le suivi continue
+            ui.askConsent(this::setConsent);
+        }
         if (active()) startTracking();
         announceJoin();
     }
@@ -841,7 +848,9 @@ public final class XPackCore {
         JsonObject p = new JsonObject();
         p.addProperty("uuid", world.playerUuid());
         body.add("player", p);
-        body.add("fingerprint", world.fingerprint() == null ? new JsonObject() : world.fingerprint());
+        JsonObject fp = world.fingerprint() == null ? new JsonObject() : J8.copy(world.fingerprint());
+        if (config.consentOutdated) fp.remove("modFiles"); // pas dans la liste acceptée : attend la nouvelle réponse (#66)
+        body.add("fingerprint", fp);
         String wid = worldId;
         api.openSession(body, token).thenAcceptAsync(res -> {
             sessionPending = false;

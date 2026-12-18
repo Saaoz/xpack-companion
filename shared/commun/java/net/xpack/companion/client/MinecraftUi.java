@@ -34,10 +34,11 @@ final class MinecraftUi implements Ui {
     @Override
     public void askConsent(java.util.function.Consumer<Boolean> answer) {
         Minecraft mc = Minecraft.getInstance();
-        if (SmokeTest.CI && !SmokeTest.ENABLED) {
+        if (SmokeTest.localCi() && !SmokeTest.ENABLED) {
             // CI sans écran (MC-Runtime-Test) : MC-Runtime-Test attend « mc.screen == null » pour
             // avancer ; un écran ouvert bloque le job jusqu'au délai de 25 min. Personne ne peut
             // répondre ici, et le scénario de CI n'a besoin d'aucun envoi à l'API : on refuse.
+            // Seulement avec l'API locale (#13, comme LegacyUi) : l'argument seul, passé par un modpack, ne coupe pas XPack.
             // Le scénario complet (-Dxpack.smoke=true) garde l'écran : SmokeTest le capture puis l'accepte.
             SmokeTest.ciLog("consent auto-refused (CI)");
             Versioned.later(mc, () -> answer.accept(false));

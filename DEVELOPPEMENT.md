@@ -10,6 +10,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 |---|---|---|
 | Fabric (sans Fabric API) | 1.21.1 | `fabric/1.21.1/build/libs/xpack-companion-fabric-1.21.1-<version>.jar` |
 | Fabric (sans Fabric API) | 1.20 et 1.20.1 (Java 17) | `fabric/1.20.1/build/libs/xpack-companion-fabric-1.20.1-<version>.jar` |
+| Fabric (sans Fabric API) | 1.19.2 (Java 17) | `fabric/1.19.2/build/libs/xpack-companion-fabric-1.19.2-<version>.jar` (voir « Fabric 1.19.2 ») |
 | Fabric (sans Fabric API) | 1.21.11 | `fabric/1.21.11/build/libs/xpack-companion-fabric-1.21.11-<version>.jar` (voir « Fabric 1.21.11 ») |
 | Fabric (sans Fabric API) | 1.21.9 à 1.21.10 | `fabric/1.21.10/build/libs/xpack-companion-fabric-1.21.10-<version>.jar` (voir « Fabric 1.21.9 à 1.21.10 ») |
 | Fabric (sans Fabric API) | 1.21.4 | `fabric/1.21.4/build/libs/xpack-companion-fabric-1.21.4-<version>.jar` (voir « Fabric 1.21.4 ») |
@@ -84,6 +85,7 @@ fabric/
   commun/      Point d'entrée Fabric et Mod Menu (java/), communs à toutes les versions Fabric.
   1.21.1/      Fabric 1.21.1 (+ run « smoke » pour le test de bout en bout). Sous-projet :fabric.
   1.20.1/      Fabric 1.20.1, voir « Fabric 1.20.1 ». Sous-projet :fabric1201.
+  1.19.2/      Fabric 1.19.2, voir « Fabric 1.19.2 ». Couches 1.19.2, 1.20.1, commun. Sous-projet :fabric1192.
   1.21.3/      Fabric 1.21.2 à 1.21.3, un jar. Couches 1.21.4, 1.21.1, commun (aucune couche propre).
   1.21.4/      Fabric 1.21.4. Couches 1.21.4, 1.21.1, commun.
   1.21.5/      Fabric 1.21.5. Couches 1.21.5, 1.21.4, 1.21.1, commun.
@@ -210,7 +212,7 @@ node scripts/ci/plan.mjs --fichiers shared/1.21.4/java/X.java README.md       # 
 node scripts/ci/plan.mjs --versions "forge-1.16.5 fabric-26.3" --raison "…"  # comme le bouton
 ```
 
-Le scénario sans écran le plus court (`-Dxpack.smoke.ci=true`) reste dans le mod : le client rejoint un monde solo, le mod accorde `minecraft:story/root` via le serveur intégré et écrit `XPACK SMOKE OK` dans `run/logs/latest.log` quand le mixin le détecte (code dans `SmokeTest`, inactif sans la propriété). Les tests en jeu Docker ci-dessous le jouent, avec le reste du scénario.
+Le scénario sans écran le plus court (`-Dxpack.smoke.ci=true`) reste dans le mod : le client rejoint un monde solo, le mod accorde `minecraft:story/root` via le serveur intégré et écrit `XPACK SMOKE OK` dans `run/logs/latest.log` quand le mixin le détecte (code dans `SmokeTest`, inactif sans la propriété **et** sans l'API locale `http://localhost:8787` : un modpack ou un profil de lanceur qui passerait l'argument à un joueur ne fait rien, pas même refuser le consentement, #13). Les tests en jeu Docker ci-dessous le jouent, avec le reste du scénario.
 
 ### Test en jeu local sans écran : les 19 jars dans Docker (#49)
 
@@ -418,6 +420,15 @@ Même cœur que les autres versions (`common/`, Java 8, Gson 2.2) et mêmes text
 - Jar : `fabric/1.20.1/build/libs/xpack-companion-fabric-1.20.1-<version>.jar`. Mod Menu 7.2.2 (`fabric1201_modmenu_version`) ; sans Fabric API.
 - `fabric.mod.json` déclare `minecraft >=1.20 <1.20.2` (1.20 et 1.20.1 : correctif sans changement de code ni de mappings des cibles de mixin), `java >=17`.
 - Non vérifié en jeu (client 1.20 et 1.20.1, écran titre, monde, Mod Menu, toasts, bouton du menu pause) : à faire par le propriétaire.
+
+## Fabric 1.19.2 (#26)
+
+Copie de `fabric/1.20.1/` (sous-projet `:fabric1192`, `fabric1192_*` dans `gradle.properties`, Mod Menu 4.0.6, Java 17, sans Fabric API). Couches `["1.19.2", "1.20.1", "commun"]` : celles de Forge 1.19.2, donc aucun code Minecraft nouveau ; aucune couche Fabric propre (le code Fabric est dans `fabric/commun`, compilé tel quel : aucun appel Fabric API ne change).
+
+- Seule différence avec 1.20.1 : `xpack.mixins.json` ajoute `LocalPlayerMixin` (commandes tapées, obligatoire : anti-triche), comme Forge 1.19.2. `fabric.mod.json` déclare `minecraft` = `1.19.2` exactement (1.19 et 1.19.1 : signature des commandes différente, non couvertes).
+- Jar : `fabric/1.19.2/build/libs/xpack-companion-fabric-1.19.2-<version>.jar`. Aucune nouvelle donnée envoyée.
+- Non vérifié en jeu (client 1.19.2, écran titre, monde, Mod Menu, toasts, bouton du menu pause, commandes) : à faire par le propriétaire.
+
 
 ## Fabric 1.21.11 (#28)
 
