@@ -24,12 +24,13 @@ final class SmokeTest {
      */
     static final boolean ENABLED = Boolean.getBoolean("xpack.smoke") && runsFromClassesDirectory();
     /**
-     * Test de CI sans API ni compte ({@code -Dxpack.smoke.ci=true}, voir .github/workflows/runtime-test.yml) :
-     * une fois dans le monde local, le mod accorde un progrès via le serveur intégré et écrit {@link #CI_OK}
-     * quand le client le voit passer par le mixin. Sans cette ligne, le workflow échoue.
-     * Pas de garde « dossier de classes » ici, contrairement à {@link #ENABLED} : le workflow installe le jar
-     * construit et le lance avec cet argument. Ce mode n'accepte aucun consentement et accorde
-     * {@link #CI_ADVANCEMENT} dans le monde local ; avec l'API locale, il joue aussi le scénario complet ({@link #release}).
+     * Test de CI des jars ({@code -Dxpack.smoke.ci=true}, tests en jeu de {@code scripts/jeu-docker}) : une fois dans le
+     * monde local, le mod accorde un progrès via le serveur intégré et écrit {@link #CI_OK} quand le client le voit passer
+     * par le mixin. Pas de garde « dossier de classes » ici, contrairement à {@link #ENABLED} : les tests lancent le jar
+     * construit avec cet argument. Ce mode n'accepte aucun consentement, et rien n'y est fait sans l'API locale
+     * ({@code Config.LOCAL_API}, écrite par {@code entree.sh}) : un profil de lanceur ou un modpack qui passerait l'argument
+     * à un joueur ne fait rien, et un progrès accordé ne peut atteindre que l'API locale, jamais l'API en ligne (#13).
+     * Avec l'API locale, il joue aussi le scénario complet ({@link #release}).
      */
     static final boolean CI = Boolean.getBoolean("xpack.smoke.ci");
     static final String CI_OK = "XPACK SMOKE OK";
@@ -51,6 +52,8 @@ final class SmokeTest {
      * dossier XPack du PC de test, comme un joueur qui a déjà dit oui. Décidé au premier tick (la config est chargée).
      */
     private static boolean release;
+    /** {@link #CI} et API réglée sur le serveur local : seule condition du progrès accordé par {@link #ciTick} (#13). */
+    private static boolean grantCi;
     private static boolean decided;
 
     private static int ciWait = 20;
@@ -145,6 +148,7 @@ final class SmokeTest {
     private static void decide(boolean inWorld) {
         if (!decided && XPackClient.core() != null) {
             decided = true;
+            grantCi = localCi();
             // Cas « config-… » (#54) : config/xpack.json forgée, on regarde seulement ce que fait le mod au démarrage.
             release = CI && !ENABLED && XPackClient.core().config().usesLocalServer() && !CAS.startsWith("config");
             if (release) log("scénario complet (jar de release, API locale)");
@@ -154,6 +158,11 @@ final class SmokeTest {
             held = true;
             System.setProperty(MCRT_HOLD, "true");
         }
+    }
+
+    /** {@link #CI} et API réglée sur le serveur local (#13) : sans l'API locale, l'argument JVM seul ne change rien. */
+    static boolean localCi() {
+        return CI && XPackClient.core() != null && XPackClient.core().config().usesLocalServer();
     }
 
     /** Trace écrite aussi en CI : le workflow relit les lignes « xpack » du journal quand il échoue. */
@@ -167,7 +176,7 @@ final class SmokeTest {
 
     /** Appelé pour chaque liste de progrès terminés reçue du serveur (CI uniquement). */
     static void onAdvancements(java.util.List<String> doneIds) {
-        if (CI && doneIds.contains(CI_ADVANCEMENT)) LOG.info("{}: advancement {} detected", CI_OK, CI_ADVANCEMENT);
+        if (grantCi && doneIds.contains(CI_ADVANCEMENT)) LOG.info("{}: advancement {} detected", CI_OK, CI_ADVANCEMENT);
     }
 
     /**
@@ -245,8 +254,8 @@ final class SmokeTest {
     }
 
     static void tick(Minecraft mc, boolean inWorld) {
-        if (CI) ciTick(mc, inWorld);
         decide(inWorld);
+        if (grantCi) ciTick(mc, inWorld);
         if (!active() || step == Step.DONE) return;
         // Chien de garde : sans lui, une étape qui n'avance jamais laisse le client tourner
         // jusqu'au délai du script, sans dire où ça a bloqué.

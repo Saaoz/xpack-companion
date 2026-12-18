@@ -35,7 +35,15 @@ public final class Credentials {
         Map<String, Map<String, Entry>> servers = new LinkedHashMap<>();
         /** Réponse à l'écran de consentement (#40) : {@code null} = pas encore répondu. Valable pour tout le PC. */
         Boolean consent;
+        /** Version de l'écran accepté ({@link #CONSENT_VERSION}) ; absente = écran d'avant la 0.8.1 (#66). */
+        Integer consentVersion;
     }
+
+    /**
+     * Version de la liste de l'écran d'accord. À monter quand la liste de ce qui est envoyé s'allonge : les joueurs qui
+     * avaient dit oui à une liste plus courte la revoient une fois (#66). 2 = empreintes des jars du dossier mods.
+     */
+    public static final int CONSENT_VERSION = 2;
 
     private final Path file;
     private FileData data;
@@ -76,8 +84,14 @@ public final class Credentials {
         return data.consent;
     }
 
+    /** Version de l'écran auquel le joueur a répondu, 1 pour une réponse rangée avant les versions (#66). */
+    public synchronized int consentVersion() {
+        return data.consentVersion == null ? 1 : data.consentVersion;
+    }
+
     public synchronized void setConsent(boolean accepted) {
         data.consent = accepted;
+        data.consentVersion = CONSENT_VERSION;
         save();
     }
 
