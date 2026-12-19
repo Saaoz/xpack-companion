@@ -141,7 +141,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJSON(needs.plan.outputs.jeu) }}
+        # Objets {version, jar, mc} du plan : `version` nomme le job et l'artefact ; `mc` non vide = ce jar est lancé sur une autre
+        # version du jeu que celle de son nom (« jeuAussi » de versions.json, lancer.sh --mc).
+        include: ${{ fromJSON(needs.plan.outputs.jeu) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -164,9 +166,15 @@ jobs:
       - name: Lancer le client sans écran
         env:
           XPACK_MEMOIRE: 8g
+          JAR: ${{ matrix.jar }}
+          MC: ${{ matrix.mc }}
+          SHA: ${{ github.sha }}
         run: |
           chmod +x scripts/jeu-docker/*.sh
-          scripts/jeu-docker/lancer.sh "build/test-jars/${{ github.sha }}" --parallele 1 --seulement "${{ matrix.version }}-"
+          # Motif « xpack-companion-<jar>- » : ne peut pas attraper un autre jar (« forge-1.21.1- » est dans « neoforge-1.21.1- »).
+          args=(--parallele 1 --seulement "xpack-companion-$JAR-")
+          [ -n "$MC" ] && args+=(--mc "$MC")
+          scripts/jeu-docker/lancer.sh "build/test-jars/$SHA" "${args[@]}"
       - name: Résumé
         if: always()
         run: |
