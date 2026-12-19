@@ -19,7 +19,7 @@
     { "id": "fabric-1.21.3", "nom": "Fabric 1.21.2–1.21.3", "loader": "fabric", "dossier": "fabric/1.21.3", "projet": "fabric12103", "couches": ["1.21.4", "1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
     { "id": "fabric-1.21.4", "nom": "Fabric 1.21.4", "loader": "fabric", "dossier": "fabric/1.21.4", "projet": "fabric12104", "couches": ["1.21.4", "1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
     { "id": "fabric-1.21.5", "nom": "Fabric 1.21.5", "loader": "fabric", "dossier": "fabric/1.21.5", "projet": "fabric12105", "couches": ["1.21.5", "1.21.4", "1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
-    { "id": "fabric-1.21.8", "nom": "Fabric 1.21.6–1.21.8", "loader": "fabric", "dossier": "fabric/1.21.8", "projet": "fabric12108", "couches": ["1.21.6", "1.21.10", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-1.21.8", "nom": "Fabric 1.21.6–1.21.8", "loader": "fabric", "dossier": "fabric/1.21.8", "projet": "fabric12108", "couches": ["1.21.6", "1.21.10", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [21], "jeuAussi": ["1.21.6"] },
     { "id": "fabric-1.21.10", "nom": "Fabric 1.21.9–1.21.10", "loader": "fabric", "dossier": "fabric/1.21.10", "projet": "fabric12110", "couches": ["1.21.10", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [21] },
     { "id": "fabric-1.21.11", "nom": "Fabric 1.21.11", "loader": "fabric", "dossier": "fabric/1.21.11", "projet": "fabric12111", "couches": ["1.21.11", "commun"], "partage": ["fabric/commun"], "java": [21] },
     { "id": "fabric-26.1.2", "nom": "Fabric 26.1–26.1.2", "loader": "fabric", "dossier": "fabric/26.x", "projet": null, "options": "-Pfabric26_minecraft_version=26.1.2", "couches": ["26.1", "1.21.11", "commun"], "partage": ["fabric/commun"], "java": [25] },
@@ -36,7 +36,7 @@
     { "id": "neoforge-1.21.1", "nom": "NeoForge 1.21.1", "loader": "neoforge", "dossier": "neoforge/1.21.1", "projet": "neoforge", "couches": ["1.21.1", "commun"], "partage": [], "java": [21], "representant": true, "jeuAussi": ["1.21"] },
     { "id": "neoforge-1.21.11", "nom": "NeoForge 1.21.11", "loader": "neoforge", "dossier": "neoforge/1.21.11", "projet": "neoforge12111", "couches": ["1.21.11", "commun"], "partage": [], "java": [21] },
     { "id": "neoforge-1.21.4", "nom": "NeoForge 1.21.4", "loader": "neoforge", "dossier": "neoforge/1.21.4", "projet": "neoforge12104", "couches": ["1.21.4", "1.21.1", "commun"], "partage": [], "java": [21] },
-    { "id": "neoforge-1.21.8", "nom": "NeoForge 1.21.6–1.21.8", "loader": "neoforge", "dossier": "neoforge/1.21.8", "projet": "neoforge12108", "couches": ["1.21.6", "1.21.10", "1.21.11", "commun"], "partage": [], "java": [21] },
+    { "id": "neoforge-1.21.8", "nom": "NeoForge 1.21.6–1.21.8", "loader": "neoforge", "dossier": "neoforge/1.21.8", "projet": "neoforge12108", "couches": ["1.21.6", "1.21.10", "1.21.11", "commun"], "partage": [], "java": [21], "jeuAussi": ["1.21.6"] },
     { "id": "neoforge-1.21.10", "nom": "NeoForge 1.21.9–1.21.10", "loader": "neoforge", "dossier": "neoforge/1.21.10", "projet": "neoforge12110", "couches": ["1.21.10", "1.21.11", "commun"], "partage": [], "java": [21] }
   ]
 }
