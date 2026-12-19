@@ -547,7 +547,8 @@ public final class Client1710 {
     /** Speedrun libre (#47) : données du tick passées au code commun (rien ici ne s'active sans l'option du joueur). */
     private static void speedrunTick(Minecraft mc) {
         boolean in = inWorld && mc.thePlayer != null && mc.theWorld != null;
-        boolean paused = mc.getIntegratedServer() != null && mc.currentScreen != null && mc.currentScreen.doesGuiPauseGame();
+        // Monde ouvert en LAN : le menu ne fige pas la partie, le chrono continue.
+        boolean paused = mc.getIntegratedServer() != null && !mc.getIntegratedServer().getPublic() && mc.currentScreen != null && mc.currentScreen.doesGuiPauseGame();
         SpeedrunLegacy.tick(core, in, paused, mc.currentScreen instanceof net.minecraft.client.gui.GuiDownloadTerrain, mc.currentScreen != null,
                 mc.currentScreen instanceof net.minecraft.client.gui.GuiWinGame,
                 in ? mc.thePlayer.posX : 0, in ? mc.thePlayer.posY : 0, in ? mc.thePlayer.posZ : 0, in ? "dim" + mc.theWorld.provider.dimensionId : "");
