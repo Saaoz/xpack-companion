@@ -69,7 +69,7 @@ final class SmokeTest {
     /** Écran du mod en cours d'audit (0 à 3) ; {@link #auditShown} : il est ouvert, sa capture reste à prendre. */
     private static int auditIndex;
     private static boolean auditShown;
-    private static final String[] AUDIT_SCREENS = {"settings", "support", "team", "speedrun"};
+    private static final String[] AUDIT_SCREENS = {"settings", "support", "team", "speedrun", "pausebutton"};
     /** Ticks passés dans l'étape courante : au-delà de {@link #STEP_DEADLINE}, le scénario est gelé. */
     private static int stepTicks;
     private static final int STEP_DEADLINE = 20 * 120; // 2 minutes par étape
@@ -383,6 +383,8 @@ final class SmokeTest {
             }
             case PAUSE: {
                 log("pause screen=" + (Screens.current(mc) instanceof PauseScreen) + " badge=" + XPackClient.core().config().badge);
+                String misplaced = PauseBlock.misplaced();
+                if (misplaced != null) log("FAIL menu pause : ⚙ " + misplaced);
                 shot(mc, "xpack-badge.png");
                 if (QUESTS) {
                     // La pause a sauvegardé : FTB Quests a écrit la progression. On reprend la partie et on attend que le mod ait lu
@@ -437,8 +439,8 @@ final class SmokeTest {
                     stepTicks = 0;
                 } else if (XPackToasts.showingUnlock(mc)) {
                     boolean own = !"top_right".equals(corner) && XPackClient.placedToastsRender();
-                    log("toast affiché, coin=" + corner + (own ? "" : "top_right".equals(corner) ? " (file du jeu)"
-                            : " ATTN dessiné en haut à droite : mixin de dessin des coins inactif"));
+                    if (own || "top_right".equals(corner)) log("toast affiché, coin=" + corner + (own ? "" : " (file du jeu)"));
+                    else log("FAIL toast demandé en " + corner + " mais dessiné en haut à droite : mixin de dessin des coins inactif");
                     toastSeen = true;
                     wait = 15; // fin du glissement d'entrée, puis capture
                 } else if (stepTicks > 20 * 20) {
@@ -617,8 +619,12 @@ final class SmokeTest {
                     String name = AUDIT_SCREENS[auditIndex];
                     Screen screen = name.equals("settings") ? new SettingsScreen(null)
                             : name.equals("support") ? new SupportScreen(null)
-                            : name.equals("team") ? new TeamScreen(null) : new SpeedrunScreen(null);
+                            : name.equals("team") ? new TeamScreen(null) : name.equals("pausebutton") ? new PauseButtonScreen(null) : new SpeedrunScreen(null);
                     auditScreen(mc, name, screen);
+                    if (screen instanceof PauseButtonScreen) {
+                        String problem = ((PauseButtonScreen) screen).selfCheck();
+                        log(problem == null ? "pausebutton : glissement, verrou et touches vérifiés" : "FAIL écran pausebutton : " + problem);
+                    }
                     auditShown = true;
                     wait = 20;
                     break;

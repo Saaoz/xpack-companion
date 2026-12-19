@@ -1,10 +1,16 @@
 package net.xpack.companion.forge1710;
 
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.xpack.companion.core.XPackCore;
 import net.xpack.companion.legacy.PromptScreen;
@@ -44,6 +50,32 @@ final class SmokeTest1710 {
     private static int problems;
 
     private SmokeTest1710() {}
+
+    /**
+     * Commandes exécutées par le fil du serveur intégré, au début d'un tick : lancées depuis le client, elles modifient les
+     * entités pendant que le serveur les parcourt et le font planter (ConcurrentModificationException, vu en CI).
+     */
+    public static final class ServerCommands {
+        private final Queue<String> commands = new ConcurrentLinkedQueue<String>();
+
+        @SubscribeEvent
+        public void onServerTick(TickEvent.ServerTickEvent e) {
+            if (e.phase != TickEvent.Phase.START) return;
+            MinecraftServer server = MinecraftServer.getServer();
+            String command;
+            while ((command = commands.poll()) != null) server.getCommandManager().executeCommand(server, command);
+        }
+    }
+
+    private static ServerCommands serverCommands;
+
+    private static void onServer(String command) {
+        if (serverCommands == null) {
+            serverCommands = new ServerCommands();
+            FMLCommonHandler.instance().bus().register(serverCommands);
+        }
+        serverCommands.commands.add(command);
+    }
 
     private static void log(String m) {
         LOG.info("[SMOKE] {}", m);
@@ -137,12 +169,13 @@ final class SmokeTest1710 {
                     if (stepTicks > 20 * 10) fail("pas de serveur intégré pour accorder le progrès");
                     break;
                 }
-                server.getCommandManager().executeCommand(server, "achievement give " + ADVANCEMENT + " " + mc.thePlayer.getCommandSenderName());
+                onServer("achievement give " + ADVANCEMENT + " " + mc.thePlayer.getCommandSenderName());
                 log("advancement grant " + ADVANCEMENT);
                 if (QUESTS) {
                     // Livre BetterQuesting de test : deux quêtes d'objet à faire réussir par le serveur intégré, jamais la troisième.
                     log("quêtes de test : terre et pierre taillée données par le serveur");
-                    server.getCommandManager().executeCommand(server, "give " + mc.thePlayer.getCommandSenderName() + " minecraft:dirt 4"); server.getCommandManager().executeCommand(server, "give " + mc.thePlayer.getCommandSenderName() + " minecraft:cobblestone 4");
+                    onServer("give " + mc.thePlayer.getCommandSenderName() + " minecraft:dirt 4");
+                    onServer("give " + mc.thePlayer.getCommandSenderName() + " minecraft:cobblestone 4");
                 }
                 go(Step.WAIT_UPLOAD, 20 * 15); // au moins deux envois périodiques
                 break;

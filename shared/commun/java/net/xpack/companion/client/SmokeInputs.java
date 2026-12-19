@@ -359,7 +359,10 @@ final class SmokeInputs {
         return NAMES.indexOf(name);
     }
 
-    /** Appui court, mais assez long pour les touches lues à chaque tick (speedrun) et pas seulement par événement. */
+    /**
+     * Appui court, mais assez long pour les touches lues à chaque tick (speedrun) et pas seulement par événement : sur une
+     * machine lente, plusieurs ticks passent dans une seule image, donc on attend (3 s au plus) que le jeu voie la touche.
+     */
     private static void press(String key) {
         add("appui " + key, m -> {
             xdo("keydown", key);
@@ -368,7 +371,9 @@ final class SmokeInputs {
         });
         add("relâche " + key, m -> {
             com.mojang.blaze3d.platform.InputConstants.Key k = gameKey(key);
-            lastPress = key + (k == null ? "" : " vu enfoncé par le jeu=" + Versioned.isKeyDown(m, k));
+            boolean seen = k == null || Versioned.isKeyDown(m, k);
+            if (!seen && ticks < 60) return false;
+            lastPress = key + (k == null ? "" : " vu enfoncé par le jeu=" + seen);
             xdo("keyup", key);
             wait = 5;
             return true;

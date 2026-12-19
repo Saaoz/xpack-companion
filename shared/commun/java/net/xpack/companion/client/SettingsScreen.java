@@ -160,7 +160,10 @@ public final class SettingsScreen extends XScreen {
             support.active = core.canContactSupport();
             addRenderableWidget(support);
         }
-        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height - 28, 200, 20));
+        // Dernière ligne : place du bloc XPack du menu pause (#78), l'aperçu où on le glisse à la souris, à côté de « Terminé »
+        // (pas de ligne en plus : le plus petit écran du jeu n'en a déjà plus de libre).
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.pausebutton"), b -> Screens.set(minecraft, new PauseButtonScreen(this)), x, height - 28, 150, 20));
+        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, height - 28, 150, 20));
     }
 
     /**

@@ -39,6 +39,11 @@ public final class Widgets {
     /** 1.19.2 : pas de texte d'aide dans un champ vide ({@code EditBox.setHint} date de la 1.19.3). */
     static void hint(EditBox box, Component hint) {}
 
+    static void moveTo(AbstractWidget w, int x, int y) {
+        w.x = x;
+        w.y = y;
+    }
+
     static int x(AbstractWidget w) {
         return w.x;
     }
