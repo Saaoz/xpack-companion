@@ -9,7 +9,7 @@ Thanks for your interest! This repository holds the source code of the XPack Com
 | What | Command | Java |
 |---|---|---|
 | Core unit tests | `./gradlew :common:test` | 21 |
-| Fabric 1.21.1, 1.20.1, 1.19.2, 1.20.4, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8, 1.21.4, 1.21.5 and 1.21.2-1.21.3, NeoForge 1.21.1, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8 and 1.21.4, Forge 1.21.1, 1.20.1, 1.19.2 and 1.18.2 | `./gradlew build` | 21 |
+| Fabric 1.21.1, 1.20.1, 1.19.2, 1.20.4, 1.18.2, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8, 1.21.4, 1.21.5 and 1.21.2-1.21.3, NeoForge 1.21.1, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8 and 1.21.4, Forge 1.21.1, 1.20.1, 1.19.2 and 1.18.2 | `./gradlew build` | 21 |
 | Forge 1.16.5 | `cd forge/1.16.5 && ./gradlew build` | 21 (compiles with `--release 8`) |
 | Forge 1.12.2 | `cd forge/1.12.2 && ./gradlew setupDecompWorkspace build` | 8 |
 | Forge 1.7.10 | `cd forge/1.7.10 && ./gradlew build` | 25 for Gradle, 8 installed for compiling |
@@ -64,7 +64,7 @@ Merci de ton intérêt ! Ce dépôt contient le code source du mod client XPack 
 | Quoi | Commande | Java |
 |---|---|---|
 | Tests du cœur | `./gradlew :common:test` | 21 |
-| Fabric 1.21.1, 1.20.1, 1.19.2, 1.20.4, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8, 1.21.4, 1.21.5 et 1.21.2-1.21.3, NeoForge 1.21.1, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8 et 1.21.4, Forge 1.21.1, 1.20.1, 1.19.2 et 1.18.2 | `./gradlew build` | 21 |
+| Fabric 1.21.1, 1.20.1, 1.19.2, 1.20.4, 1.18.2, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8, 1.21.4, 1.21.5 et 1.21.2-1.21.3, NeoForge 1.21.1, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8 et 1.21.4, Forge 1.21.1, 1.20.1, 1.19.2 et 1.18.2 | `./gradlew build` | 21 |
 | Forge 1.16.5 | `cd forge/1.16.5 && ./gradlew build` | 21 (compile en `--release 8`) |
 | Forge 1.12.2 | `cd forge/1.12.2 && ./gradlew setupDecompWorkspace build` | 8 |
 | Forge 1.7.10 | `cd forge/1.7.10 && ./gradlew build` | 25 pour Gradle, 8 installé pour compiler |

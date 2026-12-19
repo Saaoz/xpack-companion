@@ -12,6 +12,7 @@ Mod **client uniquement** qui envoie en temps réel tes progrès Minecraft à XP
 | Fabric (sans Fabric API) | 1.20 et 1.20.1 (Java 17) | `fabric/1.20.1/build/libs/xpack-companion-fabric-1.20.1-<version>.jar` |
 | Fabric (sans Fabric API) | 1.19.2 (Java 17) | `fabric/1.19.2/build/libs/xpack-companion-fabric-1.19.2-<version>.jar` (voir « Fabric 1.19.2 ») |
 | Fabric (sans Fabric API) | 1.20.4 (Java 17) | `fabric/1.20.4/build/libs/xpack-companion-fabric-1.20.4-<version>.jar` (voir « Fabric 1.20.4 ») |
+| Fabric (sans Fabric API) | 1.18.2 (Java 17) | `fabric/1.18.2/build/libs/xpack-companion-fabric-1.18.2-<version>.jar` (voir « Fabric 1.18.2 ») |
 | Fabric (sans Fabric API) | 1.21.11 | `fabric/1.21.11/build/libs/xpack-companion-fabric-1.21.11-<version>.jar` (voir « Fabric 1.21.11 ») |
 | Fabric (sans Fabric API) | 1.21.9 à 1.21.10 | `fabric/1.21.10/build/libs/xpack-companion-fabric-1.21.10-<version>.jar` (voir « Fabric 1.21.9 à 1.21.10 ») |
 | Fabric (sans Fabric API) | 1.21.4 | `fabric/1.21.4/build/libs/xpack-companion-fabric-1.21.4-<version>.jar` (voir « Fabric 1.21.4 ») |
@@ -93,6 +94,7 @@ fabric/
   1.20.1/      Fabric 1.20.1, voir « Fabric 1.20.1 ». Sous-projet :fabric1201.
   1.19.2/      Fabric 1.19.2, voir « Fabric 1.19.2 ». Couches 1.19.2, 1.20.1, commun. Sous-projet :fabric1192.
   1.20.4/      Fabric 1.20.4, voir « Fabric 1.20.4 ». Couches 1.20.4, 1.20.1, commun. Sous-projet :fabric1204.
+  1.18.2/      Fabric 1.18.2, voir « Fabric 1.18.2 ». Couches 1.18.2, 1.19.2, 1.20.1, commun. Sous-projet :fabric1182.
   1.21.3/      Fabric 1.21.2 à 1.21.3, un jar. Couches 1.21.4, 1.21.1, commun (aucune couche propre).
   1.21.4/      Fabric 1.21.4. Couches 1.21.4, 1.21.1, commun.
   1.21.5/      Fabric 1.21.5. Couches 1.21.5, 1.21.4, 1.21.1, commun.
@@ -176,7 +178,7 @@ Le premier lancement a besoin du réseau (le jeu télécharge ses ressources). T
 scripts/jars-de-test.sh
 ```
 
-Il lance `./gradlew build` à la racine (Fabric 1.21.1, 1.20.1 et 1.20.4, NeoForge 1.21.1, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8 et 1.21.4, Forge 1.21.1, 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8), `forge1710` (JDK 25) et les quatre jars de `fabric26` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
+Il lance `./gradlew build` à la racine (Fabric 1.21.1, 1.20.1, 1.20.4 et 1.18.2, NeoForge 1.21.1, 1.21.11, 1.21.9-1.21.10, 1.21.6-1.21.8 et 1.21.4, Forge 1.21.1, 1.20.1, 1.19.2, 1.18.2), puis `forge1165`, `forge1122` (JDK 8), `forge1710` (JDK 25) et les quatre jars de `fabric26` (JDK 25), avec la même détection de JDK que `test-local.sh` : une version sans son JDK est signalée et sautée. Les jars (sans `-sources` ni `-dev`) sont copiés dans `build/test-jars/<sha court>/` (suffixe `-dirty` si l'arbre a des modifications non commitées : commiter avant d'envoyer des jars), puis listés. Gradle y tourne en `--offline` (`XPACK_EN_LIGNE=1` pour l'autoriser à télécharger).
 
 Le commit est écrit dans chaque jar au build (`gradle/build-info.gradle`, appliqué par chaque loader : ressource `xpack/build-info.properties`, y compris en 1.12.2 et 1.7.10) et `/xpack diagnostic` l'affiche (« Commit : … ») et l'écrit dans le résumé du dossier produit. Le testeur compare avec le commit demandé. Un build sans git (archive) n'échoue pas : le commit vaut « inconnu ».
 
@@ -452,6 +454,15 @@ Copie de `fabric/1.20.1/` (sous-projet `:fabric1204`, `fabric1204_*` dans `gradl
 - `PauseScreenAccessor` n'est plus nécessaire (retiré de `xpack.optional.mixins.json`).
 - `fabric.mod.json` déclare `minecraft` = `1.20.4` exactement (1.20.3 n'est pas vérifié) ; `fabricloader >=0.15.0` (première version qui gère 1.20.3 et 1.20.4 ; non vérifié avec un Loader plus ancien) ; Java 17.
 - Jar : `fabric/1.20.4/build/libs/xpack-companion-fabric-1.20.4-<version>.jar`. Aucune nouvelle donnée envoyée.
+
+## Fabric 1.18.2 (#30)
+
+Copie de `fabric/1.19.2/` (sous-projet `:fabric1182`, `fabric1182_*` dans `gradle.properties`, Mod Menu 3.2.5, Java 17, sans Fabric API). Couches `["1.18.2", "1.19.2", "1.20.1", "commun"]` : celles de Forge 1.18.2, donc aucun code Minecraft nouveau (`shared/1.18.2` : `TextComponent`, commandes par `LocalPlayer.chat`) ; aucune couche Fabric propre. Mêmes deux `xpack*.mixins.json` que Forge 1.18.2 (refmap `xpack.refmap.json`, `useLegacyMixinAp`).
+
+- `fabric.mod.json` déclare `minecraft` = `1.18.2` exactement (1.18 et 1.18.1 non couvertes ici) ; `fabricloader >=0.13.3` (Loader exigé par le lanceur de la 1.18.2 ; non vérifié avec un Loader plus ancien que le 0.16.14 du build) ; Java 17.
+- Mod Menu 3.2.5 (compilation seulement, facultatif à l'exécution) est celui de la 1.18.2.
+- Jar : `fabric/1.18.2/build/libs/xpack-companion-fabric-1.18.2-<version>.jar`. Aucune nouvelle donnée envoyée.
+- Non vérifié en jeu par le propriétaire (écran titre, monde, Mod Menu, toasts dans les quatre coins, bouton du menu pause, commandes).
 - Non vérifié en jeu par le propriétaire (écran titre, monde, Mod Menu, toasts dans les 4 coins, menu pause, commandes) : à faire.
 
 ## NeoForge 1.21.4 à 1.21.11 (#28)
