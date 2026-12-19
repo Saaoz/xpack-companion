@@ -1,0 +1,25 @@
+{
+  "commentaire": "Mod Menu seul : il insère sa ligne « Mods » dans le menu pause en décalant tous les boutons de 12 pixels, après nous (vu dans DarkRPG et Create Astral, Fabric 1.18.2). Le ⚙ doit rester à sa place. XPACK_PACKS=scripts/jeu-docker/packs-conflits scripts/jeu-docker/lancer.sh <jars> --seulement fabric-1.20.4-",
+  "loader": "fabric",
+  "mc": "1.20.4",
+  "modpack": {
+    "nom": "XPack Test Pack",
+    "version": "1.0.0"
+  },
+  "mods": [
+    {
+      "nom": "fabric-api",
+      "fichier": "fabric-api-0.97.3+1.20.4.jar",
+      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/BPX6fK06/fabric-api-0.97.3%2B1.20.4.jar",
+      "sha256": "5c11c93b21e0fbcd83dd11c6059479143f3d422bceac4153c3e55806ba9371f1",
+      "origine": "modrinth 0.97.3+1.20.4"
+    },
+    {
+      "nom": "modmenu",
+      "fichier": "modmenu-9.2.0.jar",
+      "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/FawTQg29/modmenu-9.2.0.jar",
+      "sha256": "2579f6d00f8adbfabf40d9ca562c815313af651869f4db3eaa0f011223e26385",
+      "origine": "modrinth 9.2.0"
+    }
+  ]
+}
