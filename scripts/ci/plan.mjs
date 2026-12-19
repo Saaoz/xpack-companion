@@ -9,6 +9,10 @@
 //   les 19 jars sont construits, et seules les versions « representant » (une par loader) sont lancées en jeu ;
 // - outillage des tests en jeu (scripts/jeu-docker/, scripts/jars-de-test.sh) : les représentants en jeu ;
 // - tout le reste (docs, release-notes/, README…) : rien.
+// Lancements en plus (« jeuAussi » dans versions.json) : un jar qui couvre plusieurs versions du jeu (fabric-1.21.1 en 1.21,
+//   fabric-1.21.8 en 1.21.6 et 1.21.7…) est aussi lancé sur ces versions, par `lancer.sh --mc`. Ils partent quand un fichier
+//   PROPRE de la version change ou qu'elle est demandée au bouton « Run workflow », pas quand elle n'est lancée que comme
+//   représentant pour du code commun. Sortie « jeu » : [{version, jar, mc}] ; mc vide = lancement normal.
 // Sur main (après une fusion) : rien, sauf si les dépendances changent (fichiers Gradle) : tout est alors reconstruit
 // une fois, ce qui remplit le cache Gradle que les PR lisent. Bouton « Run workflow » : les versions demandées.
 //
@@ -24,6 +28,32 @@ import { fileURLToPath } from "node:url";
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const VERSIONS = JSON.parse(readFileSync(join(RACINE, "versions.json"), "utf8")).versions;
+
+/** Version du jeu d'un id (« fabric-1.21.8 » -> « 1.21.8 »). */
+const mcDe = (v) => v.id.slice(v.loader.length + 1);
+
+/** Lancements en plus d'une version : [{version, jar, mc}], version = « <loader>-<mc> » (id du test, du job et de l'artefact). */
+function lancementsEnPlus(v) {
+  return (v.jeuAussi ?? []).map((mc) => ({ version: `${v.loader}-${mc}`, jar: v.id, mc }));
+}
+
+// Un id de lancement en double (jeuAussi qui recouvre une autre version ou une autre jeuAussi) écraserait un job, un artefact
+// et un dossier de sortie : refusé tout de suite.
+{
+  const vus = new Map();
+  const note = (id, qui) => {
+    if (vus.has(id)) throw new Error(`versions.json : l'id de lancement « ${id} » est donné deux fois (${vus.get(id)} et ${qui})`);
+    vus.set(id, qui);
+  };
+  for (const v of VERSIONS) note(v.id, `la version ${v.id}`);
+  for (const v of VERSIONS) {
+    if (v.jeuAussi !== undefined && !(Array.isArray(v.jeuAussi) && v.jeuAussi.every((m) => /^\d+(\.\d+)+$/.test(m)))) {
+      throw new Error(`versions.json : « jeuAussi » de ${v.id} doit être une liste de versions du jeu (ex. ["1.21"])`);
+    }
+    if ((v.jeuAussi ?? []).includes(mcDe(v))) throw new Error(`versions.json : « jeuAussi » de ${v.id} contient sa propre version du jeu (${mcDe(v)})`);
+    for (const l of lancementsEnPlus(v)) note(l.version, `« jeuAussi » de ${v.id}`);
+  }
+}
 
 const COMMUN = [
   /^common\//, /^spec\//, /^shared\/commun\//, /^build\.gradle$/, /^settings\.gradle$/, /^gradle\.properties$/,
@@ -90,6 +120,7 @@ function groupes(ids) {
 function plan({ evenement, fichiers = [], demandees = "", raison = "", jeuDemande = true }) {
   const construire = new Set();
   const jeu = new Set();
+  const jeuPlus = new Set(); // versions dont les lancements en plus (jeuAussi) partent aussi
   let variantes = false;
   let coeur = false;
   const pourquoi = [];
@@ -102,7 +133,7 @@ function plan({ evenement, fichiers = [], demandees = "", raison = "", jeuDemand
     if (inconnues.length) throw new Error(`versions inconnues : ${inconnues.join(", ")} (connues : ${toutes.join(", ")})`);
     if (!raison.trim()) throw new Error("raison obligatoire pour un rebuild à la demande");
     ids.forEach((id) => construire.add(id));
-    if (jeuDemande) ids.forEach((id) => jeu.add(id));
+    if (jeuDemande) ids.forEach((id) => { jeu.add(id); jeuPlus.add(id); });
     variantes = jeuDemande && ids.some((id) => representants.includes(id));
     coeur = ids.length === toutes.length;
     pourquoi.push(`Rebuild à la demande : ${raison.trim()}`);
@@ -134,6 +165,7 @@ function plan({ evenement, fichiers = [], demandees = "", raison = "", jeuDemand
     for (const [id, r] of touchees) {
       construire.add(id);
       jeu.add(id);
+      jeuPlus.add(id);
       pourquoi.push(`${id} : ${r}/ modifié.`);
     }
     if (!construire.size && !coeur) pourquoi.push("Aucun fichier du mod modifié (docs, notes de version…) : rien à construire.");
@@ -143,7 +175,10 @@ function plan({ evenement, fichiers = [], demandees = "", raison = "", jeuDemand
   return {
     construire: groupes(construire),
     versionsConstruites: ordre(construire),
-    jeu: ordre(jeu),
+    jeu: [
+      ...ordre(jeu).map((id) => ({ version: id, jar: id, mc: "" })),
+      ...VERSIONS.filter((v) => jeuPlus.has(v.id)).flatMap(lancementsEnPlus),
+    ],
     variantes: variantes ? representants.filter((id) => jeu.has(id)) : [],
     coeur,
     pourquoi,
@@ -167,7 +202,9 @@ function resume(p, evenement) {
   const l = [`### Plan de la CI du mod (${evenement})`, ""];
   p.pourquoi.forEach((x) => l.push(`- ${x}`));
   l.push("", `**Construits** (${p.versionsConstruites.length}) : ${p.versionsConstruites.join(", ") || "aucun"}`);
-  l.push(`**En jeu** (${p.jeu.length}) : ${p.jeu.join(", ") || "aucun"}${p.variantes.length ? ` ; variantes du scénario : ${p.variantes.join(", ")}` : ""}`);
+  const normaux = p.jeu.filter((j) => !j.mc), plus = p.jeu.filter((j) => j.mc);
+  l.push(`**En jeu** (${normaux.length}) : ${normaux.map((j) => j.version).join(", ") || "aucun"}${p.variantes.length ? ` ; variantes du scénario : ${p.variantes.join(", ")}` : ""}`);
+  if (plus.length) l.push(`**En jeu, versions en plus** (${plus.length}, \`--mc\`) : ${plus.map((j) => `${j.version} (jar ${j.jar})`).join(", ")}`);
   l.push(`**Tests du cœur** : ${p.coeur ? "oui" : "non"}`);
   return l.join("\n");
 }

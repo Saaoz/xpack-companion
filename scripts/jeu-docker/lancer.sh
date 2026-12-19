@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lance les jars de test du mod dans un vrai client Minecraft sans écran, dans Docker (#49).
 #
-#   scripts/jeu-docker/lancer.sh [dossier-de-jars] [--parallele N] [--seulement motif]
+#   scripts/jeu-docker/lancer.sh [dossier-de-jars] [--parallele N] [--seulement motif] [--cas nom] [--mc version]
 #
 #   dossier-de-jars   dossier produit par scripts/jars-de-test.sh (défaut : le plus récent build/test-jars/*/)
 #   --parallele N     nombre de clients en même temps (défaut 2)
@@ -9,6 +9,9 @@
 #   --cas nom         variante du scénario (#54) : pause (coupure de l'envoi), alerte (détection automatique + lien du chat),
 #                     config-url, config-consent (config forgée) ;
 #                     sortie dans <sha>-cas-<nom>/ ; 1.12.2 et 1.7.10 ne les jouent pas (NON GÉRÉ)
+#   --mc version      lance les jars retenus sur cette version de Minecraft au lieu de celle de leur nom (ex. le jar 1.21.1 en 1.21,
+#                     versions.json « jeuAussi ») ; sortie dans <sha>-mc-<version>/, cumulable avec --cas (<sha>-cas-<nom>-mc-<version>/) ;
+#                     le verdict dit quel jar a été lancé
 #
 # Variables : XPACK_DELAI_S (délai maximal par version, défaut 600), XPACK_MEMOIRE (mémoire par client, défaut 6g),
 # XPACK_FAUSSE_API_CAS (cas forcés de la fausse API, voir fausse-api/serveur.js ; vide par défaut).
@@ -28,6 +31,7 @@ MEMOIRE="${XPACK_MEMOIRE:-6g}"
 PARALLELE=2
 MOTIF=""
 CAS=""
+MC_FORCE=""
 DOSSIER=""
 
 while [ $# -gt 0 ]; do
@@ -36,7 +40,9 @@ while [ $# -gt 0 ]; do
         --seulement) MOTIF="${2:?motif attendu}"; shift 2 ;;
         --cas) CAS="${2:?nom attendu}"; shift 2
             case "$CAS" in pause|alerte|config-url|config-consent) ;; *) echo "Cas inconnu : $CAS (pause, alerte, config-url, config-consent)"; exit 2 ;; esac ;;
-        --aide|-h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
+        --mc) MC_FORCE="${2:?version attendue}"; shift 2
+            [[ "$MC_FORCE" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "Version de Minecraft inconnue : $MC_FORCE (ex. 1.21, 26.1.1)"; exit 2; } ;;
+        --aide|-h|--help) sed -n '2,19p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
         -*) echo "Option inconnue : $1 (voir --aide)"; exit 2 ;;
         *) DOSSIER="$1"; shift ;;
     esac
@@ -53,7 +59,7 @@ fi
 [ -d "$DOSSIER" ] || { echo "Dossier introuvable : $DOSSIER"; exit 2; }
 DOSSIER="$(cd "$DOSSIER" && pwd)"
 SHA="$(basename "$DOSSIER")"
-SORTIE="$RACINE/scripts/.sortie/jeu-docker/$SHA${CAS:+-cas-$CAS}"
+SORTIE="$RACINE/scripts/.sortie/jeu-docker/$SHA${CAS:+-cas-$CAS}${MC_FORCE:+-mc-$MC_FORCE}"
 command -v docker >/dev/null 2>&1 || { echo "docker introuvable : démarrer Docker Desktop"; exit 2; }
 docker info >/dev/null 2>&1 || { echo "Docker ne répond pas : démarrer Docker Desktop"; exit 2; }
 
@@ -91,10 +97,11 @@ echo "Jars : $DOSSIER"
 echo "Sortie : $SORTIE"
 echo "${#JARS[@]} version(s), $PARALLELE en parallèle, délai $DELAI s chacune"
 
-# Découpe « xpack-companion-fabric-1.21.1-0.6.1.jar » -> loader, mc.
+# Découpe « xpack-companion-fabric-1.21.1-0.6.1.jar » -> loader, mc (celui du nom : MC_JAR). Avec --mc, MC est la version
+# demandée : c'est elle que tout le reste utilise (id, JDK, cache, manifeste de pack), une seule source.
 nom_version() {
     local b; b="$(basename "$1" .jar)"; b="${b#xpack-companion-}"
-    LOADER="${b%%-*}"; local reste="${b#*-}"; MC="${reste%%-*}"
+    LOADER="${b%%-*}"; local reste="${b#*-}"; MC_JAR="${reste%%-*}"; MC="${MC_FORCE:-$MC_JAR}"
 }
 
 # ---------------------------------------------------------------- phase 1 : préparation (séquentielle)
@@ -166,7 +173,9 @@ RESUME="$SORTIE/resume.txt"
 ECHECS=0
 {
     printf 'Jars de test : %s\n' "$SHA"
-    printf 'Lancé le %s\n\n' "$(date '+%d/%m/%Y %H:%M')"
+    printf 'Lancé le %s\n' "$(date '+%d/%m/%Y %H:%M')"
+    [ -n "$MC_FORCE" ] && printf 'Version du jeu forcée (--mc) : %s ; chaque jar est lancé sur cette version, pas sur celle de son nom\n' "$MC_FORCE"
+    printf '\n'
     printf '%-20s %-4s %-18s %-7s %s\n' "Version" "JDK" "Verdict" "Durée" "Détail"
     printf '%-20s %-4s %-18s %-7s %s\n' "-------" "---" "-------" "-----" "------"
 } > "$RESUME"
@@ -318,6 +327,7 @@ for jar in "${JARS[@]}"; do
             fi
         fi
     fi
+    [ -n "$MC_FORCE" ] && detail="jar $(basename "$jar" .jar) lancé sur Minecraft $MC (--mc) ; $detail"
     printf '%-20s %-4s %-18s %-7s %s\n' "$id" "$jdk" "$verdict" "${duree}s" "$detail" >> "$RESUME"
 done
 
