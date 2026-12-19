@@ -111,6 +111,14 @@ public final class Config {
     /** Badge d'état (comptabilisé / hors-ligne / non comptabilisé) dans le menu pause (#39). */
     public boolean badge = true;
     /**
+     * Place du bloc XPack du menu pause (⚙, Équipe, badge) : coin de l'écran le plus proche (top_left, top_right,
+     * bottom_left, bottom_right) et distance en pixels d'interface aux bords de ce coin (#78). Un des trois absent,
+     * inconnu ou hors limites : la place d'origine, en haut à gauche à 4 pixels (voir {@code PauseButtonLayout}).
+     */
+    public String pauseButtonCorner = "top_left";
+    public int pauseButtonDx = 4;
+    public int pauseButtonDy = 4;
+    /**
      * API d'événements locale pour les autres mods (voir {@code net.xpack.companion.api.XPackEvents}).
      * Désactivée par défaut : rien n'est diffusé tant que le joueur ne l'a pas activée ici. Rien ne quitte le PC.
      */

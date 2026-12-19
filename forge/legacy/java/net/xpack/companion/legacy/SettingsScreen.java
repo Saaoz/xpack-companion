@@ -18,7 +18,7 @@ import net.xpack.companion.core.XPackCore;
 public final class SettingsScreen extends LegacyGuiScreen {
     private static final int ROW = 22;
     private static final List<Integer> VOLUMES = J8.listOf(0, 20, 40, 60, 80, 100);
-    private static final int SENDING = 1, TOASTS = 2, BADGE = 3, SOUND = 4, VOLUME = 5, LISTEN = 6, LINK = 7, OPEN_SITE = 8, COPY = 9, CANCEL = 10, PRACTICE = 11, SUPPORT = 12, DONE = 13, PREVIEW = 14, POSITION = 15, DELAY = 16, SERVER = 17;
+    private static final int SENDING = 1, TOASTS = 2, BADGE = 3, SOUND = 4, VOLUME = 5, LISTEN = 6, LINK = 7, OPEN_SITE = 8, COPY = 9, CANCEL = 10, PRACTICE = 11, SUPPORT = 12, DONE = 13, PREVIEW = 14, POSITION = 15, DELAY = 16, SERVER = 17, PAUSE_BUTTON = 18;
     /** Prochaine rareté jouée par « Écouter » : on passe de commun à légendaire, clic après clic. */
     private static int listened;
     private final GuiScreen parent;
@@ -94,7 +94,7 @@ public final class SettingsScreen extends LegacyGuiScreen {
         int x = width / 2 - 155;
         XPackCore.LinkState link = core.linkState();
         boolean codeShown = !core.isLinked(uuid()) && link != null && link.userCode() != null;
-        int rows = 4 + (core.localServerFound() || c.usesLocalServer() ? 1 : 0) + (codeShown ? 3 : 1);
+        int rows = 5 + (core.localServerFound() || c.usesLocalServer() ? 1 : 0) + (codeShown ? 3 : 1);
         boolean worldRows = core.inWorld();
         int all = rows + (worldRows ? 2 : 0);
         // D'abord la ligne de statut (le badge du menu pause la montre aussi), puis, pendant une liaison, « monde de
@@ -125,6 +125,10 @@ public final class SettingsScreen extends LegacyGuiScreen {
         y += step;
         buttonList.add(new GuiButton(POSITION, x, y, 150, 20, Lang.tr("xpack.settings.position") + ": " + Lang.tr("xpack.settings.position." + c.toastPosition(Platform.DEFAULT_TOAST_POSITION))));
         buttonList.add(new GuiButton(DELAY, x + 160, y, 150, 20, Lang.tr("xpack.settings.delay") + ": " + Lang.tr("xpack.settings.delay.value", c.toastDelay)));
+
+        // Place du bloc XPack du menu pause (#78) : l'aperçu où on le glisse à la souris.
+        y += step;
+        buttonList.add(new GuiButton(PAUSE_BUTTON, x, y, 310, 20, Lang.tr("xpack.settings.pausebutton")));
 
         // Serveur de développement sur ce PC (Docker local) : proposé seulement s'il répond.
         if (core.localServerFound() || c.usesLocalServer()) {
@@ -260,6 +264,9 @@ public final class SettingsScreen extends LegacyGuiScreen {
                             if (ok) core.markWorldPractice();
                             mc.displayGuiScreen(this);
                         }));
+                return;
+            case PAUSE_BUTTON:
+                mc.displayGuiScreen(new PauseButtonScreen(this));
                 return;
             case SERVER:
                 core.useLocalServer(!c.usesLocalServer());

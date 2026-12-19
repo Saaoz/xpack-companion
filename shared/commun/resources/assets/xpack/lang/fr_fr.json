@@ -289,5 +289,11 @@
   "xpack.check.alone_unlinked": "Aucun autre joueur connecté. Ton compte n'est pas encore lié : /xpack settings.",
   "xpack.check.no_world": "Rejoins un monde ou un serveur pour vérifier les autres joueurs.",
   "xpack.check.inactive": "Le suivi XPack est désactivé ici (monde de test, envoi désactivé ou consentement refusé).",
-  "xpack.check.offline": "Impossible de joindre XPack pour le moment. Réessaie dans un instant."
+  "xpack.check.offline": "Impossible de joindre XPack pour le moment. Réessaie dans un instant.",
+  "xpack.settings.pausebutton": "Déplacer le bouton XPack…",
+  "xpack.pausebutton.title": "Déplacer le bouton XPack",
+  "xpack.pausebutton.hint": "Déverrouille, puis glisse le bloc à la souris. Touches 1 à 4 : coins, R : réinitialiser.",
+  "xpack.pausebutton.locked": "Verrouillé : clique pour le déplacer",
+  "xpack.pausebutton.unlocked": "Déverrouillé : glisse le bloc (clique pour verrouiller)",
+  "xpack.pausebutton.reset": "Réinitialiser"
 }

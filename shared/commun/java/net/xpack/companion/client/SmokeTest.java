@@ -69,7 +69,7 @@ final class SmokeTest {
     /** Écran du mod en cours d'audit (0 à 3) ; {@link #auditShown} : il est ouvert, sa capture reste à prendre. */
     private static int auditIndex;
     private static boolean auditShown;
-    private static final String[] AUDIT_SCREENS = {"settings", "support", "team", "speedrun"};
+    private static final String[] AUDIT_SCREENS = {"settings", "support", "team", "speedrun", "pausebutton"};
     /** Ticks passés dans l'étape courante : au-delà de {@link #STEP_DEADLINE}, le scénario est gelé. */
     private static int stepTicks;
     private static final int STEP_DEADLINE = 20 * 120; // 2 minutes par étape
@@ -617,7 +617,7 @@ final class SmokeTest {
                     String name = AUDIT_SCREENS[auditIndex];
                     Screen screen = name.equals("settings") ? new SettingsScreen(null)
                             : name.equals("support") ? new SupportScreen(null)
-                            : name.equals("team") ? new TeamScreen(null) : new SpeedrunScreen(null);
+                            : name.equals("team") ? new TeamScreen(null) : name.equals("pausebutton") ? new PauseButtonScreen(null) : new SpeedrunScreen(null);
                     auditScreen(mc, name, screen);
                     auditShown = true;
                     wait = 20;
