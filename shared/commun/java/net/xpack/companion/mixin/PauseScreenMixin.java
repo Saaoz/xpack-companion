@@ -36,8 +36,8 @@ public abstract class PauseScreenMixin extends Screen {
         // Un seul bloc (⚙, Équipe, badge), à la place choisie par le joueur dans les réglages (#78) ; par défaut en haut à gauche.
         boolean team = !(Game.isSingleplayer(minecraft) && (minecraft.getSingleplayerServer() == null || !minecraft.getSingleplayerServer().isPublished()));
         PauseButtonLayout.Layout block = PauseBlock.place(minecraft, width, height, team);
-        addRenderableWidget(Widgets.button(Game.literal("⚙"), b -> Screens.set(minecraft, new SettingsScreen(self)), block.gear.x, block.gear.y, block.gear.width, 20, Texts.tr("xpack.settings.open")));
+        PauseBlock.gear(addRenderableWidget(Widgets.button(Game.literal("⚙"), b -> Screens.set(minecraft, new SettingsScreen(self)), block.gear.x, block.gear.y, block.gear.width, 20, Texts.tr("xpack.settings.open"))));
         if (!team) return;
-        addRenderableWidget(Widgets.button(Texts.tr("xpack.team.button"), b -> Screens.set(minecraft, new TeamScreen(self)), block.team.x, block.team.y, block.team.width, 20, Texts.tr("xpack.team.title")));
+        PauseBlock.team(addRenderableWidget(Widgets.button(Texts.tr("xpack.team.button"), b -> Screens.set(minecraft, new TeamScreen(self)), block.team.x, block.team.y, block.team.width, 20, Texts.tr("xpack.team.title"))));
     }
 }
