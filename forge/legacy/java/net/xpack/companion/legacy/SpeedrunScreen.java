@@ -252,7 +252,12 @@ public final class SpeedrunScreen extends LegacyGuiScreen {
         drawString(font(), "IGT " + SpeedrunTimer.format(timer.igtMs()), left, 64, 0xFFFFFF);
         drawString(font(), "RTA " + SpeedrunTimer.format(timer.rtaMs()), left, 74, 0xAAAAAA);
         if (timer.state() == SpeedrunTimer.State.LOST) drawString(font(), Fmt.RED + Lang.tr("xpack.speedrun.lostHud"), left + 90, 64, 0xFF5555);
-        for (GuiTextField box : stepBoxes) box.drawTextBox();
+        for (int i = 0; i < stepBoxes.size(); i++) {
+            GuiTextField box = stepBoxes.get(i);
+            box.drawTextBox();
+            // Case vide : le numéro de l'étape en gris, comme l'indice des versions récentes.
+            if (box.getText().isEmpty() && !box.isFocused()) drawString(font(), Lang.tr("xpack.speedrun.step", i + 1), Platform.textX(box) + 4, Platform.textY(box) + 4, 0x707070);
+        }
         if (!core.config().speedrunEnabled) drawCenteredString(font(), Lang.tr("xpack.speedrun.disabledHint"), width / 2, height - 42, 0xFFAA00);
     }
 
