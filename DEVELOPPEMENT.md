@@ -484,7 +484,7 @@ Quatre sous-projets du build racine, un jar chacun : `neoforge/1.21.4` (`:neofor
 
 ## Fabric 1.21.9 à 1.21.10 (#28)
 
-**Décision : quatrième sous-projet Fabric `fabric/1.21.10/`, dans le build racine, un seul jar pour 1.21.9 et 1.21.10.** Jar : `fabric/1.21.10/build/libs/xpack-companion-fabric-1.21.10-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.9 <1.21.11`. Sans Fabric API. Outils : Loom et Loader du build racine (0.18.4), Mod Menu 16.0.1, Java 21 (`fabric12110_…` dans `gradle.properties`).
+**Décision : quatrième sous-projet Fabric `fabric/1.21.10/`, dans le build racine, un seul jar pour 1.21.9 et 1.21.10.** Jar : `fabric/1.21.10/build/libs/xpack-companion-fabric-1.21.10-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.9 <1.21.11`. Loader `>=0.17.0` exigé par le jar : le minimum de la première Fabric API de cette version, pas celui de la compilation (un modpack figé sur un Loader plus ancien que 0.18.1 était refusé au démarrage). Sans Fabric API. Outils : Loom et Loader du build racine (0.18.4), Mod Menu 16.0.1, Java 21 (`fabric12110_…` dans `gradle.properties`).
 
 **Un jar pour deux versions** : le sous-projet compile sans erreur contre 1.21.10 **et** contre 1.21.9 (`-Pfabric12110_minecraft_version=1.21.9`) avec les mêmes sources, y compris toutes les cibles de mixin. Il n'y a pas de test en jeu automatique pour la 1.21.9 (le test Docker tourne en 1.21.10).
 
@@ -501,7 +501,7 @@ Quatre sous-projets du build racine, un jar chacun : `neoforge/1.21.4` (`:neofor
 
 ## Fabric 1.21.4 (#28)
 
-**Décision : cinquième sous-projet Fabric `fabric/1.21.4/`, dans le build racine.** Jar : `fabric/1.21.4/build/libs/xpack-companion-fabric-1.21.4-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.4 <1.21.5`. Sans Fabric API. Mod Menu 13.0.2, Loader 0.18.4, Java 21 (`fabric12104_…` dans `gradle.properties`). Les autres 1.21.x ont leur sous-projet : `fabric12103` (1.21.2–1.21.3), `fabric12105` (1.21.5), `fabric12108` (1.21.6–1.21.8), `fabric12110` (1.21.9–1.21.10).
+**Décision : cinquième sous-projet Fabric `fabric/1.21.4/`, dans le build racine.** Jar : `fabric/1.21.4/build/libs/xpack-companion-fabric-1.21.4-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.4 <1.21.5`. Loader `>=0.16.9` exigé par le jar : le minimum de la première Fabric API de cette version, pas celui de la compilation (un modpack figé sur un Loader plus ancien que 0.18.1 était refusé au démarrage). Sans Fabric API. Mod Menu 13.0.2, Loader 0.18.4, Java 21 (`fabric12104_…` dans `gradle.properties`). Les autres 1.21.x ont leur sous-projet : `fabric12103` (1.21.2–1.21.3), `fabric12105` (1.21.5), `fabric12108` (1.21.6–1.21.8), `fabric12110` (1.21.9–1.21.10).
 
 **Couches** : `["1.21.4", "1.21.1", "commun"]` : la 1.21.4 garde la pile de pose `PoseStack` et le dessin de la 1.21.1 (`commun`), mais a déjà le `ToastManager` et l'interface `Toast` « mise à jour / dessin » de la 1.21.11. `shared/1.21.4` ne contient donc que :
 - `XToast`, `ToastHost`, `ToastComponentAccessor` : copies de `1.21.11` (le nom `ToastManager`, `Toast.update/render`).
@@ -515,7 +515,7 @@ Quatre sous-projets du build racine, un jar chacun : `neoforge/1.21.4` (`:neofor
 
 ## Fabric 1.21.5 (#28)
 
-**Décision : sous-projet Fabric `fabric/1.21.5/`, dans le build racine.** Jar : `fabric/1.21.5/build/libs/xpack-companion-fabric-1.21.5-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.5 <1.21.6`. Sans Fabric API. Mod Menu 14.0.0, Loader 0.18.4, Java 21 (`fabric12105_…` dans `gradle.properties`).
+**Décision : sous-projet Fabric `fabric/1.21.5/`, dans le build racine.** Jar : `fabric/1.21.5/build/libs/xpack-companion-fabric-1.21.5-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.5 <1.21.6`. Loader `>=0.16.10` exigé par le jar : le minimum de la première Fabric API de cette version, pas celui de la compilation (un modpack figé sur un Loader plus ancien que 0.18.1 était refusé au démarrage). Sans Fabric API. Mod Menu 14.0.0, Loader 0.18.4, Java 21 (`fabric12105_…` dans `gradle.properties`).
 
 **Couches** : `["1.21.5", "1.21.4", "1.21.1", "commun"]` : pour le code du mod, la 1.21.5 est identique à la 1.21.4, sauf les événements de clic et de survol du chat, devenus des `record`. `shared/1.21.5` ne contient donc que `Versioned` (celle de `1.21.4` avec `ClickEvent.RunCommand`, `SuggestCommand`, `OpenFile` et `HoverEvent.ShowText`). Mixins et fichiers JSON comme en 1.21.4.
 
@@ -523,7 +523,7 @@ Quatre sous-projets du build racine, un jar chacun : `neoforge/1.21.4` (`:neofor
 
 ## Fabric 1.21.2 à 1.21.3 (#28)
 
-**Décision : sous-projet Fabric `fabric/1.21.3/`, dans le build racine, un seul jar pour 1.21.2 et 1.21.3.** Jar : `fabric/1.21.3/build/libs/xpack-companion-fabric-1.21.3-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.2 <1.21.4`. Sans Fabric API. Mod Menu 12.0.0, Loader 0.18.4, Java 21 (`fabric12103_…` dans `gradle.properties`).
+**Décision : sous-projet Fabric `fabric/1.21.3/`, dans le build racine, un seul jar pour 1.21.2 et 1.21.3.** Jar : `fabric/1.21.3/build/libs/xpack-companion-fabric-1.21.3-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.2 <1.21.4`. Loader `>=0.16.7` exigé par le jar : le minimum de la première Fabric API de cette version, pas celui de la compilation (un modpack figé sur un Loader plus ancien que 0.18.1 était refusé au démarrage). Sans Fabric API. Mod Menu 12.0.0, Loader 0.18.4, Java 21 (`fabric12103_…` dans `gradle.properties`).
 
 **Couches** : `["1.21.4", "1.21.1", "commun"]` : aucune couche propre. Les toasts de la 1.21.2 et de la 1.21.3 ont déjà `ToastManager` et la séparation `update` / `render` de la 1.21.4 ; le reste est comme en 1.21.1. Le sous-projet compile sans erreur contre 1.21.3 et contre 1.21.2 (`-Pfabric12103_minecraft_version=1.21.2`). Mixins et fichiers JSON comme en 1.21.4. Test Docker réel seulement pour 1.21.3.
 
@@ -531,7 +531,7 @@ Quatre sous-projets du build racine, un jar chacun : `neoforge/1.21.4` (`:neofor
 
 ## Fabric 1.21.6 à 1.21.8 (#28)
 
-**Décision : sixième sous-projet Fabric `fabric/1.21.8/`, dans le build racine, un seul jar pour 1.21.6, 1.21.7 et 1.21.8.** Jar : `fabric/1.21.8/build/libs/xpack-companion-fabric-1.21.8-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.6 <1.21.9`. Sans Fabric API. Mod Menu 15.0.0, Loader 0.18.4, Java 21 (`fabric12108_…` dans `gradle.properties`).
+**Décision : sixième sous-projet Fabric `fabric/1.21.8/`, dans le build racine, un seul jar pour 1.21.6, 1.21.7 et 1.21.8.** Jar : `fabric/1.21.8/build/libs/xpack-companion-fabric-1.21.8-<version>.jar`, `fabric.mod.json` : `minecraft >=1.21.6 <1.21.9`. Loader `>=0.16.13` exigé par le jar : le minimum de la première Fabric API de cette version, pas celui de la compilation (un modpack figé sur un Loader plus ancien que 0.18.1 était refusé au démarrage). Sans Fabric API. Mod Menu 15.0.0, Loader 0.18.4, Java 21 (`fabric12108_…` dans `gradle.properties`).
 
 **Un jar pour trois versions** : le sous-projet compile sans erreur contre 1.21.8, 1.21.7 **et** 1.21.6 (`-Pfabric12108_minecraft_version=1.21.6`) avec les mêmes sources, y compris toutes les cibles de mixin. Le test en jeu automatique (Docker) tourne en 1.21.8, 1.21.7 et 1.21.6 (`jeuAussi`, #73 et #74).
 
