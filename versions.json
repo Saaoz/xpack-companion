@@ -15,6 +15,7 @@
   "versions": [
     { "id": "fabric-1.20.1", "nom": "Fabric 1.20.1", "loader": "fabric", "dossier": "fabric/1.20.1", "projet": "fabric1201", "couches": ["1.20.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
     { "id": "fabric-1.19.2", "nom": "Fabric 1.19.2", "loader": "fabric", "dossier": "fabric/1.19.2", "projet": "fabric1192", "couches": ["1.19.2", "1.20.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
+    { "id": "fabric-1.18.2", "nom": "Fabric 1.18.2", "loader": "fabric", "dossier": "fabric/1.18.2", "projet": "fabric1182", "couches": ["1.18.2", "1.19.2", "1.20.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
     { "id": "fabric-1.20.4", "nom": "Fabric 1.20.4", "loader": "fabric", "dossier": "fabric/1.20.4", "projet": "fabric1204", "couches": ["1.20.4", "1.20.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
     { "id": "fabric-1.21.1", "nom": "Fabric 1.21.1", "loader": "fabric", "dossier": "fabric/1.21.1", "projet": "fabric", "couches": ["1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21], "representant": true, "jeuAussi": ["1.21"] },
     { "id": "fabric-1.21.3", "nom": "Fabric 1.21.2–1.21.3", "loader": "fabric", "dossier": "fabric/1.21.3", "projet": "fabric12103", "couches": ["1.21.4", "1.21.1", "commun"], "partage": ["fabric/commun"], "java": [21] },
