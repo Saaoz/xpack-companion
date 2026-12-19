@@ -470,6 +470,7 @@ public final class Client1122 {
     @SubscribeEvent
     public void onPauseMenuInit(GuiScreenEvent.InitGuiEvent.Post event) {
         if (!(event.getGui() instanceof GuiIngameMenu)) return;
+        if (core != null) core.onPauseMenu();
         // Bouton ⚙ en haut à gauche, le badge d'état s'affiche à sa droite (comme dans les autres versions).
         event.getButtonList().add(new GuiButton(PAUSE_BUTTON_ID, 4, 4, 20, 20, "⚙"));
     }

@@ -30,6 +30,7 @@ public abstract class PauseScreenMixin extends Screen {
     private void xpack$settingsButton(CallbackInfo ci) {
         PauseScreen self = (PauseScreen) (Object) this;
         if (!Compat.showsPauseMenu(self) || XPackClient.core() == null) return;
+        XPackClient.core().onPauseMenu();
         addButton(Widgets.button(Game.literal("⚙"), b -> minecraft.setScreen(new SettingsScreen(self)), 4, 4, 20, 20, Texts.tr("xpack.settings.open")));
         if (Game.isSingleplayer(minecraft) && (minecraft.getSingleplayerServer() == null || !minecraft.getSingleplayerServer().isPublished())) return;
         addButton(Widgets.button(Texts.tr("xpack.team.button"), b -> minecraft.setScreen(new TeamScreen(self)), 28, 4, 70, 20, Texts.tr("xpack.team.title")));

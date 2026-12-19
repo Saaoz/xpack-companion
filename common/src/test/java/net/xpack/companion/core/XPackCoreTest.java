@@ -802,7 +802,7 @@ class XPackCoreTest {
         creds.put(config.apiUrl, "11111111222233334444555555555555", "Alex", "jeton-alex");
         api.reply(201, "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5}");
         core.onJoinWorld(world());
-        assertTrue(core.onCommand("give @s diamond", c -> {}), "pas d'alerte : ce compte n'est pas suivi");
+        assertFalse(core.onCommand("give @s diamond", c -> {}), "monde suivi : même alerte sans compte lié");
         core.onAdvancements(List.of("a:b"), false, 1);
         core.tick();
         assertNull(api.last("/events"));
@@ -1769,4 +1769,96 @@ class XPackCoreTest {
         assertEquals(3, XPackCore.pauseMinutes(2_500));
     }
 
+
+    // ------------------------------------------------------------------ monde suivi sans compte lié
+
+    /** Liaison coupée depuis le site : le mod l'apprend au premier envoi refusé. */
+    void unlinkedFromSite() {
+        linkedAndJoined();
+        core.onAdvancements(List.of("a:b"), false, 1);
+        api.reply(401, "{}");
+        core.tick();
+        assertEquals(XPackCore.Status.UNLINKED, core.status());
+    }
+
+    void relinkAndRejoin() {
+        creds.put(config.apiUrl, UUID, "Steve", "jeton-2");
+        api.reply(201, SESSION);
+        core.onJoinWorld(world());
+    }
+
+    @Test
+    void uneCommandeDeTricheSansCompteLieSignaleLeMondeEtLeResteUneFoisRelie() {
+        unlinkedFromSite();
+        int calls = api.calls.size();
+        assertFalse(core.onCommand("give @s diamond 64", c -> {}), "même alerte qu'avec un compte lié");
+        assertFalse(core.integrity().isFlagged(), "rien tant que le joueur n'a pas confirmé");
+        ui.onContinue.run();
+        assertEquals(XPackCore.Status.NOT_COUNTED, core.status());
+        clock.millis += 60_000;
+        core.tick();
+        assertEquals(calls, api.calls.size(), "rien ne part sans compte lié");
+
+        relinkAndRejoin();
+        assertEquals(XPackCore.Status.NOT_COUNTED, core.status(), "relier le compte ne blanchit pas le monde");
+        core.tick();
+        boolean sent = false;
+        for (var e : sentEvents()) if ("integrity".equals(e.getAsJsonObject().get("type").getAsString())) sent = true;
+        assertTrue(sent, "le signalement part à la liaison suivante");
+    }
+
+    @Test
+    void unMondeCommenceSansCompteLieAlerteAussi() {
+        core.onJoinWorld(world());
+        assertFalse(core.onCommand("give @s diamond 64", c -> {}));
+        assertTrue(core.onCommand("tp @s 0 80 0", c -> {}), "se téléporter n'est jamais de la triche");
+        assertTrue(core.onCommand("msg Ami salut", c -> {}));
+    }
+
+    @Test
+    void lesCommandesAutoriseesParLeModpackLeRestentUneFoisDelie() {
+        api.reply(201, SESSION.replace("[\"home\"]", "[\"home\",\"give\"]"));
+        creds.put(config.apiUrl, UUID, "Steve", "jeton");
+        core.onJoinWorld(world());
+        core.unlink(UUID);
+        assertTrue(core.onCommand("give @s diamond", c -> {}));
+        core.onJoinWorld(world()); // retour dans le monde, toujours délié : la liste vient du fichier du monde
+        assertEquals(XPackCore.Status.UNLINKED, core.status());
+        assertTrue(core.onCommand("give @s diamond", c -> {}));
+    }
+
+    @Test
+    void pasDAlerteSansAccordNiEnvoiActive() {
+        config.consented = false;
+        core.onJoinWorld(world());
+        assertTrue(core.onCommand("give @s diamond", c -> {}), "pas d'accord : monde non suivi");
+        config.consented = true;
+        config.enabled = false;
+        core.onJoinWorld(world());
+        assertTrue(core.onCommand("give @s diamond", c -> {}), "envoi coupé : monde non suivi");
+    }
+
+    @Test
+    void leMenuPauseVoitUneLiaisonCoupeeSansAttendreUnProgres() {
+        linkedAndJoined();
+        int calls = api.calls.size();
+        core.onPauseMenu();
+        assertEquals(calls, api.calls.size(), "le serveur vient de répondre : pas de nouvel appel");
+        clock.millis += XPackCore.LINK_CHECK_MS;
+        api.reply(200, "{}");
+        core.onPauseMenu();
+        core.onPauseMenu();
+        assertEquals(calls + 1, api.calls.size(), "un seul appel par minute");
+        assertEquals(0, sentEvents().size(), "aucune donnée dans cette vérification");
+        assertEquals(XPackCore.Status.COUNTED, core.status());
+        clock.millis += XPackCore.LINK_CHECK_MS;
+        api.reply(401, "{}");
+        core.onPauseMenu();
+        assertEquals(XPackCore.Status.UNLINKED, core.status());
+        assertTrue(ui.notices.contains("xpack.link.revoked"));
+        clock.millis += XPackCore.LINK_CHECK_MS;
+        calls = api.calls.size();
+        core.onPauseMenu();
+        assertEquals(calls, api.calls.size(), "délié : plus rien ne part");
+    }
 }

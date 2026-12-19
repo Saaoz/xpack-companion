@@ -662,6 +662,7 @@ public final class XPackCore {
         trackingPausedTicks = store.trackingPausedTicks;
         trackingStoppedAt = store.trackingStoppedAt;
         pauseInventory = store.pauseInventory;
+        allowedCommands = store.allowedCommands; // en attendant la session, ou sans compte lié
         questsSavedAt = store.questsSavedAt;
         questsLeftAt = store.leftAt;
         // Le temps de jeu du monde précédent ne doit pas servir de plancher à celui-ci.
@@ -875,6 +876,7 @@ public final class XPackCore {
                 return;
             }
             sessionId = newSession;
+            lastContactAt = clock.millis();
             nextSeq = 0;
             modpackRecognized = parseModpackRecognized(b);
             applyRules(b.has("rules") && b.get("rules").isJsonObject() ? b.getAsJsonObject("rules") : null);
@@ -1203,7 +1205,8 @@ public final class XPackCore {
 
     /**
      * Appelé avant l'envoi d'une commande. Renvoie {@code true} si elle peut partir tout de suite ;
-     * sinon l'alerte est affichée et {@code resend} sera appelé si le joueur confirme.
+     * sinon l'alerte est affichée et {@code resend} sera appelé si le joueur confirme. Vaut aussi sans compte lié :
+     * rien ne part, mais le signalement reste dans le fichier du monde, comme pour le mode créatif.
      */
     public boolean onCommand(String command, Consumer<String> resend) {
         if (command.equals(bypassCommand)) {
@@ -1211,7 +1214,7 @@ public final class XPackCore {
             return true;
         }
         if (joinsTeam(command)) remindTeam();
-        if (!tracking() || token == null || integrity.isFlagged()) return true;
+        if (!tracking() || integrity.isFlagged()) return true; // compte lié ou non : le monde est suivi
         if (rules.classify(command, allowedCommands) != IntegrityRules.Verdict.CHEAT) return true;
         ui.showCheatWarning(command, () -> {
             // Seul le mot de la commande est envoyé : les arguments peuvent contenir pseudos tiers et coordonnées.
@@ -2014,7 +2017,25 @@ public final class XPackCore {
 
     private void flushNow() {
         if (sessionId == null || inFlight || pending.isEmpty() || token == null) return;
-        List<JsonObject> batch = new ArrayList<>(pending.subList(0, Math.min(MAX_BATCH, pending.size())));
+        sendBatch(new ArrayList<>(pending.subList(0, Math.min(MAX_BATCH, pending.size()))));
+    }
+
+    /** Délai minimal entre deux contacts avec le serveur avant que le menu pause ne vérifie la liaison. */
+    static final long LINK_CHECK_MS = 60_000;
+    private long lastContactAt;
+
+    /**
+     * Menu pause ouvert : sans rien à envoyer, le mod ne saurait pas que le compte a été délié depuis le site, et le badge
+     * resterait « comptabilisé ». Un lot vide suffit (401 = délié), au plus une fois par minute. Aucune donnée de jeu dedans.
+     */
+    public void onPauseMenu() {
+        if (!tracking() || token == null || sessionId == null || inFlight || !pending.isEmpty()) return;
+        if (clock.millis() - lastContactAt < LINK_CHECK_MS) return;
+        sendBatch(new ArrayList<>());
+    }
+
+    private void sendBatch(List<JsonObject> batch) {
+        lastContactAt = clock.millis();
         JsonArray events = new JsonArray();
         for (JsonObject e : batch) {
             JsonObject copy = J8.copy(e);
@@ -2250,6 +2271,7 @@ public final class XPackCore {
         s.trackingPausedTicks = trackingPausedTicks;
         s.trackingStoppedAt = trackingStoppedAt;
         s.pauseInventory = pauseInventory;
+        s.allowedCommands = allowedCommands;
         worldWriter.write(world.storeFile(), GSON.toJson(s));
     }
 
@@ -2299,6 +2321,8 @@ public final class XPackCore {
         String trackingStoppedAt;
         /** Objets de valeur de l'inventaire au début de la coupure (#294), comparés à la reprise. Jamais envoyé tel quel. */
         Map<String, Integer> pauseInventory;
+        /** Commandes autorisées par le modpack, reçues à la dernière session : pas de fausse alerte hors ligne ou sans compte lié. */
+        List<String> allowedCommands = new ArrayList<>();
         List<JsonObject> pending = new ArrayList<>();
         /** Premier passage du mod dans ce monde (aucun fichier). Non sauvegardé. */
         transient boolean fresh;
@@ -2343,6 +2367,8 @@ public final class XPackCore {
                 }
             }
             pending = kept;
+            allowedCommands = allowedCommands == null ? new ArrayList<>()
+                    : allowedCommands.stream().filter(c -> c != null && c.length() <= 64).limit(200).collect(java.util.stream.Collectors.toList());
             if (firstSeen != null && firstSeen.length() > 64) firstSeen = null;
             if (flaggedAt != null && flaggedAt.length() > 64) flaggedAt = null;
             if (teamReminderDay != null && teamReminderDay.length() > 16) teamReminderDay = null;
