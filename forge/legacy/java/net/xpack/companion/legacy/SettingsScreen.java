@@ -18,7 +18,7 @@ import net.xpack.companion.core.XPackCore;
 public final class SettingsScreen extends LegacyGuiScreen {
     private static final int ROW = 22;
     private static final List<Integer> VOLUMES = J8.listOf(0, 20, 40, 60, 80, 100);
-    private static final int SENDING = 1, TOASTS = 2, BADGE = 3, SOUND = 4, VOLUME = 5, LISTEN = 6, LINK = 7, OPEN_SITE = 8, COPY = 9, CANCEL = 10, PRACTICE = 11, SUPPORT = 12, DONE = 13, PREVIEW = 14, POSITION = 15, DELAY = 16, SERVER = 17, PAUSE_BUTTON = 18;
+    private static final int SENDING = 1, TOASTS = 2, BADGE = 3, SOUND = 4, VOLUME = 5, LISTEN = 6, LINK = 7, OPEN_SITE = 8, COPY = 9, CANCEL = 10, PRACTICE = 11, SUPPORT = 12, DONE = 13, PREVIEW = 14, POSITION = 15, DELAY = 16, SERVER = 17, PAUSE_BUTTON = 18, SPEEDRUN = 19;
     /** Prochaine rareté jouée par « Écouter » : on passe de commun à légendaire, clic après clic. */
     private static int listened;
     private final GuiScreen parent;
@@ -106,7 +106,9 @@ public final class SettingsScreen extends LegacyGuiScreen {
             y = layout(rows, 1);
         }
         if (y < 0) y = layout(rows + (worldRows ? 2 : 0), 0);
-        buttonList.add(new GuiButton(SENDING, x, y, 310, 20, Lang.tr("xpack.settings.sending") + ": " + onOff(Boolean.TRUE.equals(c.consented) && c.enabled)));
+        buttonList.add(new GuiButton(SENDING, x, y, 200, 20, fit(Lang.tr("xpack.settings.sending") + ": " + onOff(Boolean.TRUE.equals(c.consented) && c.enabled), 200)));
+        // « Speedrun… » à côté de « Envoi » (#47), comme les versions récentes.
+        buttonList.add(new GuiButton(SPEEDRUN, x + 205, y, 105, 20, fit(Lang.tr("xpack.settings.speedrun"), 105)));
         y += step;
         buttonList.add(new GuiButton(TOASTS, x, y, 100, 20, fit(Lang.tr("xpack.settings.toasts") + ": " + onOff(c.toasts), 100)));
         // Toast d'essai : voir le dessin, les textes et le son d'un succès.
@@ -263,6 +265,9 @@ public final class SettingsScreen extends LegacyGuiScreen {
                             if (ok) core.markWorldPractice();
                             mc.displayGuiScreen(this);
                         }));
+                return;
+            case SPEEDRUN:
+                mc.displayGuiScreen(new SpeedrunScreen(this));
                 return;
             case PAUSE_BUTTON:
                 mc.displayGuiScreen(new PauseButtonScreen(this));

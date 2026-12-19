@@ -27,7 +27,7 @@ final class SmokeTest1122 {
     private static final String ADVANCEMENT = "minecraft:story/root";
     private static final String HOLD = "xpack.mcrt.hold";
     private static final Logger LOG = LogManager.getLogger("xpack");
-    private static final String[] SCREENS = {"settings", "support", "team"};
+    private static final String[] SCREENS = {"settings", "support", "team", "speedrun", "speedrun-hud"};
     /** Mini-modpack BetterQuesting de test (#50) : scripts/jeu-docker installe le livre et passe cette propriété. */
     private static final boolean QUESTS = Boolean.getBoolean("xpack.smoke.quests");
     private static final String QUEST_DIRT = "betterquesting:quest/11";
@@ -62,6 +62,7 @@ final class SmokeTest1122 {
     private static int stepTicks;
     private static int wait;
     private static boolean warningSeen;
+    private static boolean hudShot;
 
     private static void go(Step next, int delay) {
         step = next;
@@ -188,10 +189,20 @@ final class SmokeTest1122 {
                     auditIndex++;
                     wait = 5;
                 } else if (auditIndex < SCREENS.length) {
-                    mc.displayGuiScreen(auditIndex == 0 ? new SettingsScreen(null) : auditIndex == 1 ? new SupportScreen(null) : new TeamScreen(null));
+                    mc.displayGuiScreen(auditScreen());
                     auditShown = true;
                     wait = 20;
+                } else if (!hudShot) {
+                    // Le chrono sur le jeu (#47) : lancé, il doit s'afficher et compter les ticks.
+                    mc.displayGuiScreen(null);
+                    if (net.xpack.companion.legacy.SpeedrunLegacy.timer().state() == net.xpack.companion.core.SpeedrunTimer.State.IDLE) net.xpack.companion.legacy.SpeedrunLegacy.timer().start();
+                    hudShot = true;
+                    wait = 60;
+                } else if (net.xpack.companion.legacy.SpeedrunLegacy.timer().igtTicks() <= 0) {
+                    fail("chrono du speedrun : aucun tick compté");
                 } else {
+                    shot(mc, "xpack-speedrun-chrono.png");
+                    log("speedrun : IGT=" + net.xpack.companion.legacy.SpeedrunLegacy.timer().igtMs() + " ms");
                     mc.displayGuiScreen(null);
                     if (problems > 0) log("FAIL: " + problems + " problème(s) d'écran");
                     go(Step.QUIT, 5);
@@ -215,6 +226,19 @@ final class SmokeTest1122 {
             log("screenshot " + name);
         } catch (RuntimeException e) {
             log("capture " + name + " impossible : " + e);
+        }
+    }
+
+    /** Écran de l'audit en cours. Le speedrun (#47) est activé pour la vue : monde de test jetable, c'est l'état où tous les boutons sont utilisables. */
+    private static GuiScreen auditScreen() {
+        switch (auditIndex) {
+            case 0: return new SettingsScreen(null);
+            case 1: return new SupportScreen(null);
+            case 2: return new TeamScreen(null);
+            case 3:
+                Client1122.core().config().speedrunEnabled = true;
+                return new net.xpack.companion.legacy.SpeedrunScreen(null);
+            default: return new net.xpack.companion.legacy.SpeedrunHudScreen(null);
         }
     }
 

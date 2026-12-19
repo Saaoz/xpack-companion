@@ -6,6 +6,7 @@ import net.xpack.companion.legacy.LegacyUi;
 import net.xpack.companion.legacy.PauseBlock;
 import net.xpack.companion.core.PauseButtonLayout;
 import net.xpack.companion.legacy.SettingsScreen;
+import net.xpack.companion.legacy.SpeedrunLegacy;
 import net.xpack.companion.legacy.SupportScreen;
 import net.xpack.companion.legacy.TeamScreen;
 import com.google.gson.JsonArray;
@@ -178,9 +179,11 @@ public final class Client1122 {
         if (!nowInWorld && inWorld) {
             ticks = 0;
             stopQuests();
+            SpeedrunLegacy.onLeaveWorld(core);
             core.onLeaveWorld();
         }
         inWorld = nowInWorld;
+        speedrunTick(mc);
         Toasts1122.tick(mc);
         Sounds1122.tick(mc);
         if (inWorld) ItemIcons1122.tick(mc, core);
@@ -227,6 +230,7 @@ public final class Client1122 {
         if (questRewards == null) questRewards = QuestRewards.scan(gameDir);
         core.setQuestRewards(questRewards);
         core.onJoinWorld(worldContext(mc));
+        SpeedrunLegacy.onJoinWorld(core);
         refreshCatalog(mc);
         startQuests(mc);
     }
@@ -465,6 +469,22 @@ public final class Client1122 {
 
     public static String modVersion() {
         return MOD_VERSION;
+    }
+
+    /** Speedrun libre (#47) : données du tick passées au code commun (rien ici ne s'active sans l'option du joueur). */
+    private static void speedrunTick(Minecraft mc) {
+        boolean in = inWorld && mc.player != null && mc.world != null;
+        SpeedrunLegacy.tick(core, in, mc.isGamePaused(), mc.currentScreen instanceof net.minecraft.client.gui.GuiDownloadTerrain, mc.currentScreen != null,
+                mc.currentScreen instanceof net.minecraft.client.gui.GuiWinGame,
+                in ? mc.player.posX : 0, in ? mc.player.posY : 0, in ? mc.player.posZ : 0, in ? "dim" + mc.world.provider.getDimension() : "");
+    }
+
+    /** Chrono du speedrun dessiné sur le jeu, une fois tout le reste de l'interface dessiné. */
+    @SubscribeEvent
+    public void onOverlay(net.minecraftforge.client.event.RenderGameOverlayEvent.Post event) {
+        if (event.getType() != net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.ALL || core == null || !inWorld) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        SpeedrunLegacy.render(core, mc.fontRenderer, event.getResolution().getScaledWidth(), event.getResolution().getScaledHeight(), mc.gameSettings.hideGUI);
     }
 
     // ------------------------------------------------------------------ bouton XPack du menu pause
