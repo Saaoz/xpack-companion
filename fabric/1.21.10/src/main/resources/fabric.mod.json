@@ -19,7 +19,7 @@
   },
   "mixins": ["xpack.mixins.json", "xpack.optional.mixins.json"],
   "depends": {
-    "fabricloader": ">=0.18.1",
+    "fabricloader": ">=0.17.0",
     "minecraft": ">=1.21.9 <1.21.11",
     "java": ">=21"
   }
