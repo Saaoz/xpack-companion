@@ -50,7 +50,7 @@ public final class SettingsScreen extends XScreen {
         int x = width / 2 - 155;
         XPackCore.LinkState link = core.linkState();
         boolean codeShown = !core.isLinked(uuid) && link != null && link.userCode() != null;
-        int rows = 5 + (core.localServerFound() || c.usesLocalServer() ? 1 : 0) + (codeShown ? 3 : 1);
+        int rows = 4 + (core.localServerFound() || c.usesLocalServer() ? 1 : 0) + (codeShown ? 3 : 1);
         boolean worldRows = core.inWorld();
         int y = layout(rows + (worldRows ? 2 : 0), true);
         if (y < 0 && worldRows && codeShown) {
@@ -107,10 +107,6 @@ public final class SettingsScreen extends XScreen {
                     core.saveConfig();
                 }));
 
-        // Place du bloc XPack du menu pause (#78) : l'aperçu où on le glisse à la souris.
-        y += step;
-        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.pausebutton"), b -> Screens.set(minecraft, new PauseButtonScreen(this)), x, y, 310, 20));
-
         // Serveur de développement sur ce PC (Docker local) : proposé seulement s'il répond.
         if (core.localServerFound() || c.usesLocalServer()) {
             y += step;
@@ -164,7 +160,10 @@ public final class SettingsScreen extends XScreen {
             support.active = core.canContactSupport();
             addRenderableWidget(support);
         }
-        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), width / 2 - 100, height - 28, 200, 20));
+        // Dernière ligne : place du bloc XPack du menu pause (#78), l'aperçu où on le glisse à la souris, à côté de « Terminé »
+        // (pas de ligne en plus : le plus petit écran du jeu n'en a déjà plus de libre).
+        addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.pausebutton"), b -> Screens.set(minecraft, new PauseButtonScreen(this)), x, height - 28, 150, 20));
+        addRenderableWidget(Widgets.button(Game.translatableKey("gui.done"), b -> onClose(), x + 160, height - 28, 150, 20));
     }
 
     /**

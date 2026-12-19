@@ -94,7 +94,7 @@ public final class SettingsScreen extends LegacyGuiScreen {
         int x = width / 2 - 155;
         XPackCore.LinkState link = core.linkState();
         boolean codeShown = !core.isLinked(uuid()) && link != null && link.userCode() != null;
-        int rows = 5 + (core.localServerFound() || c.usesLocalServer() ? 1 : 0) + (codeShown ? 3 : 1);
+        int rows = 4 + (core.localServerFound() || c.usesLocalServer() ? 1 : 0) + (codeShown ? 3 : 1);
         boolean worldRows = core.inWorld();
         int all = rows + (worldRows ? 2 : 0);
         // D'abord la ligne de statut (le badge du menu pause la montre aussi), puis, pendant une liaison, « monde de
@@ -125,10 +125,6 @@ public final class SettingsScreen extends LegacyGuiScreen {
         y += step;
         buttonList.add(new GuiButton(POSITION, x, y, 150, 20, Lang.tr("xpack.settings.position") + ": " + Lang.tr("xpack.settings.position." + c.toastPosition(Platform.DEFAULT_TOAST_POSITION))));
         buttonList.add(new GuiButton(DELAY, x + 160, y, 150, 20, Lang.tr("xpack.settings.delay") + ": " + Lang.tr("xpack.settings.delay.value", c.toastDelay)));
-
-        // Place du bloc XPack du menu pause (#78) : l'aperçu où on le glisse à la souris.
-        y += step;
-        buttonList.add(new GuiButton(PAUSE_BUTTON, x, y, 310, 20, Lang.tr("xpack.settings.pausebutton")));
 
         // Serveur de développement sur ce PC (Docker local) : proposé seulement s'il répond.
         if (core.localServerFound() || c.usesLocalServer()) {
@@ -167,7 +163,10 @@ public final class SettingsScreen extends LegacyGuiScreen {
             support.enabled = core.canContactSupport();
             buttonList.add(support);
         }
-        buttonList.add(new GuiButton(DONE, width / 2 - 100, height - 28, 200, 20, I18n.format("gui.done")));
+        // Dernière ligne : place du bloc XPack du menu pause (#78), à côté de « Terminé » (pas de ligne en plus : le plus
+        // petit écran du jeu n'en a déjà plus de libre).
+        buttonList.add(new GuiButton(PAUSE_BUTTON, x, height - 28, 150, 20, fit(Lang.tr("xpack.settings.pausebutton"), 150)));
+        buttonList.add(new GuiButton(DONE, x + 160, height - 28, 150, 20, I18n.format("gui.done")));
     }
 
     private String state(XPackCore core) {

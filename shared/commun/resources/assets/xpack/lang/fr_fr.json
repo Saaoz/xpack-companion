@@ -292,7 +292,8 @@
   "xpack.check.offline": "Impossible de joindre XPack pour le moment. Réessaie dans un instant.",
   "xpack.settings.pausebutton": "Déplacer le bouton XPack…",
   "xpack.pausebutton.title": "Déplacer le bouton XPack",
-  "xpack.pausebutton.hint": "Déverrouille, puis glisse le bloc à la souris. Touches 1 à 4 : coins, R : réinitialiser.",
+  "xpack.pausebutton.hint": "Déverrouille, puis glisse le bloc à la souris.",
+  "xpack.pausebutton.hint2": "Touches 1 à 4 : coins. R : réinitialiser.",
   "xpack.pausebutton.locked": "Verrouillé : clique pour le déplacer",
   "xpack.pausebutton.unlocked": "Déverrouillé : glisse le bloc (clique pour verrouiller)",
   "xpack.pausebutton.reset": "Réinitialiser"

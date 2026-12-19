@@ -42,11 +42,11 @@ public final class PauseButtonScreen extends XScreen {
             locked = !locked;
             dragging = false;
             b.setMessage(lockLabel());
-        }, x, bottom - 100, 204, 20));
+        }, x, bottom - 72, 204, 20));
         PauseButtonLayout.Corner[] corners = PauseButtonLayout.Corner.values();
         for (int i = 0; i < corners.length; i++) {
             PauseButtonLayout.Corner corner = corners[i];
-            addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.position." + corner.id), b -> preset(corner), x + (i % 2) * 104, bottom - 76 + (i / 2) * 24, 100, 20));
+            addRenderableWidget(Widgets.button(Texts.tr("xpack.settings.position." + corner.id), b -> preset(corner), x + (i % 2) * 104, bottom - 48 + (i / 2) * 24, 100, 20));
         }
         addRenderableWidget(Widgets.button(Texts.tr("xpack.pausebutton.reset"), b -> {
             PauseButtonLayout.reset(core.config());
@@ -121,6 +121,38 @@ public final class PauseButtonScreen extends XScreen {
         return false;
     }
 
+    /**
+     * Test en jeu (SmokeTest, #78) : déverrouille, glisse le bloc jusqu'en bas à droite par les mêmes méthodes que la
+     * souris, vérifie le coin et la position dans l'écran, puis le verrou et les touches, et remet le réglage d'avant.
+     * Renvoie le défaut vu, ou null. (La souris réelle n'est pas simulée : seule la logique de l'écran est vérifiée.)
+     */
+    String selfCheck() {
+        XPackCore core = XPackClient.core();
+        if (core == null) return null;
+        Config c = core.config();
+        PauseButtonLayout.Position before = PauseButtonLayout.position(c);
+        try {
+            PauseButtonLayout.reset(c);
+            if (mouseDown(10, 10, 0)) return "verrouillé : le clic prend le bloc";
+            locked = false;
+            PauseButtonLayout.Layout l = block();
+            if (!mouseDown(l.x + 2, l.y + 2, 0)) return "déverrouillé : le clic sur le bloc ne le prend pas";
+            mouseDrag(width + 50, height + 50, 0, 0, 0);
+            mouseUp(width + 50, height + 50, 0);
+            PauseButtonLayout.Position p = PauseButtonLayout.position(c);
+            PauseButtonLayout.Layout m = block();
+            if (p.corner != PauseButtonLayout.Corner.BOTTOM_RIGHT || m.x + m.width > width || m.y + 20 > height || m.x < 0 || m.y < 0) return "glissé en bas à droite : " + p + " bloc " + m.x + "," + m.y + " dans " + width + "x" + height;
+            if (!keyDown(50, 0, 0) || PauseButtonLayout.position(c).corner != PauseButtonLayout.Corner.TOP_RIGHT) return "touche 2 : pas le coin haut droit";
+            if (!keyDown(82, 0, 0) || !PauseButtonLayout.defaultPosition().equals(PauseButtonLayout.position(c))) return "touche R : pas la place d'origine";
+            return null;
+        } finally {
+            locked = true;
+            dragging = false;
+            PauseButtonLayout.set(c, before);
+            core.saveConfig();
+        }
+    }
+
     /** Bouton du jeu dessiné à la main (aperçu : rien ne s'y clique). */
     private void fakeButton(Gfx g, int x, int y, int w, Component label, boolean active) {
         g.fill(x, y, x + w, y + 20, 0xFF000000);
@@ -132,17 +164,19 @@ public final class PauseButtonScreen extends XScreen {
     @Override
     public void render(Gfx g, int mouseX, int mouseY, float partialTick) {
         background(g, mouseX, mouseY, partialTick);
-        // Faux menu pause, pour situer le bloc : le titre et trois de ses boutons.
-        g.centered(font, Game.translatableKey("menu.game"), width / 2, 24, 0xFFFFFF);
-        int mx = width / 2 - 102;
-        fakeButton(g, mx, 40, 204, Game.translatableKey("menu.returnToGame"), false);
-        fakeButton(g, mx, 64, 204, Game.translatableKey("menu.options"), false);
-        fakeButton(g, mx, 88, 204, Game.translatableKey("menu.returnToMenu"), false);
         super.render(g, mouseX, mouseY, partialTick);
+        // Faux menu pause, pour situer le bloc : le titre et trois de ses boutons. Dessiné après le fond : depuis la 1.21
+        // le jeu floute ce qui est dessiné avant lui.
+        g.centered(font, Game.translatableKey("menu.game"), width / 2, 22, 0xFFFFFF);
+        int mx = width / 2 - 102;
+        fakeButton(g, mx, 34, 204, Game.translatableKey("menu.returnToGame"), false);
+        fakeButton(g, mx, 56, 204, Game.translatableKey("menu.options"), false);
+        fakeButton(g, mx, 78, 204, Game.translatableKey("menu.returnToMenu"), false);
         g.centered(font, title, width / 2, 8, 0xFFFFFF);
         XPackCore core = XPackClient.core();
         if (core == null) return;
         g.centered(font, Texts.tr("xpack.pausebutton.hint"), width / 2, height - 124, 0xAAAAAA);
+        g.centered(font, Texts.tr("xpack.pausebutton.hint2"), width / 2, height - 113, 0xAAAAAA);
         // Le bloc, dessiné par-dessus l'aperçu à la place que le menu pause lui donnera.
         PauseButtonLayout.Layout l = block();
         boolean hover = !locked && l.contains(mouseX, mouseY);

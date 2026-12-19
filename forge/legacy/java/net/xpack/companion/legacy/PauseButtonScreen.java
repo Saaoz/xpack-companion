@@ -35,11 +35,11 @@ public final class PauseButtonScreen extends LegacyGuiScreen {
         }
         int x = width / 2 - 102;
         int bottom = height - 28;
-        lockButton = new GuiButton(LOCK, x, bottom - 100, 204, 20, lockLabel());
+        lockButton = new GuiButton(LOCK, x, bottom - 72, 204, 20, lockLabel());
         buttonList.add(lockButton);
         PauseButtonLayout.Corner[] corners = PauseButtonLayout.Corner.values();
         for (int i = 0; i < corners.length; i++) {
-            buttonList.add(new GuiButton(CORNER + i, x + (i % 2) * 104, bottom - 76 + (i / 2) * 24, 100, 20, Lang.tr("xpack.settings.position." + corners[i].id)));
+            buttonList.add(new GuiButton(CORNER + i, x + (i % 2) * 104, bottom - 48 + (i / 2) * 24, 100, 20, Lang.tr("xpack.settings.position." + corners[i].id)));
         }
         buttonList.add(new GuiButton(RESET, x, bottom, 100, 20, Lang.tr("xpack.pausebutton.reset")));
         buttonList.add(new GuiButton(DONE, x + 104, bottom, 100, 20, I18n.format("gui.done")));
@@ -135,16 +135,17 @@ public final class PauseButtonScreen extends LegacyGuiScreen {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
         // Faux menu pause, pour situer le bloc : le titre et trois de ses boutons.
-        drawCenteredString(font(), I18n.format("menu.game"), width / 2, 24, 0xFFFFFF);
+        drawCenteredString(font(), I18n.format("menu.game"), width / 2, 22, 0xFFFFFF);
         int mx = width / 2 - 102;
-        fakeButton(mx, 40, 204, I18n.format("menu.returnToGame"), false);
-        fakeButton(mx, 64, 204, I18n.format("menu.options"), false);
-        fakeButton(mx, 88, 204, I18n.format("menu.returnToMenu"), false);
+        fakeButton(mx, 34, 204, I18n.format("menu.returnToGame"), false);
+        fakeButton(mx, 56, 204, I18n.format("menu.options"), false);
+        fakeButton(mx, 78, 204, I18n.format("menu.returnToMenu"), false);
         super.drawScreen(mouseX, mouseY, partialTicks);
         drawCenteredString(font(), Lang.tr("xpack.pausebutton.title"), width / 2, 8, 0xFFFFFF);
         XPackCore core = Platform.core();
         if (core == null) return;
         drawCenteredString(font(), Lang.tr("xpack.pausebutton.hint"), width / 2, height - 124, 0xAAAAAA);
+        drawCenteredString(font(), Lang.tr("xpack.pausebutton.hint2"), width / 2, height - 113, 0xAAAAAA);
         PauseButtonLayout.Layout l = block();
         if (!locked) {
             int color = dragging || l.contains(mouseX, mouseY) ? 0xFFFFFF55 : 0xFFAAAAAA;

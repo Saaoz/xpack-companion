@@ -619,6 +619,10 @@ final class SmokeTest {
                             : name.equals("support") ? new SupportScreen(null)
                             : name.equals("team") ? new TeamScreen(null) : name.equals("pausebutton") ? new PauseButtonScreen(null) : new SpeedrunScreen(null);
                     auditScreen(mc, name, screen);
+                    if (screen instanceof PauseButtonScreen) {
+                        String problem = ((PauseButtonScreen) screen).selfCheck();
+                        log(problem == null ? "pausebutton : glissement, verrou et touches vérifiés" : "FAIL écran pausebutton : " + problem);
+                    }
                     auditShown = true;
                     wait = 20;
                     break;
