@@ -383,6 +383,8 @@ final class SmokeTest {
             }
             case PAUSE: {
                 log("pause screen=" + (Screens.current(mc) instanceof PauseScreen) + " badge=" + XPackClient.core().config().badge);
+                String misplaced = PauseBlock.misplaced();
+                if (misplaced != null) log("FAIL menu pause : ⚙ " + misplaced);
                 shot(mc, "xpack-badge.png");
                 if (QUESTS) {
                     // La pause a sauvegardé : FTB Quests a écrit la progression. On reprend la partie et on attend que le mod ait lu

@@ -38,6 +38,11 @@ public final class Widgets {
         box.setHint(hint);
     }
 
+    static void moveTo(AbstractWidget w, int x, int y) {
+        w.setX(x);
+        w.setY(y);
+    }
+
     static int x(AbstractWidget w) {
         return w.getX();
     }
