@@ -22,6 +22,15 @@ public abstract class LegacyGuiScreen extends GuiScreen {
         }
     }
 
+    /** Bouton de souris relâché (#78) : `mouseReleased` en 1.12.2, `mouseMovedOrUp` en 1.7.10. Un écran redéfinit celle-ci. */
+    protected void mouseUp(int mouseX, int mouseY, int button) {}
+
+    @Override
+    protected void mouseReleased(int mouseX, int mouseY, int state) {
+        mouseUp(mouseX, mouseY, state);
+        super.mouseReleased(mouseX, mouseY, state);
+    }
+
     protected final void mouseClickedSuper(int mouseX, int mouseY, int mouseButton) {
         try {
             super.mouseClicked(mouseX, mouseY, mouseButton);

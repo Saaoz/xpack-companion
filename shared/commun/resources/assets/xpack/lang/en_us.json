@@ -289,5 +289,12 @@
   "xpack.check.alone_unlinked": "No other player online. Your account isn't linked yet: /xpack settings.",
   "xpack.check.no_world": "Join a world or a server to check the other players.",
   "xpack.check.inactive": "XPack tracking is off here (test world, sending disabled or consent declined).",
-  "xpack.check.offline": "Can't reach XPack right now. Try again in a moment."
+  "xpack.check.offline": "Can't reach XPack right now. Try again in a moment.",
+  "xpack.settings.pausebutton": "Move the XPack button…",
+  "xpack.pausebutton.title": "Move the XPack button",
+  "xpack.pausebutton.hint": "Unlock, then drag the block with the mouse.",
+  "xpack.pausebutton.hint2": "Keys 1 to 4: corners. R: reset.",
+  "xpack.pausebutton.locked": "Locked: click to move it",
+  "xpack.pausebutton.unlocked": "Unlocked: drag the block (click to lock)",
+  "xpack.pausebutton.reset": "Reset"
 }

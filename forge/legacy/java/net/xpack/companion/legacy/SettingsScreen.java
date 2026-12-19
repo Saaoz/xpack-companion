@@ -18,7 +18,7 @@ import net.xpack.companion.core.XPackCore;
 public final class SettingsScreen extends LegacyGuiScreen {
     private static final int ROW = 22;
     private static final List<Integer> VOLUMES = J8.listOf(0, 20, 40, 60, 80, 100);
-    private static final int SENDING = 1, TOASTS = 2, BADGE = 3, SOUND = 4, VOLUME = 5, LISTEN = 6, LINK = 7, OPEN_SITE = 8, COPY = 9, CANCEL = 10, PRACTICE = 11, SUPPORT = 12, DONE = 13, PREVIEW = 14, POSITION = 15, DELAY = 16, SERVER = 17;
+    private static final int SENDING = 1, TOASTS = 2, BADGE = 3, SOUND = 4, VOLUME = 5, LISTEN = 6, LINK = 7, OPEN_SITE = 8, COPY = 9, CANCEL = 10, PRACTICE = 11, SUPPORT = 12, DONE = 13, PREVIEW = 14, POSITION = 15, DELAY = 16, SERVER = 17, PAUSE_BUTTON = 18;
     /** Prochaine rareté jouée par « Écouter » : on passe de commun à légendaire, clic après clic. */
     private static int listened;
     private final GuiScreen parent;
@@ -163,7 +163,10 @@ public final class SettingsScreen extends LegacyGuiScreen {
             support.enabled = core.canContactSupport();
             buttonList.add(support);
         }
-        buttonList.add(new GuiButton(DONE, width / 2 - 100, height - 28, 200, 20, I18n.format("gui.done")));
+        // Dernière ligne : place du bloc XPack du menu pause (#78), à côté de « Terminé » (pas de ligne en plus : le plus
+        // petit écran du jeu n'en a déjà plus de libre).
+        buttonList.add(new GuiButton(PAUSE_BUTTON, x, height - 28, 150, 20, fit(Lang.tr("xpack.settings.pausebutton"), 150)));
+        buttonList.add(new GuiButton(DONE, x + 160, height - 28, 150, 20, I18n.format("gui.done")));
     }
 
     private String state(XPackCore core) {
@@ -260,6 +263,9 @@ public final class SettingsScreen extends LegacyGuiScreen {
                             if (ok) core.markWorldPractice();
                             mc.displayGuiScreen(this);
                         }));
+                return;
+            case PAUSE_BUTTON:
+                mc.displayGuiScreen(new PauseButtonScreen(this));
                 return;
             case SERVER:
                 core.useLocalServer(!c.usesLocalServer());

@@ -3,6 +3,8 @@ package net.xpack.companion.forge1122;
 import net.xpack.companion.legacy.Lang;
 import net.xpack.companion.legacy.LocalCommand;
 import net.xpack.companion.legacy.LegacyUi;
+import net.xpack.companion.legacy.PauseBlock;
+import net.xpack.companion.core.PauseButtonLayout;
 import net.xpack.companion.legacy.SettingsScreen;
 import net.xpack.companion.legacy.SupportScreen;
 import net.xpack.companion.legacy.TeamScreen;
@@ -471,36 +473,16 @@ public final class Client1122 {
     public void onPauseMenuInit(GuiScreenEvent.InitGuiEvent.Post event) {
         if (!(event.getGui() instanceof GuiIngameMenu)) return;
         if (core != null) core.onPauseMenu();
-        // Bouton ⚙ en haut à gauche, le badge d'état s'affiche à sa droite (comme dans les autres versions).
-        event.getButtonList().add(new GuiButton(PAUSE_BUTTON_ID, 4, 4, 20, 20, "⚙"));
+        // Bouton ⚙ en haut à gauche par défaut, ou où le joueur l'a mis (#78) ; le badge d'état s'affiche à côté.
+        PauseButtonLayout.Layout block = PauseBlock.place(event.getGui().width, event.getGui().height);
+        event.getButtonList().add(new GuiButton(PAUSE_BUTTON_ID, block.gear.x, block.gear.y, block.gear.width, 20, "⚙"));
     }
 
     /** Pastille 🟢 comptabilisé / 🟡 hors-ligne ou non lié / 🔴 non comptabilisé (#39), à droite du bouton ⚙. */
     @SubscribeEvent
     public void onPauseMenuDraw(GuiScreenEvent.DrawScreenEvent.Post event) {
-        if (!(event.getGui() instanceof GuiIngameMenu) || core == null || !core.config().badge) return;
-        XPackCore.Status status = core.status();
-        int color;
-        switch (status) {
-            case COUNTED:
-                color = 0x55FF55;
-                break;
-            case OFFLINE:
-            case UNLINKED:
-                color = 0xFFD24A;
-                break;
-            case NOT_COUNTED:
-            case STARTED_LATE:
-            case TRACKING_STOPPED:
-                color = 0xFF5555;
-                break;
-            default:
-                color = 0x888888;
-        }
-        net.minecraft.client.gui.FontRenderer font = Minecraft.getMinecraft().fontRenderer;
-        String label = "● ";
-        font.drawString(label, 28, 10, 0xFF000000 | color);
-        font.drawString(net.minecraft.util.text.TextFormatting.WHITE + "XPack · " + net.minecraft.util.text.TextFormatting.GRAY + Lang.tr("xpack.badge." + status.name().toLowerCase(Locale.ROOT)), 28 + font.getStringWidth(label), 10, 0xFFFFFF);
+        if (!(event.getGui() instanceof GuiIngameMenu) || core == null) return;
+        PauseBlock.drawBadge(event.getGui().width, event.getGui().height);
     }
 
     @SubscribeEvent

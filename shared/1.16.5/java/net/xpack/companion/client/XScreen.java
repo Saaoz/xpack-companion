@@ -49,4 +49,34 @@ public abstract class XScreen extends Screen {
     protected boolean keyDown(int keyCode, int scanCode, int modifiers) {
         return false;
     }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return super.mouseClicked(mouseX, mouseY, button) || mouseDown(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return mouseDrag(mouseX, mouseY, button, dragX, dragY) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return mouseUp(mouseX, mouseY, button) || super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /** Clic de souris que aucun widget n'a pris ; vrai si l'écran l'a pris. La signature de {@code mouseClicked} change selon la version : un écran redéfinit celle-ci (#78). */
+    protected boolean mouseDown(double mouseX, double mouseY, int button) {
+        return false;
+    }
+
+    /** Glissement avec un bouton enfoncé, avant le traitement du jeu ; vrai si l'écran l'a pris. */
+    protected boolean mouseDrag(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return false;
+    }
+
+    /** Bouton relâché, avant le traitement du jeu ; vrai si l'écran l'a pris. */
+    protected boolean mouseUp(double mouseX, double mouseY, int button) {
+        return false;
+    }
 }
