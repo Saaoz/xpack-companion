@@ -437,8 +437,8 @@ final class SmokeTest {
                     stepTicks = 0;
                 } else if (XPackToasts.showingUnlock(mc)) {
                     boolean own = !"top_right".equals(corner) && XPackClient.placedToastsRender();
-                    log("toast affiché, coin=" + corner + (own ? "" : "top_right".equals(corner) ? " (file du jeu)"
-                            : " ATTN dessiné en haut à droite : mixin de dessin des coins inactif"));
+                    if (own || "top_right".equals(corner)) log("toast affiché, coin=" + corner + (own ? "" : " (file du jeu)"));
+                    else log("FAIL toast demandé en " + corner + " mais dessiné en haut à droite : mixin de dessin des coins inactif");
                     toastSeen = true;
                     wait = 15; // fin du glissement d'entrée, puis capture
                 } else if (stepTicks > 20 * 20) {

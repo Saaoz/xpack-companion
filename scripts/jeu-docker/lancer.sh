@@ -14,6 +14,7 @@
 #                     le verdict dit quel jar a été lancé
 #
 # Variables : XPACK_DELAI_S (délai maximal par version, défaut 600), XPACK_MEMOIRE (mémoire par client, défaut 6g),
+# XPACK_PACKS (dossier de mini-modpacks à la place de packs/ ; packs-conflits/ : mods qui touchent aux mêmes endroits du jeu que nous),
 # XPACK_FAUSSE_API_CAS (cas forcés de la fausse API, voir fausse-api/serveur.js ; vide par défaut).
 # Sortie : scripts/.sortie/jeu-docker/<sha>/<version>/ (journaux, rapports de plantage, api-recue.jsonl = requêtes reçues par
 # la fausse API, captures/), resume.txt (tableau) et galerie.html (version x capture, ouvrable hors ligne).
@@ -28,6 +29,7 @@ IMAGE="xpack-jeu-docker:12"       # à incrémenter quand le Dockerfile ou entre
 VOLUME="xpack-jeu-cache"
 DELAI="${XPACK_DELAI_S:-600}"
 MEMOIRE="${XPACK_MEMOIRE:-6g}"
+PACKS="$(cd "${XPACK_PACKS:-$ICI/packs}" && pwd)" || { echo "XPACK_PACKS introuvable : $XPACK_PACKS"; exit 2; }
 PARALLELE=2
 MOTIF=""
 CAS=""
@@ -42,7 +44,7 @@ while [ $# -gt 0 ]; do
             case "$CAS" in pause|alerte|config-url|config-consent) ;; *) echo "Cas inconnu : $CAS (pause, alerte, config-url, config-consent)"; exit 2 ;; esac ;;
         --mc) MC_FORCE="${2:?version attendue}"; shift 2
             [[ "$MC_FORCE" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "Version de Minecraft inconnue : $MC_FORCE (ex. 1.21, 26.1.1)"; exit 2; } ;;
-        --aide|-h|--help) sed -n '2,19p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
+        --aide|-h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
         -*) echo "Option inconnue : $1 (voir --aide)"; exit 2 ;;
         *) DOSSIER="$1"; shift ;;
     esac
@@ -141,7 +143,7 @@ lance_une() {
     local nom="xpack-jeu-$SHA-$id-$$"
     timeout $((DELAI + 180)) docker run --rm --name "$nom" --memory "$MEMOIRE" \
         -v "$VOLUME:/cache" -v "$(chemin_docker "$jar"):/jar/mod.jar:ro" -v "$(chemin_docker "$dest/sortie-conteneur"):/out" \
-        -v "$(chemin_docker "$ICI/fausse-api"):/opt/xpack/fausse-api:ro" -v "$(chemin_docker "$ICI/packs"):/opt/xpack/packs:ro" -e "XPACK_FAUSSE_API_CAS=${XPACK_FAUSSE_API_CAS:-}" -e "XPACK_CAS=$CAS" \
+        -v "$(chemin_docker "$ICI/fausse-api"):/opt/xpack/fausse-api:ro" -v "$(chemin_docker "$PACKS"):/opt/xpack/packs:ro" -v "$(chemin_docker "$ICI/packs/livres"):/opt/xpack/packs/livres:ro" -e "XPACK_FAUSSE_API_CAS=${XPACK_FAUSSE_API_CAS:-}" -e "XPACK_CAS=$CAS" \
         --add-host api.xpack.saaoz.fr:127.0.0.1 --add-host xpack.saaoz.fr:127.0.0.1 --add-host evil.example:127.0.0.1 \
         "$IMAGE" lancer "$LOADER" "$MC" "$jdk" "$DELAI" /jar/mod.jar >"$dest/console.txt" 2>&1
     local code=$?
