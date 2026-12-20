@@ -22,6 +22,14 @@ on:
         type: choice
         options: [tous, principaux, anciens]
         default: tous
+      seulement:
+        description: "Send only these jars, separated by spaces (e.g. neoforge-1.21.11). Empty = all the jars chosen above"
+        type: string
+        default: ""
+      sauf:
+        description: "Send all but these jars, separated by spaces (e.g. already sent on a trial run). Empty = none"
+        type: string
+        default: ""
   pull_request:
     paths:
       - .github/workflows/publish.yml
@@ -43,6 +51,16 @@ jobs:
       version: ${{ steps.read_prop.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      # A typo must stop the run: it would otherwise send nothing, or send a jar twice.
+      - name: Check the jar names
+        env:
+          NOMS: ${{ inputs.seulement }} ${{ inputs.sauf }}
+        run: |
+          connus=$(grep -oE 'files: dist/xpack-companion-[a-z]+-[0-9.]+-' .github/workflows/publish.yml | sed -E 's/.*companion-(.*)-$/\1/')
+          read -ra noms <<< "$NOMS"
+          for n in "${noms[@]}"; do
+            grep -qxF -- "$n" <<< "$connus" || { echo "::error::Unknown jar: $n (known: $(echo $connus))"; exit 1; }
+          done
       - id: read_prop
         name: Read and check the version
         run: |
@@ -222,7 +240,7 @@ jobs:
       - run: bash scripts/ci/jars-propres.sh dist/*.jar
 
       - name: Fabric 1.21.1
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.1 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -241,7 +259,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.1
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.1 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -260,7 +278,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.20.1
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.20.1 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.20.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -277,7 +295,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.20.1
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.20.1 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.20.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -296,7 +314,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.19.2
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.19.2 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.19.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -313,7 +331,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.18.2
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.18.2 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.18.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -332,7 +350,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.2-1.21.3
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.3 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.3 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -351,7 +369,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.4
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.4 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.4 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -368,7 +386,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.5
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.5 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.5 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -385,7 +403,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.6-1.21.8
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.8 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.8 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -405,7 +423,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.9-1.21.10
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.10 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.10 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -424,7 +442,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.11
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.11 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.11 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -441,7 +459,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.20.4
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.20.4 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.20.4 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -458,7 +476,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.19.2
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.19.2 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.19.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -475,7 +493,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.18.2
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.18.2 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.18.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -492,7 +510,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.11
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.11 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.11 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -509,7 +527,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.9-1.21.10
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.10 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.10 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -528,7 +546,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.6-1.21.8
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.8 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.8 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -548,7 +566,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.4
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.4 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.4 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -565,7 +583,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.21.1
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.21.1 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.21.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -582,7 +600,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.16.5
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.16.5 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.16.5 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -599,7 +617,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.12.2
-        if: inputs.jars != 'principaux'
+        if: inputs.jars != 'principaux' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.12.2 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.12.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -616,7 +634,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.7.10
-        if: inputs.jars != 'principaux'
+        if: inputs.jars != 'principaux' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.7.10 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.7.10 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -634,7 +652,7 @@ jobs:
 
       # Last on purpose: if CurseForge does not know a 26.x game version or Java 25 yet, only these are left to upload by hand.
       - name: Fabric 26.1-26.1.2
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-26.1.2 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-26.1.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -654,7 +672,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 26.2
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-26.2 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-26.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -671,7 +689,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 26.3
-        if: inputs.jars != 'anciens'
+        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-26.3 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-26.3 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -688,9 +706,14 @@ jobs:
           retry-attempts: 3
 
       - name: Summary
+        env:
+          SEULEMENT: ${{ inputs.seulement }}
+          SAUF: ${{ inputs.sauf }}
         run: |
           {
             echo "Version $V sent to CurseForge (${{ inputs.version_type }})."
+            [ -z "$SEULEMENT" ] || echo "Only: $SEULEMENT"
+            [ -z "$SAUF" ] || echo "All but: $SAUF"
             echo "CurseForge reviews the files before they become visible."
             echo "https://authors.curseforge.com/#/projects/${CURSEFORGE_ID}/files"
           } >> "$GITHUB_STEP_SUMMARY"
