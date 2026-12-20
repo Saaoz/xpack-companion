@@ -49,18 +49,44 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.read_prop.outputs.version }}
+      # Both are space-separated, with a space at each end: contains(x, ' forge-1.16.5 ') cannot match another name.
+      voulus: ${{ steps.choix.outputs.voulus }}
+      groupes: ${{ steps.choix.outputs.groupes }}
     steps:
       - uses: actions/checkout@v4
       # A typo must stop the run: it would otherwise send nothing, or send a jar twice.
-      - name: Check the jar names
+      # Only the builds of the wanted jars are run (a pull request builds them all).
+      - id: choix
+        name: Choose the jars
         env:
-          NOMS: ${{ inputs.seulement }} ${{ inputs.sauf }}
+          JARS: ${{ inputs.jars }}
+          SEULEMENT: ${{ inputs.seulement }}
+          SAUF: ${{ inputs.sauf }}
         run: |
           connus=$(grep -oE 'files: dist/xpack-companion-[a-z]+-[0-9.]+-' .github/workflows/publish.yml | sed -E 's/.*companion-(.*)-$/\1/')
-          read -ra noms <<< "$NOMS"
+          read -ra noms <<< "$SEULEMENT $SAUF"
           for n in "${noms[@]}"; do
             grep -qxF -- "$n" <<< "$connus" || { echo "::error::Unknown jar: $n (known: $(echo $connus))"; exit 1; }
           done
+          voulus=" "; groupes=" "
+          for n in $connus; do
+            case "$n" in
+              forge-1.12.2|forge-1.7.10) ancien=1; groupe=$n ;;
+              forge-1.16.5) ancien=; groupe=$n ;;
+              fabric-26.*) ancien=; groupe=fabric-26 ;;
+              *) ancien=; groupe=racine ;;
+            esac
+            if [ "$JARS" = anciens ] && [ -z "$ancien" ]; then continue; fi
+            if [ "$JARS" = principaux ] && [ -n "$ancien" ]; then continue; fi
+            if [ -n "${SEULEMENT// }" ] && [[ " $SEULEMENT " != *" $n "* ]]; then continue; fi
+            if [[ " $SAUF " = *" $n "* ]]; then continue; fi
+            voulus="$voulus$n "
+            [[ "$groupes" = *" $groupe "* ]] || groupes="$groupes$groupe "
+          done
+          [ "$voulus" != " " ] || { echo "::error::No jar left to send"; exit 1; }
+          echo "Jars:$voulus"; echo "Builds:$groupes"
+          echo "voulus=$voulus" >> "$GITHUB_OUTPUT"
+          echo "groupes=$groupes" >> "$GITHUB_OUTPUT"
       - id: read_prop
         name: Read and check the version
         run: |
@@ -84,7 +110,7 @@ jobs:
 
   build:
     needs: version
-    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'anciens'
+    if: contains(needs.version.outputs.groupes, ' racine ')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -123,7 +149,7 @@ jobs:
   # Forge 1.16.5: standalone project (Architectury Loom, Java 8 target), same as the « Mod » workflow.
   build-1165:
     needs: version
-    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'anciens'
+    if: contains(needs.version.outputs.groupes, ' forge-1.16.5 ')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -146,9 +172,10 @@ jobs:
   # (never run in game, Saaoz/xpack-companion#55): add it to the matrix and to the upload steps once covered.
   build-26x:
     needs: version
-    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'anciens'
+    if: contains(needs.version.outputs.groupes, ' fabric-26 ')
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         mc: ["26.1.2", "26.2", "26.3"]
     defaults:
@@ -170,7 +197,7 @@ jobs:
 
   build-1122:
     needs: version
-    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'principaux'
+    if: contains(needs.version.outputs.groupes, ' forge-1.12.2 ')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -192,7 +219,7 @@ jobs:
 
   build-1710:
     needs: version
-    if: github.event_name != 'workflow_dispatch' || inputs.jars != 'principaux'
+    if: contains(needs.version.outputs.groupes, ' forge-1.7.10 ')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -216,18 +243,16 @@ jobs:
 
   curseforge:
     needs: [version, build, build-1165, build-26x, build-1122, build-1710]
-    # Publishes only on a manual run from main; the 1.12.2 / 1.7.10 jobs may be skipped.
+    # Publishes only on a manual run from main. A build that failed does not hold back the other jars: the jars that are
+    # there are sent, then the last step fails and names the missing ones (run again with "seulement").
     if: >-
-      always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-      && (needs.build.result == 'success' || (inputs.jars == 'anciens' && needs.build.result == 'skipped'))
-      && (needs.build-1165.result == 'success' || (inputs.jars == 'anciens' && needs.build-1165.result == 'skipped'))
-      && (needs.build-26x.result == 'success' || (inputs.jars == 'anciens' && needs.build-26x.result == 'skipped'))
-      && (needs.build-1122.result == 'success' || (inputs.jars == 'principaux' && needs.build-1122.result == 'skipped'))
-      && (needs.build-1710.result == 'success' || (inputs.jars == 'principaux' && needs.build-1710.result == 'skipped'))
+      !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      && needs.version.result == 'success'
     runs-on: ubuntu-latest
     environment: curseforge
     env:
       V: ${{ needs.version.outputs.version }}
+      VOULUS: ${{ needs.version.outputs.voulus }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -235,12 +260,24 @@ jobs:
           path: dist
           merge-multiple: true
       # upload-artifact keeps folders (fabric/1.21.1/build/libs/...) when given several paths: flatten everything into dist/.
-      - run: find dist -mindepth 2 -name "*.jar" -exec mv -t dist {} + && ls -l dist
-      # No jar may be able to start a program (ProcessBuilder, Runtime.exec).
-      - run: bash scripts/ci/jars-propres.sh dist/*.jar
+      - id: jars
+        name: Jars ready to send
+        run: |
+          mkdir -p dist
+          find dist -mindepth 2 -name "*.jar" -exec mv -t dist {} +
+          prets=" "; manquants=" "
+          for n in $VOULUS; do
+            if [ -s "dist/xpack-companion-$n-$V.jar" ]; then prets="$prets$n "; else manquants="$manquants$n "; fi
+          done
+          echo "Ready:$prets"; echo "Missing:$manquants"
+          echo "prets=$prets" >> "$GITHUB_OUTPUT"
+          echo "manquants=${manquants% }" >> "$GITHUB_OUTPUT"
+          [ "$prets" != " " ] || { echo "::error::No jar could be built"; exit 1; }
+          # No jar may be able to start a program (ProcessBuilder, Runtime.exec).
+          bash scripts/ci/jars-propres.sh dist/*.jar
 
       - name: Fabric 1.21.1
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.1 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.1 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.21.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -259,7 +296,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.1
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.1 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.1 ')
+        if: contains(steps.jars.outputs.prets, ' neoforge-1.21.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -278,7 +315,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.20.1
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.20.1 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.20.1 ')
+        if: contains(steps.jars.outputs.prets, ' forge-1.20.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -295,7 +332,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.20.1
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.20.1 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.20.1 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.20.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -314,7 +351,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.19.2
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.19.2 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.19.2 ')
+        if: contains(steps.jars.outputs.prets, ' forge-1.19.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -331,7 +368,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.18.2
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.18.2 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.18.2 ')
+        if: contains(steps.jars.outputs.prets, ' forge-1.18.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -350,7 +387,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.2-1.21.3
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.3 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.3 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.21.3 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -369,7 +406,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.4
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.4 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.4 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.21.4 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -386,7 +423,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.5
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.5 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.5 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.21.5 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -403,7 +440,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.6-1.21.8
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.8 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.8 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.21.8 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -423,7 +460,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.9-1.21.10
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.10 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.10 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.21.10 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -442,7 +479,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.21.11
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.21.11 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.21.11 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.21.11 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -459,7 +496,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.20.4
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.20.4 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.20.4 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.20.4 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -476,7 +513,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.19.2
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.19.2 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.19.2 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.19.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -493,7 +530,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 1.18.2
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-1.18.2 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-1.18.2 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-1.18.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -510,7 +547,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.11
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.11 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.11 ')
+        if: contains(steps.jars.outputs.prets, ' neoforge-1.21.11 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -527,7 +564,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.9-1.21.10
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.10 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.10 ')
+        if: contains(steps.jars.outputs.prets, ' neoforge-1.21.10 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -546,7 +583,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.6-1.21.8
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.8 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.8 ')
+        if: contains(steps.jars.outputs.prets, ' neoforge-1.21.8 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -566,7 +603,7 @@ jobs:
           retry-attempts: 3
 
       - name: NeoForge 1.21.4
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' neoforge-1.21.4 ')) && !contains(format(' {0} ', inputs.sauf), ' neoforge-1.21.4 ')
+        if: contains(steps.jars.outputs.prets, ' neoforge-1.21.4 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -583,7 +620,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.21.1
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.21.1 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.21.1 ')
+        if: contains(steps.jars.outputs.prets, ' forge-1.21.1 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -600,7 +637,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.16.5
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.16.5 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.16.5 ')
+        if: contains(steps.jars.outputs.prets, ' forge-1.16.5 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -617,7 +654,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.12.2
-        if: inputs.jars != 'principaux' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.12.2 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.12.2 ')
+        if: contains(steps.jars.outputs.prets, ' forge-1.12.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -634,7 +671,7 @@ jobs:
           retry-attempts: 3
 
       - name: Forge 1.7.10
-        if: inputs.jars != 'principaux' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' forge-1.7.10 ')) && !contains(format(' {0} ', inputs.sauf), ' forge-1.7.10 ')
+        if: contains(steps.jars.outputs.prets, ' forge-1.7.10 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -652,7 +689,7 @@ jobs:
 
       # Last on purpose: if CurseForge does not know a 26.x game version or Java 25 yet, only these are left to upload by hand.
       - name: Fabric 26.1-26.1.2
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-26.1.2 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-26.1.2 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-26.1.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -672,7 +709,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 26.2
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-26.2 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-26.2 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-26.2 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -689,7 +726,7 @@ jobs:
           retry-attempts: 3
 
       - name: Fabric 26.3
-        if: inputs.jars != 'anciens' && (inputs.seulement == '' || contains(format(' {0} ', inputs.seulement), ' fabric-26.3 ')) && !contains(format(' {0} ', inputs.sauf), ' fabric-26.3 ')
+        if: contains(steps.jars.outputs.prets, ' fabric-26.3 ')
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ env.CURSEFORGE_ID }}
@@ -707,13 +744,15 @@ jobs:
 
       - name: Summary
         env:
-          SEULEMENT: ${{ inputs.seulement }}
-          SAUF: ${{ inputs.sauf }}
+          PRETS: ${{ steps.jars.outputs.prets }}
+          MANQUANTS: ${{ steps.jars.outputs.manquants }}
         run: |
           {
-            echo "Version $V sent to CurseForge (${{ inputs.version_type }})."
-            [ -z "$SEULEMENT" ] || echo "Only: $SEULEMENT"
-            [ -z "$SAUF" ] || echo "All but: $SAUF"
+            echo "Version $V sent to CurseForge (${{ inputs.version_type }}):$PRETS"
             echo "CurseForge reviews the files before they become visible."
             echo "https://authors.curseforge.com/#/projects/${CURSEFORGE_ID}/files"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${MANQUANTS// }" ]; then
+            echo "::error::Not sent, the build failed:$MANQUANTS. Run again with seulement:$MANQUANTS"
+            exit 1
+          fi
