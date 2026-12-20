@@ -6,6 +6,7 @@ import net.xpack.companion.legacy.LegacyUi;
 import net.xpack.companion.legacy.PauseBlock;
 import net.xpack.companion.core.PauseButtonLayout;
 import net.xpack.companion.legacy.SettingsScreen;
+import net.xpack.companion.legacy.SpeedrunLegacy;
 import net.xpack.companion.legacy.SupportScreen;
 import net.xpack.companion.legacy.TeamScreen;
 import com.google.gson.JsonArray;
@@ -105,7 +106,7 @@ public final class Client1710 {
     private static final int ITEMS_INTERVAL_TICKS = 20;
     private static final int PAUSE_BUTTON_ID = 7_300;
     private static final String PLAY_TIME = "minecraft:custom/minecraft:play_time";
-    public static final List<String> SUBCOMMANDS = J8.listOf("settings", "toast", "team", "check", "diagnostic", "support", "help");
+    public static final List<String> SUBCOMMANDS = J8.listOf("settings", "toast", "team", "speedrun", "check", "diagnostic", "support", "help");
 
     private static XPackCore core;
     private static Path configDir;
@@ -201,9 +202,11 @@ public final class Client1710 {
         if (!nowInWorld && inWorld) {
             ticks = 0;
             stopQuests();
+            SpeedrunLegacy.onLeaveWorld(core);
             core.onLeaveWorld();
         }
         inWorld = nowInWorld;
+        speedrunTick(mc);
         Toasts1710.tick();
         Sounds1710.tick(mc);
         if (inWorld) ItemIcons1710.tick(mc, core);
@@ -248,6 +251,7 @@ public final class Client1710 {
         if (questRewards == null) questRewards = QuestRewards.scan(gameDir);
         core.setQuestRewards(questRewards);
         core.onJoinWorld(worldContext(mc));
+        SpeedrunLegacy.onJoinWorld(core);
         refreshCatalog(mc);
         startQuests(mc);
     }
@@ -538,6 +542,24 @@ public final class Client1710 {
 
     public static String modVersion() {
         return MOD_VERSION;
+    }
+
+    /** Speedrun libre (#47) : données du tick passées au code commun (rien ici ne s'active sans l'option du joueur). */
+    private static void speedrunTick(Minecraft mc) {
+        boolean in = inWorld && mc.thePlayer != null && mc.theWorld != null;
+        // Monde ouvert en LAN : le menu ne fige pas la partie, le chrono continue.
+        boolean paused = mc.getIntegratedServer() != null && !mc.getIntegratedServer().getPublic() && mc.currentScreen != null && mc.currentScreen.doesGuiPauseGame();
+        SpeedrunLegacy.tick(core, in, paused, mc.currentScreen instanceof net.minecraft.client.gui.GuiDownloadTerrain, mc.currentScreen != null,
+                mc.currentScreen instanceof net.minecraft.client.gui.GuiWinGame,
+                in ? mc.thePlayer.posX : 0, in ? mc.thePlayer.posY : 0, in ? mc.thePlayer.posZ : 0, in ? "dim" + mc.theWorld.provider.dimensionId : "");
+    }
+
+    /** Chrono du speedrun dessiné sur le jeu, une fois tout le reste de l'interface dessiné. */
+    @SubscribeEvent
+    public void onOverlay(net.minecraftforge.client.event.RenderGameOverlayEvent.Post event) {
+        if (event.type != net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.ALL || core == null || !inWorld) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        SpeedrunLegacy.render(core, mc.fontRenderer, event.resolution.getScaledWidth(), event.resolution.getScaledHeight(), mc.gameSettings.hideGUI);
     }
 
     // ------------------------------------------------------------------ bouton ⚙ et badge du menu pause

@@ -18,7 +18,7 @@ import net.xpack.companion.core.XPackCore;
  */
 public final class LocalCommand {
     /** Sous-commandes, dans l'ordre de l'aide. Leur description est la clé {@code xpack.command.<nom>}. */
-    public static final List<String> SUBCOMMANDS = J8.listOf("settings", "toast", "team", "check", "diagnostic", "support", "help");
+    public static final List<String> SUBCOMMANDS = J8.listOf("settings", "toast", "team", "speedrun", "check", "diagnostic", "support", "help");
 
     private LocalCommand() {}
 
@@ -50,6 +50,9 @@ public final class LocalCommand {
                 break;
             case "support":
                 Platform.defer(() -> Minecraft.getMinecraft().displayGuiScreen(new SupportScreen(null)));
+                break;
+            case "speedrun":
+                Platform.defer(() -> Minecraft.getMinecraft().displayGuiScreen(new SpeedrunScreen(null)));
                 break;
             case "team":
             case "equipe":
