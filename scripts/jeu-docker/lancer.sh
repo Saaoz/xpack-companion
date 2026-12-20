@@ -25,7 +25,7 @@ export MSYS_NO_PATHCONV=1   # Git Bash ne doit pas réécrire les chemins « /ca
 
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ICI="$RACINE/scripts/jeu-docker"
-IMAGE="xpack-jeu-docker:12"       # à incrémenter quand le Dockerfile ou entree.sh change
+IMAGE="xpack-jeu-docker:13"       # à incrémenter quand le Dockerfile, entree.sh ou relais-entrees.sh change
 VOLUME="xpack-jeu-cache"
 DELAI="${XPACK_DELAI_S:-600}"
 MEMOIRE="${XPACK_MEMOIRE:-6g}"

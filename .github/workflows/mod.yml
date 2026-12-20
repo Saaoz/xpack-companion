@@ -123,6 +123,8 @@ jobs:
             done
           done
           ls -l dist
+      - name: Aucun lancement de programme dans les jars
+        run: bash scripts/ci/jars-propres.sh dist/*.jar
       - uses: actions/upload-artifact@v4
         with:
           name: jars-${{ matrix.groupe }}

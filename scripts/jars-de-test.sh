@@ -113,6 +113,7 @@ fi
 
 printf '\n== Jars de test pour le commit %s\n' "$COMMIT"
 ls -1 "$SORTIE"/*.jar 2>/dev/null | while read -r j; do printf '  %s (%s Ko)\n' "$(basename "$j")" "$(( $(wc -c < "$j") / 1024 ))"; done
+bash "$RACINE/scripts/ci/jars-propres.sh" "$SORTIE"/*.jar || ECHECS=$((ECHECS + 1))
 echo "  Dossier : $SORTIE"
 echo "  Dans le jeu, /xpack diagnostic doit afficher « Commit : $COMMIT »."
 [ "$COMMIT" = "inconnu" ] && echo "  ATTN  commit inconnu : pas de dépôt git ici."

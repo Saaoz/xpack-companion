@@ -49,6 +49,6 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends nodejs \
  && rm -rf /var/lib/apt/lists/*
 
-COPY entree.sh /opt/xpack/entree.sh
-RUN chmod +x /opt/xpack/entree.sh
+COPY entree.sh relais-entrees.sh /opt/xpack/
+RUN chmod +x /opt/xpack/entree.sh /opt/xpack/relais-entrees.sh
 ENTRYPOINT ["/opt/xpack/entree.sh"]

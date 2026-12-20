@@ -218,6 +218,8 @@ jobs:
           merge-multiple: true
       # upload-artifact keeps folders (fabric/1.21.1/build/libs/...) when given several paths: flatten everything into dist/.
       - run: find dist -mindepth 2 -name "*.jar" -exec mv -t dist {} + && ls -l dist
+      # No jar may be able to start a program (ProcessBuilder, Runtime.exec).
+      - run: bash scripts/ci/jars-propres.sh dist/*.jar
 
       - name: Fabric 1.21.1
         if: inputs.jars != 'anciens'

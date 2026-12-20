@@ -1,8 +1,12 @@
 package net.xpack.companion.client;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -15,14 +19,16 @@ import net.xpack.companion.core.XPackCore;
 
 /**
  * Vraies entrées clavier et souris dans le jeu (tests Docker, #54) : {@code xdotool} envoie des événements X11 au serveur
- * d'affichage virtuel, exactement comme un joueur. Couvre ce que la liste de vérification en jeu demandait à la main :
+ * d'affichage virtuel, exactement comme un joueur. Le mod ne lance jamais de programme : il dépose un ordre dans un dossier,
+ * le conteneur le joue ({@code scripts/jeu-docker/relais-entrees.sh}) et rend le résultat. Couvre ce que la liste de vérification en jeu demandait à la main :
  * commandes {@code /xpack} tapées dans le chat, complétion par Tab, lien cliquable du chat, F3+F4, touches du speedrun
  * et choix d'une touche, bouton de Mod Menu.
- * Actif seulement dans le scénario complet ({@link SmokeTest}, jar de release + API locale) et si {@code xdotool} est
- * installé (image Docker) : sur un vrai PC, rien ne se passe.
+ * Actif seulement dans le scénario complet ({@link SmokeTest}, jar de release + API locale) et si le
+ * relais du conteneur écoute ({@code -Dxpack.smoke.entrees}) : sur un vrai PC, rien ne se passe.
  */
 final class SmokeInputs {
-    private static final String XDOTOOL = "/usr/bin/xdotool";
+    private static final String FOLDER = System.getProperty("xpack.smoke.entrees", "");
+    private static int orders;
 
     /** Une action ; vrai quand elle est finie (sinon rappelée au tick suivant, 20 s au plus). */
     private interface Act {
@@ -48,7 +54,7 @@ final class SmokeInputs {
     private SmokeInputs() {}
 
     static boolean available() {
-        return new java.io.File(XDOTOOL).canExecute();
+        return !FOLDER.isEmpty() && Files.exists(Paths.get(FOLDER, "pret"));
     }
 
     /**
@@ -515,19 +521,25 @@ final class SmokeInputs {
         xdo(keys.toArray(new String[0]));
     }
 
+    /** Dépose un ordre pour le relais et attend son résultat (6 s au plus). Vrai si {@code xdotool} a réussi. */
     private static boolean xdo(String... args) {
-        List<String> cmd = new ArrayList<>();
-        cmd.add(XDOTOOL);
-        java.util.Collections.addAll(cmd, args);
+        int n = ++orders;
+        Path part = Paths.get(FOLDER, n + ".ordre.part");
+        Path done = Paths.get(FOLDER, n + ".fait");
         try {
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-            if (!p.waitFor(5, TimeUnit.SECONDS)) {
-                p.destroyForcibly();
-                return false;
+            Files.write(part, (String.join("\n", args) + "\n").getBytes(StandardCharsets.UTF_8));
+            Files.move(part, Paths.get(FOLDER, n + ".ordre")); // d'un coup : le relais ne lit jamais un ordre incomplet
+            long limit = System.currentTimeMillis() + 6000;
+            while (!Files.exists(done)) {
+                if (System.currentTimeMillis() > limit) {
+                    fail("relais des entrées : pas de réponse");
+                    return false;
+                }
+                Thread.sleep(5);
             }
-            return p.exitValue() == 0;
-        } catch (java.io.IOException e) {
-            fail("xdotool : " + e.getMessage());
+            return "0".equals(new String(Files.readAllBytes(done), StandardCharsets.UTF_8).trim());
+        } catch (IOException e) {
+            fail("relais des entrées : " + e);
             return false;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

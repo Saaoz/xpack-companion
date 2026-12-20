@@ -190,8 +190,8 @@ OPT
     [ -n "${XPACK_CAS:-}" ] && JVM_QUETES="$JVM_QUETES -Dxpack.smoke.cas=$XPACK_CAS"
     echo "[jeu-docker] lancement $LOADER $MC (JDK $JDK, délai ${DELAI}s)"
     timeout -k 30 "$DELAI" xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX +render -noreset" \
-        "$HMC_JAVA" -Dhmc.xvfb.check=true -jar headlessmc.jar launch --offline \
-        --jvm "-Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dxpack.smoke.ci=true$JVM_QUETES" "$LOADER" "$MC"
+        /opt/xpack/relais-entrees.sh "$WORK/entrees" "$HMC_JAVA" -Dhmc.xvfb.check=true -jar headlessmc.jar launch --offline \
+        --jvm "-Djava.awt.headless=true -Dfile.encoding=UTF-8 -Dxpack.smoke.ci=true -Dxpack.smoke.entrees=$WORK/entrees$JVM_QUETES" "$LOADER" "$MC"
     code=$?
     kill "$SURVEILLANT" 2>/dev/null
     kill "$FAUSSE_API" 2>/dev/null
