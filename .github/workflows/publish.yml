@@ -18,7 +18,7 @@ on:
         options: [beta, release, alpha]
         default: beta
       jars:
-        description: "Jars to publish (principaux = Fabric 1.20.1 to 26.3 and Forge/NeoForge 1.16.5 to 1.21.1; anciens = Forge 1.12.2 and 1.7.10; tous = all)"
+        description: "Jars to publish (principaux = Fabric 1.18.2 to 26.3, Forge 1.16.5 to 1.21.1 and NeoForge 1.21.1 to 1.21.11; anciens = Forge 1.12.2 and 1.7.10; tous = all)"
         type: choice
         options: [tous, principaux, anciens]
         default: tous
@@ -93,6 +93,14 @@ jobs:
             fabric/1.21.8/build/libs/xpack-companion-fabric-1.21.8-${{ needs.version.outputs.version }}.jar
             fabric/1.21.10/build/libs/xpack-companion-fabric-1.21.10-${{ needs.version.outputs.version }}.jar
             fabric/1.21.11/build/libs/xpack-companion-fabric-1.21.11-${{ needs.version.outputs.version }}.jar
+            fabric/1.20.4/build/libs/xpack-companion-fabric-1.20.4-${{ needs.version.outputs.version }}.jar
+            fabric/1.19.2/build/libs/xpack-companion-fabric-1.19.2-${{ needs.version.outputs.version }}.jar
+            fabric/1.18.2/build/libs/xpack-companion-fabric-1.18.2-${{ needs.version.outputs.version }}.jar
+            neoforge/1.21.11/build/libs/xpack-companion-neoforge-1.21.11-${{ needs.version.outputs.version }}.jar
+            neoforge/1.21.10/build/libs/xpack-companion-neoforge-1.21.10-${{ needs.version.outputs.version }}.jar
+            neoforge/1.21.8/build/libs/xpack-companion-neoforge-1.21.8-${{ needs.version.outputs.version }}.jar
+            neoforge/1.21.4/build/libs/xpack-companion-neoforge-1.21.4-${{ needs.version.outputs.version }}.jar
+            forge/1.21.1/build/libs/xpack-companion-forge-1.21.1-${{ needs.version.outputs.version }}.jar
 
   # Forge 1.16.5: standalone project (Architectury Loom, Java 8 target), same as the « Mod » workflow.
   build-1165:
@@ -426,6 +434,147 @@ jobs:
           changelog-file: release-notes/${{ env.V }}.md
           loaders: fabric quilt
           game-versions: 1.21.11
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 1.20.4
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.20.4-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.20.4)
+          version: ${{ env.V }}+fabric-1.20.4
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: 1.20.4
+          java: 17
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 1.19.2
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.19.2-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.19.2)
+          version: ${{ env.V }}+fabric-1.19.2
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: 1.19.2
+          java: 17
+          environment: client
+          retry-attempts: 3
+
+      - name: Fabric 1.18.2
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-fabric-1.18.2-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Fabric 1.18.2)
+          version: ${{ env.V }}+fabric-1.18.2
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: fabric quilt
+          game-versions: 1.18.2
+          java: 17
+          environment: client
+          retry-attempts: 3
+
+      - name: NeoForge 1.21.11
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-neoforge-1.21.11-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (NeoForge 1.21.11)
+          version: ${{ env.V }}+neoforge-1.21.11
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: neoforge
+          game-versions: 1.21.11
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: NeoForge 1.21.9-1.21.10
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-neoforge-1.21.10-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (NeoForge 1.21.9-1.21.10)
+          version: ${{ env.V }}+neoforge-1.21.10
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: neoforge
+          game-versions: |
+            1.21.9
+            1.21.10
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: NeoForge 1.21.6-1.21.8
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-neoforge-1.21.8-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (NeoForge 1.21.6-1.21.8)
+          version: ${{ env.V }}+neoforge-1.21.8
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: neoforge
+          game-versions: |
+            1.21.6
+            1.21.7
+            1.21.8
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: NeoForge 1.21.4
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-neoforge-1.21.4-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (NeoForge 1.21.4)
+          version: ${{ env.V }}+neoforge-1.21.4
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: neoforge
+          game-versions: 1.21.4
+          java: 21
+          environment: client
+          retry-attempts: 3
+
+      - name: Forge 1.21.1
+        if: inputs.jars != 'anciens'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE }}
+          files: dist/xpack-companion-forge-1.21.1-${{ env.V }}.jar
+          name: XPack Companion ${{ env.V }} (Forge 1.21.1)
+          version: ${{ env.V }}+forge-1.21.1
+          version-type: ${{ inputs.version_type }}
+          changelog-file: release-notes/${{ env.V }}.md
+          loaders: forge
+          game-versions: 1.21.1
           java: 21
           environment: client
           retry-attempts: 3
