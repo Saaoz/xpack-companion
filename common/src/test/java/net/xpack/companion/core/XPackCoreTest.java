@@ -1591,6 +1591,31 @@ class XPackCoreTest {
     }
 
     @Test
+    void xpackCompletLeDitUneSeuleFoisSansRienBloquer() {
+        String full = "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5,\"full\":true}";
+        api.reply(201, full).reply(201, full);
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertEquals(1, ui.notices.stream().filter("xpack.full"::equals).count());
+        assertEquals("K7Q-2MX", core.linkState().userCode(), "la liaison continue normalement");
+        assertFalse(core.linkState().failed());
+        // Nouvelle liaison dans la même session de jeu : pas de deuxième message.
+        core.cancelLinking();
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertEquals(2, api.calls.size());
+        assertEquals(1, ui.notices.stream().filter("xpack.full"::equals).count());
+    }
+
+    @Test
+    void sansFullOuAvecUnFullQuiNEstPasUnBooleenAucunMessage() {
+        api.reply(201, "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5,\"full\":\"true\"}");
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertFalse(ui.notices.contains("xpack.full"));
+    }
+
+    @Test
     void unRefusDuConsentementNEnvoieRienPourLaLiaison() {
         config.consented = null;
         core.startLinking(UUID, "Steve");

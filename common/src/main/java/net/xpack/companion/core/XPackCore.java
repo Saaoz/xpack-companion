@@ -383,6 +383,8 @@ public final class XPackCore {
     private boolean linkInFlight;
     private long nextPollAt;
     private long pollIntervalMs = 5_000;
+    /** XPack complet (#338) : dit une seule fois par session de jeu, jamais répété ; rien n'est bloqué. */
+    private boolean fullNotified;
 
     /** Identifiants des mods chargés, comparés à la liste noire (#50). */
     private List<String> loadedMods = J8.listOf();
@@ -933,6 +935,12 @@ public final class XPackCore {
         JsonElement c = integ.get("clearedAt");
         integrity.syncFromServer(text(s), text(f), text(c));
         saveWorld();
+    }
+
+    /** {@code true} seulement si {@code key} est le booléen vrai ; tout le reste (absent, texte, nombre) vaut faux. */
+    private static boolean isTrue(JsonObject o, String key) {
+        JsonElement e = o == null ? null : o.get(key);
+        return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isBoolean() && e.getAsBoolean();
     }
 
     /** Champ texte obligatoire d'une réponse du serveur, ou null s'il manque ou n'est pas une chaîne non vide. */
@@ -2254,6 +2262,11 @@ public final class XPackCore {
                 linkFailed = false;
                 deviceCode = dc;
                 userCode = uc;
+                // Plafond de joueurs actifs atteint côté XPack (#338) : la liaison continue, le jeu aussi ; un seul message.
+                if (isTrue(res.body(), "full") && !fullNotified) {
+                    fullNotified = true;
+                    ui.notify("xpack.full");
+                }
                 pollIntervalMs = Math.max(1, Math.min(interval, 60)) * 1000;
                 nextPollAt = clock.millis() + pollIntervalMs;
             }, mainThread);
