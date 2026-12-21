@@ -317,7 +317,7 @@ public final class XPackCore {
     }
 
     /**
-     * Cadence des lots par défaut (#339, 21/12/2026 : 60 s au lieu de 5 s). Le serveur peut la changer dans sa réponse
+     * Cadence des lots par défaut (#89, 21/12/2026 : 60 s au lieu de 5 s). Le serveur peut la changer dans sa réponse
      * ({@code nextBatchS}), bornée entre {@link #MIN_FLUSH_MS} et {@link #MAX_FLUSH_MS}. Rien n'est perdu entre deux
      * envois : chaque événement est écrit dans le fichier du monde dès qu'il arrive ({@link #enqueue}).
      */
@@ -383,7 +383,7 @@ public final class XPackCore {
     private boolean linkInFlight;
     private long nextPollAt;
     private long pollIntervalMs = 5_000;
-    /** XPack complet (#338) : dit une seule fois par session de jeu, jamais répété ; rien n'est bloqué. */
+    /** XPack complet : dit une seule fois par session de jeu, jamais répété ; rien n'est bloqué. */
     private boolean fullNotified;
 
     /** Identifiants des mods chargés, comparés à la liste noire (#50). */
@@ -1461,7 +1461,7 @@ public final class XPackCore {
     private Map<String, String> otherPlayers = J8.mapOf();
     private long nextPresenceAt;
     private boolean presenceInFlight;
-    /** Le serveur a déjà répondu à une présence portée par un lot (#339) : il sait la prendre. */
+    /** Le serveur a déjà répondu à une présence portée par un lot (#89) : il sait la prendre. */
     private boolean batchPresence;
     /** Un lot qui porte la présence est en route : pas de présence séparée en même temps. */
     private boolean presenceInBatch;
@@ -1518,7 +1518,7 @@ public final class XPackCore {
 
     private void tickPresence(long t) {
         if (world == null || practice || !active() || otherPlayers.isEmpty() || presenceInFlight || presenceInBatch || t < nextPresenceAt) return;
-        // Serveur qui prend la présence dans le lot (#339) et des événements en attente : le lot part maintenant et
+        // Serveur qui prend la présence dans le lot (#89) et des événements en attente : le lot part maintenant et
         // l'emporte, une requête au lieu de deux. Sinon (rien à envoyer, repli réseau), la présence part seule.
         if (batchPresence && !lastSendFailed && token != null && sessionId != null && !inFlight && !pending.isEmpty()) {
             nextFlushAt = 0;
@@ -2088,7 +2088,7 @@ public final class XPackCore {
         }
         JsonObject body = new JsonObject();
         body.add("events", events);
-        // Présence portée par le lot (#339) : mêmes empreintes que /v1/presence, une requête de moins.
+        // Présence portée par le lot (#89) : mêmes empreintes que /v1/presence, une requête de moins.
         JsonObject presence = batchPresenceBody();
         if (presence != null) body.add("presence", presence);
         presenceInBatch = presence != null;
@@ -2262,7 +2262,7 @@ public final class XPackCore {
                 linkFailed = false;
                 deviceCode = dc;
                 userCode = uc;
-                // Plafond de joueurs actifs atteint côté XPack (#338) : la liaison continue, le jeu aussi ; un seul message.
+                // Plafond de joueurs actifs atteint côté XPack : la liaison continue, le jeu aussi ; un seul message.
                 if (isTrue(res.body(), "full") && !fullNotified) {
                     fullNotified = true;
                     ui.notify("xpack.full");

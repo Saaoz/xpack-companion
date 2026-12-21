@@ -1268,7 +1268,7 @@ class XPackCoreTest {
         core.onStats(Map.of("minecraft:mined/minecraft:diamond_ore", 4), 240);
         clock.millis += 60_000;
         core.tick();
-        assertEquals(sent, calls("/events"), "le serveur a demandé 120 s (#339)");
+        assertEquals(sent, calls("/events"), "le serveur a demandé 120 s (#89)");
         clock.millis += 60_000;
         core.tick();
         assertEquals(sent + 1, calls("/events"));
