@@ -3,6 +3,7 @@
   "xpack.link.done": "Account linked! Your achievements are now tracked.",
   "xpack.link.revoked": "Link revoked: link your account again from the pause menu → ⚙.",
   "xpack.link.expired": "Link code expired. To get a new one: pause menu → ⚙ → Link my account.",
+  "xpack.full": "XPack is full for now. Your game keeps running normally.",
   "xpack.tracking.paused_noted": "Sending turned off: this world no longer counts on XPack, even if you turn sending back on. Your earlier progress stays.",
   "xpack.tracking.resumed": "Sending turned back on. This world still doesn't count on XPack since the break (%s min of play without tracking).",
   "xpack.practice.auto": "Creative world: this is a test world, XPack does not track it (nothing is sent, nothing is flagged).",

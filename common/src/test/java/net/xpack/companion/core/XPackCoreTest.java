@@ -704,6 +704,18 @@ class XPackCoreTest {
     }
 
     @Test
+    void unSignalementDeTrichePartToutDeSuite() {
+        linkedAndJoined();
+        core.tick();
+        clock.millis += 1_000; // en plein intervalle d'envoi
+        int calls = api.calls.size();
+        core.onPlayerState(new XPackCore.PlayerState("creative", true), 20);
+        core.tick();
+        assertEquals(calls + 1, api.calls.size(), "premier signalement envoyé au tick suivant (#89)");
+        assertTrue(sentEvents().toString().contains("\"reason\":\"creative\""));
+    }
+
+    @Test
     void signaleLeModeCreatifEtLeGodmode() {
         linkedAndJoined();
         core.onPlayerState(new XPackCore.PlayerState("survival", false), 10);
@@ -1251,6 +1263,85 @@ class XPackCoreTest {
         assertEquals(sent + 1, api.calls.stream().filter(c -> c.path().equals("/v1/presence")).count());
     }
 
+    long calls(String path) {
+        return api.calls.stream().filter(c -> c.path().endsWith(path)).count();
+    }
+
+    @Test
+    void lesLotsPartentChaqueMinuteEtSuiventLaCadenceAnnoncee() {
+        linkedAndJoined();
+        core.tick();
+        core.onStats(Map.of("minecraft:mined/minecraft:diamond_ore", 3), 120);
+        clock.millis += XPackCore.FLUSH_INTERVAL_MS;
+        api.reply(200, "{\"accepted\":1,\"unlocked\":[],\"nextBatchS\":120}");
+        core.tick();
+        long sent = calls("/events");
+        assertTrue(sent >= 1);
+        core.onStats(Map.of("minecraft:mined/minecraft:diamond_ore", 4), 240);
+        clock.millis += 60_000;
+        core.tick();
+        assertEquals(sent, calls("/events"), "le serveur a demandé 120 s (#89)");
+        clock.millis += 60_000;
+        core.tick();
+        assertEquals(sent + 1, calls("/events"));
+    }
+
+    @Test
+    void laCadenceAnnonceeResteBornee() {
+        assertEquals(XPackCore.MIN_FLUSH_MS, XPackCore.announcedInterval(com.google.gson.JsonParser.parseString("{\"nextBatchS\":1}").getAsJsonObject(), 60_000));
+        assertEquals(XPackCore.MAX_FLUSH_MS, XPackCore.announcedInterval(com.google.gson.JsonParser.parseString("{\"nextBatchS\":99999}").getAsJsonObject(), 60_000));
+        assertEquals(90_000, XPackCore.announcedInterval(com.google.gson.JsonParser.parseString("{\"nextBatchS\":90}").getAsJsonObject(), 60_000));
+        assertEquals(45_000, XPackCore.announcedInterval(com.google.gson.JsonParser.parseString("{\"nextBatchS\":\"vite\"}").getAsJsonObject(), 45_000), "illisible : inchangée");
+        assertEquals(45_000, XPackCore.announcedInterval(new JsonObject(), 45_000), "ancien serveur : inchangée");
+    }
+
+    @Test
+    void laPresenceVoyageDansLeLotQuandLeServeurLaPrend() {
+        linkedAndJoined();
+        core.setOtherPlayers(Map.of(ALEX, "Alex"));
+        core.tick(); // première présence, seule : le mod ne sait pas encore si le serveur la prend dans le lot
+        core.onStats(Map.of("minecraft:mined/minecraft:diamond_ore", 3), 120);
+        // Premier lot : il porte la présence ; le serveur répond avec. La présence séparée de la minute part avant lui.
+        clock.millis += XPackCore.FLUSH_INTERVAL_MS;
+        api.reply(200, "{\"players\":{}}");
+        api.reply(200, "{\"accepted\":1,\"unlocked\":[],\"presence\":{\"players\":{\"" + Presence.hash(ALEX) + "\":\"linked\"}}}");
+        core.tick();
+        var batch = api.last("/events");
+        assertNotNull(batch.body().getAsJsonObject("presence"), "présence jointe au lot");
+        assertFalse(batch.body().toString().contains(ALEX), "jamais d'UUID en clair");
+        long presences = calls("/v1/presence");
+        long batches = calls("/events");
+
+        // Une minute plus tard, avec des événements en attente : une seule requête, le lot, qui porte la présence.
+        core.onStats(Map.of("minecraft:mined/minecraft:diamond_ore", 4), 240);
+        clock.millis += XPackCore.PRESENCE_INTERVAL_MS;
+        api.reply(200, "{\"accepted\":1,\"unlocked\":[],\"presence\":{\"players\":{}}}");
+        core.tick();
+        core.tick();
+        assertEquals(presences, calls("/v1/presence"), "pas de présence séparée");
+        assertEquals(batches + 1, calls("/events"));
+
+        // Rien à envoyer : la présence part seule.
+        clock.millis += XPackCore.PRESENCE_INTERVAL_MS;
+        core.tick();
+        assertEquals(presences + 1, calls("/v1/presence"));
+    }
+
+    @Test
+    void unAncienServeurGardeLaPresenceSeparee() {
+        linkedAndJoined();
+        core.setOtherPlayers(Map.of(ALEX, "Alex"));
+        core.tick();
+        long presences = calls("/v1/presence");
+        assertTrue(presences >= 1);
+        core.onStats(Map.of("minecraft:mined/minecraft:diamond_ore", 3), 120);
+        clock.millis += XPackCore.FLUSH_INTERVAL_MS;
+        api.reply(200, "{\"accepted\":1,\"unlocked\":[]}"); // pas de \"presence\" dans la réponse
+        core.tick();
+        core.tick();
+        assertEquals(presences + 1, calls("/v1/presence"), "réponse sans présence : envoi séparé comme avant");
+    }
+
     @Test
     void sansCompteLieLaPresencePorteLEmpreinteDuJoueur() {
         core.onJoinWorld(world());
@@ -1509,6 +1600,31 @@ class XPackCoreTest {
         ui.consent.accept(true);
         core.tick();
         assertNotNull(api.last("/v1/link/start"), "la liaison démarre après l'accord");
+    }
+
+    @Test
+    void xpackCompletLeDitUneSeuleFoisSansRienBloquer() {
+        String full = "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5,\"full\":true}";
+        api.reply(201, full).reply(201, full);
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertEquals(1, ui.notices.stream().filter("xpack.full"::equals).count());
+        assertEquals("K7Q-2MX", core.linkState().userCode(), "la liaison continue normalement");
+        assertFalse(core.linkState().failed());
+        // Nouvelle liaison dans la même session de jeu : pas de deuxième message.
+        core.cancelLinking();
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertEquals(2, api.calls.size());
+        assertEquals(1, ui.notices.stream().filter("xpack.full"::equals).count());
+    }
+
+    @Test
+    void sansFullOuAvecUnFullQuiNEstPasUnBooleenAucunMessage() {
+        api.reply(201, "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5,\"full\":\"true\"}");
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertFalse(ui.notices.contains("xpack.full"));
     }
 
     @Test
