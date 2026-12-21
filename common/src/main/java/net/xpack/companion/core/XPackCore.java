@@ -316,7 +316,16 @@ public final class XPackCore {
         }
     }
 
-    static final long FLUSH_INTERVAL_MS = 5_000;
+    /**
+     * Cadence des lots par défaut (#339, 21/12/2026 : 60 s au lieu de 5 s). Le serveur peut la changer dans sa réponse
+     * ({@code nextBatchS}), bornée entre {@link #MIN_FLUSH_MS} et {@link #MAX_FLUSH_MS}. Rien n'est perdu entre deux
+     * envois : chaque événement est écrit dans le fichier du monde dès qu'il arrive ({@link #enqueue}).
+     */
+    static final long FLUSH_INTERVAL_MS = 60_000;
+    static final long MIN_FLUSH_MS = 30_000;
+    static final long MAX_FLUSH_MS = 300_000;
+    /** Premier délai de nouvel essai après une erreur réseau (doublé ensuite), et envoi d'un arriéré. */
+    static final long RETRY_BASE_MS = 5_000;
     static final long MAX_BACKOFF_MS = 300_000;
     static final long LINK_RETRY_MS = 30_000;
     static final int MAX_BATCH = 200;
@@ -360,7 +369,9 @@ public final class XPackCore {
     /** Un progrès ou une quête attend : envoi au tick suivant, pas à la fin de l'intervalle (#210). */
     private boolean flushSoon;
     private long nextFlushAt;
-    private long backoffMs = FLUSH_INTERVAL_MS;
+    private long backoffMs = RETRY_BASE_MS;
+    /** Cadence en vigueur : celle annoncée par le serveur, sinon {@link #FLUSH_INTERVAL_MS}. */
+    private long flushIntervalMs = FLUSH_INTERVAL_MS;
     private boolean lastSendFailed;
 
     // Liaison : indépendante du monde, elle peut partir des réglages depuis le menu principal.
@@ -966,9 +977,9 @@ public final class XPackCore {
             enqueue(e);
             if (initialSync || paused) continue;
             rankedAdvancement(id, playtimeTicks);
-            // Succès obtenu en jouant : le toast dépend de la réponse du serveur, on n'attend pas les 5 s
-            // de l'envoi groupé (#210). Sauf pendant un repli après une erreur réseau.
-            if (backoffMs == FLUSH_INTERVAL_MS) {
+            // Succès obtenu en jouant : le toast dépend de la réponse du serveur, on n'attend pas la fin de
+            // l'intervalle d'envoi (#210). Sauf pendant un repli après une erreur réseau.
+            if (backoffMs == RETRY_BASE_MS) {
                 flushSoon = true;
                 nextFlushAt = 0;
             }
@@ -1442,6 +1453,10 @@ public final class XPackCore {
     private Map<String, String> otherPlayers = J8.mapOf();
     private long nextPresenceAt;
     private boolean presenceInFlight;
+    /** Le serveur a déjà répondu à une présence portée par un lot (#339) : il sait la prendre. */
+    private boolean batchPresence;
+    /** Un lot qui porte la présence est en route : pas de présence séparée en même temps. */
+    private boolean presenceInBatch;
     /** Dernière réponse du serveur (empreinte → statut) et son heure, pour {@code /xpack check}. */
     private Map<String, Presence.Status> presenceStatuses = J8.mapOf();
     private long presenceAt = -1;
@@ -1494,17 +1509,47 @@ public final class XPackCore {
     }
 
     private void tickPresence(long t) {
-        if (world == null || practice || !active() || otherPlayers.isEmpty() || presenceInFlight || t < nextPresenceAt) return;
+        if (world == null || practice || !active() || otherPlayers.isEmpty() || presenceInFlight || presenceInBatch || t < nextPresenceAt) return;
+        // Serveur qui prend la présence dans le lot (#339) et des événements en attente : le lot part maintenant et
+        // l'emporte, une requête au lieu de deux. Sinon (rien à envoyer, repli réseau), la présence part seule.
+        if (batchPresence && !lastSendFailed && token != null && sessionId != null && !inFlight && !pending.isEmpty()) {
+            nextFlushAt = 0;
+            return;
+        }
         sendPresence(t);
+    }
+
+    /** Présence à joindre au lot : mod lié, partie suivie, d'autres joueurs connectés. null sinon. */
+    private JsonObject batchPresenceBody() {
+        if (token == null || world == null || practice || !active() || otherPlayers.isEmpty()) return null;
+        JsonObject p = new JsonObject();
+        p.add("others", presenceOthers());
+        return p;
+    }
+
+    private JsonArray presenceOthers() {
+        JsonArray others = new JsonArray();
+        otherPlayers.keySet().stream().limit(MAX_OTHERS).map(Presence::hash).forEach(item -> others.add(new com.google.gson.JsonPrimitive(item)));
+        return others;
+    }
+
+    /** Réponse de présence (séparée ou dans un lot) : statuts des autres joueurs, équipe XPack (#145). */
+    private void applyPresence(JsonObject body, long t) {
+        Map<String, Presence.Status> statuses = new HashMap<>();
+        for (Map.Entry<String, JsonElement> e : body.getAsJsonObject("players").entrySet()) {
+            statuses.put(e.getKey(), Presence.parse(e.getValue().isJsonNull() ? null : e.getValue().getAsString()));
+        }
+        presenceStatuses = statuses;
+        presenceAt = t;
+        if (body.has("team") && body.get("team").isJsonObject()) applyTeam(body.getAsJsonObject("team"));
+        suggestTeam();
     }
 
     private void sendPresence(long t) {
         nextPresenceAt = t + PRESENCE_INTERVAL_MS;
         presenceInFlight = true;
         JsonObject body = new JsonObject();
-        JsonArray others = new JsonArray();
-        otherPlayers.keySet().stream().limit(MAX_OTHERS).map(Presence::hash).forEach(item -> others.add(new com.google.gson.JsonPrimitive(item)));
-        body.add("others", others);
+        body.add("others", presenceOthers());
         // Compte lié : le serveur connaît déjà l'UUID du joueur, il ne le demande pas. Avec la session,
         // il renvoie aussi l'équipe XPack du modpack (#145).
         if (token == null) body.addProperty("uuidHash", Presence.hash(world.playerUuid()));
@@ -1512,16 +1557,7 @@ public final class XPackCore {
         String wid = worldId;
         api.presence(body, token).thenAcceptAsync(res -> {
             presenceInFlight = false;
-            if (res.ok() && res.body() != null && res.body().has("players") && wid.equals(worldId)) {
-                Map<String, Presence.Status> statuses = new HashMap<>();
-                for (Map.Entry<String, JsonElement> e : res.body().getAsJsonObject("players").entrySet()) {
-                    statuses.put(e.getKey(), Presence.parse(e.getValue().isJsonNull() ? null : e.getValue().getAsString()));
-                }
-                presenceStatuses = statuses;
-                presenceAt = t;
-                if (res.body().has("team") && res.body().get("team").isJsonObject()) applyTeam(res.body().getAsJsonObject("team"));
-                suggestTeam();
-            }
+            if (res.ok() && res.body() != null && res.body().has("players") && res.body().get("players").isJsonObject() && wid.equals(worldId)) applyPresence(res.body(), t);
             List<Runnable> waiting = new ArrayList<>(afterPresence);
             afterPresence.clear();
             waiting.forEach(Runnable::run);
@@ -2044,20 +2080,36 @@ public final class XPackCore {
         }
         JsonObject body = new JsonObject();
         body.add("events", events);
+        // Présence portée par le lot (#339) : mêmes empreintes que /v1/presence, une requête de moins.
+        JsonObject presence = batchPresenceBody();
+        if (presence != null) body.add("presence", presence);
+        presenceInBatch = presence != null;
         inFlight = true;
         flushSoon = false; // ce lot les emporte ; un succès arrivé pendant l'envoi le remet
         String sid = sessionId;
         String wid = worldId;
         api.postEvents(sid, body, token).thenAcceptAsync(res -> {
             inFlight = false;
+            presenceInBatch = false;
             // Réponse d'un monde quitté : les événements restent sauvegardés dans son fichier et
             // seront renvoyés (dédoublonnés par identifiant) au prochain passage.
             if (!wid.equals(worldId)) return;
             long t = clock.millis();
             if (res.ok()) {
                 pending.removeAll(batch);
-                backoffMs = FLUSH_INTERVAL_MS;
-                nextFlushAt = flushSoon ? t : t + FLUSH_INTERVAL_MS;
+                backoffMs = RETRY_BASE_MS;
+                flushIntervalMs = announcedInterval(res.body(), flushIntervalMs);
+                // Arriéré (entrée dans un monde, retour en ligne) : les lots pleins s'enchaînent, puis la cadence normale.
+                boolean backlog = batch.size() >= MAX_BATCH && !pending.isEmpty();
+                nextFlushAt = flushSoon ? t : t + (backlog ? RETRY_BASE_MS : flushIntervalMs);
+                if (presence != null && res.body() != null && res.body().has("presence") && res.body().get("presence").isJsonObject()) {
+                    JsonObject p = res.body().getAsJsonObject("presence");
+                    if (p.has("players") && p.get("players").isJsonObject()) {
+                        batchPresence = true;
+                        nextPresenceAt = t + PRESENCE_INTERVAL_MS;
+                        applyPresence(p, t);
+                    }
+                }
                 lastSendFailed = false;
                 handleBatchResult(res.body());
                 saveWorld();
@@ -2074,6 +2126,13 @@ public final class XPackCore {
                 nextFlushAt = t + backoffMs;
             }
         }, mainThread);
+    }
+
+    /** Cadence annoncée par le serveur ({@code nextBatchS}), bornée ; absente ou illisible : {@code current}. */
+    static long announcedInterval(JsonObject body, long current) {
+        if (body == null || !body.has("nextBatchS") || !body.get("nextBatchS").isJsonPrimitive() || !body.getAsJsonPrimitive("nextBatchS").isNumber()) return current;
+        long ms = (long) (body.get("nextBatchS").getAsDouble() * 1000);
+        return Math.max(MIN_FLUSH_MS, Math.min(MAX_FLUSH_MS, ms));
     }
 
     private void handleBatchResult(JsonObject b) {
