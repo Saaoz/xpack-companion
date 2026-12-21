@@ -704,6 +704,18 @@ class XPackCoreTest {
     }
 
     @Test
+    void unSignalementDeTrichePartToutDeSuite() {
+        linkedAndJoined();
+        core.tick();
+        clock.millis += 1_000; // en plein intervalle d'envoi
+        int calls = api.calls.size();
+        core.onPlayerState(new XPackCore.PlayerState("creative", true), 20);
+        core.tick();
+        assertEquals(calls + 1, api.calls.size(), "premier signalement envoyé au tick suivant (#89)");
+        assertTrue(sentEvents().toString().contains("\"reason\":\"creative\""));
+    }
+
+    @Test
     void signaleLeModeCreatifEtLeGodmode() {
         linkedAndJoined();
         core.onPlayerState(new XPackCore.PlayerState("survival", false), 10);

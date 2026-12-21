@@ -1889,6 +1889,12 @@ public final class XPackCore {
         if (detail != null) e.addProperty("detail", detail);
         enqueue(e);
         saveWorld();
+        // Premier signalement du monde : envoyé au tick suivant, la réponse du serveur confirme l'alerte (#89). Un monde déjà
+        // signalé ne l'est plus de nouveau : un seul envoi anticipé par monde.
+        if (first && backoffMs == RETRY_BASE_MS) {
+            flushSoon = true;
+            nextFlushAt = 0;
+        }
         if (first) XPackEvents.dispatch(l -> l.onWorldTracking(new XPackEvents.WorldTracking(false, "flagged")));
         return first;
     }
