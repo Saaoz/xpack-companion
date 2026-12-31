@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.xpack.companion.core.ItemKey;
 import net.xpack.companion.core.XPackCore;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -49,9 +50,9 @@ final class ItemIcons1710 {
 
     /** Rend l'objet dans une image transparente de {@link #SIZE} px ; null si l'objet n'existe pas. */
     private static byte[] draw(Minecraft mc, String itemId) throws IOException {
-        Object found = Item.itemRegistry.getObject(itemId);
+        Object found = Item.itemRegistry.getObject(ItemKey.id(itemId));
         if (!(found instanceof Item)) return null;
-        ItemStack stack = new ItemStack((Item) found);
+        ItemStack stack = new ItemStack((Item) found, 1, ItemKey.damage(itemId));
 
         Framebuffer target = new Framebuffer(SIZE, SIZE, true);
         try {

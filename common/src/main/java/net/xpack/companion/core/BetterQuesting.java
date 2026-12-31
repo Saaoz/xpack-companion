@@ -127,7 +127,7 @@ public final class BetterQuesting {
             }
             JsonElement icon = field(p, "icon");
             String visibility = str(p, "visibility");
-            out.add(new Quest(PREFIX + e.getKey(), parent, str(p, "name"), str(p, "desc"), icon != null && icon.isJsonObject() ? str(icon.getAsJsonObject(), "id") : null,
+            out.add(new Quest(PREFIX + e.getKey(), parent, str(p, "name"), str(p, "desc"), icon != null && icon.isJsonObject() ? ItemKey.of(str(icon.getAsJsonObject(), "id"), num(icon.getAsJsonObject(), "Damage", 0)) : null,
                     num(p, "ismain", 0) != 0, "HIDDEN".equals(visibility) || "SECRET".equals(visibility), e.getValue()));
         }
         return out;

@@ -845,6 +845,8 @@ public final class XPackCore {
         catalogInFlight = false;
         nextCatalogAt = 0;
         iconQueue.clear();
+        iconsSeen.clear();
+        nextIconAt = 0;
         iconGapsAsked = false;
         iconGapsInFlight = false;
         nextIconGapsAt = 0;
@@ -1125,6 +1127,8 @@ public final class XPackCore {
     private void sendCatalogPart(List<JsonArray> parts, int index, String hash, String wid) {
         JsonObject body = new JsonObject();
         body.addProperty("lang", catalogLang);
+        // Les icônes portent la variante de l'objet (ItemKey) : le serveur peut nous demander de dessiner les nôtres.
+        body.addProperty("iconVariants", true);
         body.add("advancements", parts.get(index));
         api.postCatalog(sessionId, body, token).thenAcceptAsync(res -> {
             if (!wid.equals(worldId) || sessionId == null) {
@@ -1145,16 +1149,24 @@ public final class XPackCore {
 
     // ------------------------------------------------------------------ icônes d'objets (#189)
 
-    /** Au plus ce nombre d'objets demandés par partie (un pack n'en a que quelques dizaines à fournir). */
-    static final int MAX_ICON_REQUESTS = 400;
+    /** Au plus ce nombre d'objets dessinés par partie (GT: New Horizons, le plus gros connu : environ 3 200). */
+    static final int MAX_ICON_REQUESTS = 6000;
     static final long ICON_RETRY_MS = 60_000;
+    /** Deux icônes par seconde : le serveur limite les envois, et le jeu ne doit pas s'en apercevoir. */
+    static final long ICON_INTERVAL_MS = 500;
     private final java.util.ArrayDeque<String> iconQueue = new java.util.ArrayDeque<>();
+    /** Objets déjà demandés pendant cette partie : un objet impossible à dessiner n'est pas redemandé en boucle. */
+    private final java.util.Set<String> iconsSeen = new java.util.HashSet<>();
+    private long nextIconAt;
     private boolean iconGapsAsked;
     private boolean iconGapsInFlight;
     private long nextIconGapsAt;
 
-    /** Prochain objet dont le serveur attend l'icône (identifiant « mod:objet »), ou null. Fil du jeu. */
+    /** Prochain objet dont le serveur attend l'icône ({@link ItemKey}), ou null : aucun, ou trop tôt. Fil du jeu. */
     public String nextIconToDraw() {
+        long t = clock.millis();
+        if (iconQueue.isEmpty() || t < nextIconAt) return null;
+        nextIconAt = t + ICON_INTERVAL_MS;
         return iconQueue.poll();
     }
 
@@ -1165,11 +1177,11 @@ public final class XPackCore {
     }
 
     /**
-     * Une fois le catalogue du modpack reçu par le serveur, demande les objets dont l'import n'a pas pu
-     * lire la texture. Une seule demande par partie ; en cas d'échec, une nouvelle plus tard.
+     * Une fois le catalogue du modpack reçu par le serveur, demande les objets dont l'icône manque. Le serveur
+     * répond par lots : une fois un lot dessiné, on demande le suivant, jusqu'à ne plus rien recevoir de nouveau.
      */
     private void tickIcons(long t) {
-        if (iconGapsAsked || iconGapsInFlight || t < nextIconGapsAt || sessionId == null || token == null) return;
+        if (iconGapsAsked || iconGapsInFlight || !iconQueue.isEmpty() || t < nextIconGapsAt || sessionId == null || token == null) return;
         if (catalogHash == null || !catalogHash.equals(catalogSentHash)) return;
         iconGapsInFlight = true;
         String wid = worldId;
@@ -1180,11 +1192,11 @@ public final class XPackCore {
                 nextIconGapsAt = clock.millis() + ICON_RETRY_MS;
                 return;
             }
-            iconGapsAsked = true;
             JsonArray items = res.body().has("items") && res.body().get("items").isJsonArray() ? res.body().getAsJsonArray("items") : new JsonArray();
-            for (int i = 0; i < items.size() && iconQueue.size() < MAX_ICON_REQUESTS; i++) {
-                if (items.get(i).isJsonPrimitive()) iconQueue.add(items.get(i).getAsString());
+            for (int i = 0; i < items.size() && iconsSeen.size() < MAX_ICON_REQUESTS; i++) {
+                if (items.get(i).isJsonPrimitive() && iconsSeen.add(items.get(i).getAsString())) iconQueue.add(items.get(i).getAsString());
             }
+            iconGapsAsked = iconQueue.isEmpty();
         }, mainThread);
     }
 
