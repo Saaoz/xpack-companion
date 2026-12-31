@@ -163,6 +163,54 @@ class ModpackDetectorTest {
         assertEquals("0.2.1", info.version());
     }
 
+    /** Fixture réelle (spec/launcher-fixtures/ftb-app-continuum-2) : même nom de fichier qu'ATLauncher, champs à la racine. */
+    @Test
+    void fixtureReelleFtbAppDonneLeNumeroDuPack() throws IOException {
+        Path fixture = Path.of(System.getProperty("xpack.spec"), "launcher-fixtures", "ftb-app-continuum-2");
+        Files.copy(fixture.resolve("instance.json"), instance.resolve("instance.json"));
+        var info = ModpackDetector.detect(instance, List.of());
+        assertEquals("ftb", info.source());
+        assertEquals("136", info.projectId());
+        assertEquals("100679", info.versionId());
+        assertEquals("FTB Continuum 2", info.name());
+        assertEquals("1.2.0", info.version());
+    }
+
+    @Test
+    void ftbAppInstanceVideOuPackDUneAutreOrigine() throws IOException {
+        // Instance vide : la FTB App lui donne le numéro d'un « pack » qui n'est qu'un loader.
+        for (String loader : List.of("81", "104", "105", "116")) {
+            Files.writeString(instance.resolve("instance.json"), "{\"id\":" + loader + ",\"packType\":0,\"name\":\"Mon monde\"}");
+            assertEquals("unknown", ModpackDetector.detect(instance, List.of()).source(), loader);
+        }
+        // Autre origine ou import : l'identifiant n'est pas un numéro FTB, seul le nom sort.
+        for (String other : List.of("\"packType\":1", "\"packType\":0,\"isImport\":true")) {
+            Files.writeString(instance.resolve("instance.json"), "{\"id\":925200,\"name\":\"ATM 10\"," + other + "}");
+            var info = ModpackDetector.detect(instance, List.of());
+            assertEquals("ftbapp", info.source());
+            assertEquals(null, info.projectId());
+            assertEquals("ATM 10", info.name());
+        }
+        Files.writeString(instance.resolve("instance.json"), "{\"id\":-1,\"packType\":0}");
+        assertEquals("unknown", ModpackDetector.detect(instance, List.of()).source());
+    }
+
+    /** Sky Factory 4 installé dans Prism depuis le catalogue ATLauncher (31/12/2026) : reconnu par son nom. */
+    @Test
+    void prismAvecUnPackDATLauncherOuDUnAutreCatalogue() throws IOException {
+        Path game = Files.createDirectories(instance.resolve("minecraft"));
+        Files.writeString(instance.resolve("instance.cfg"), "ManagedPackID=SkyFactory4\nManagedPackName=Sky Factory 4\nManagedPackType=atlauncher\nManagedPackVersionName=4.2.4\n");
+        var info = ModpackDetector.detect(game, List.of());
+        assertEquals("atlauncher", info.source());
+        assertEquals(null, info.projectId());
+        assertEquals("Sky Factory 4", info.name());
+        assertEquals("4.2.4", info.version());
+        Files.writeString(instance.resolve("instance.cfg"), "ManagedPackID=x\nManagedPackName=Tekkit\nManagedPackType=technic\n");
+        assertEquals("prism", ModpackDetector.detect(game, List.of()).source());
+        Files.writeString(instance.resolve("instance.cfg"), "ManagedPackID=\nManagedPackName=\nManagedPackType=\n");
+        assertEquals("unknown", ModpackDetector.detect(game, List.of()).source());
+    }
+
     @Test
     void reponseDuServeurSurLeModpack() {
         var parse = (java.util.function.Function<String, Boolean>) j -> XPackCore.parseModpackRecognized(com.google.gson.JsonParser.parseString(j).getAsJsonObject());

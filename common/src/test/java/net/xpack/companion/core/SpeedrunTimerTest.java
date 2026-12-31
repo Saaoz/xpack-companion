@@ -53,6 +53,10 @@ class SpeedrunTimerTest {
         timer.start();
         play(20, 1_000);
         assertEquals("Étape 1", timer.split().name);
+        SpeedrunTimer english = new SpeedrunTimer(() -> now);
+        english.setStepNames(n -> "Step " + n);
+        english.start();
+        assertEquals("Step 1", english.split().name, "nom donné par la langue du jeu");
         play(20, 1_000);
         assertEquals("Étape 2", timer.split().name);
         assertEquals(2, timer.splits().size());

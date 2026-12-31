@@ -37,7 +37,7 @@ class BetterQuestingTest {
                 "name:8":"§6Welcome","desc:8":"Read\\nthe §lbook§r.","visibility:8":"NORMAL","icon:10":{"id:8":"minecraft:bed"}}}},
               "1:10":{"questIDLow:4":-4782315901562449638,"questIDHigh:4":-337303635474561203,
                 "preRequisites:9":{"0:10":{"questIDLow:4":0,"questIDHigh:4":0}},"properties:10":{"betterquesting:10":{
-                "name:8":"Steam Age","desc:8":"Boilers","visibility:8":"SECRET","icon:10":{"id:8":"gregtech:gt.blockmachines"}}}}},
+                "name:8":"Steam Age","desc:8":"Boilers","visibility:8":"SECRET","icon:10":{"id:8":"gregtech:gt.blockmachines","Damage:2":1000}}}}},
              "questLines:9":{
               "0:10":{"order:3":1,"properties:10":{"betterquesting:10":{"name:8":"Tier 0.5 - Steam"}},
                       "quests:9":{"0:10":{"questIDLow:4":-4782315901562449638,"questIDHigh:4":-337303635474561203}}},
@@ -81,6 +81,8 @@ class BetterQuestingTest {
         assertEquals("betterquesting:quest/fb51a821-7217-474d-bda1-cd067bab111a", steam.id);
         assertEquals("betterquesting:quest/00000000-0000-0000-0000-000000000000", steam.parent);
         assertTrue(steam.hidden);
+        assertEquals("gregtech:gt.blockmachines@1000", steam.icon, "la variante de l'objet");
+        assertEquals("minecraft:bed", quests.get(0).icon);
         List<XPackCore.AdvancementInfo> catalog = BetterQuesting.catalog(quests, k -> k);
         assertEquals("Welcome", catalog.get(0).title(), "sans codes de couleur");
         assertEquals("Read the book.", catalog.get(0).description(), "sur une ligne");

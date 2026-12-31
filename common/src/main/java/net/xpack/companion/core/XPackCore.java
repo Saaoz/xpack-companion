@@ -47,12 +47,14 @@ public final class XPackCore {
         private final String userCode;
         private final String url;
         private final boolean failed;
+        private final boolean certificateRefused;
 
-        public LinkState(String minecraftName, String userCode, String url, boolean failed) {
+        public LinkState(String minecraftName, String userCode, String url, boolean failed, boolean certificateRefused) {
             this.minecraftName = minecraftName;
             this.userCode = userCode;
             this.url = url;
             this.failed = failed;
+            this.certificateRefused = certificateRefused;
         }
 
         public String minecraftName() {
@@ -71,17 +73,23 @@ public final class XPackCore {
             return failed;
         }
 
+        /** Texte du bouton de liaison : la vraie cause de l'échec plutôt que « serveur injoignable » (Java trop ancien). */
+        public String buttonKey() {
+            if (!failed) return "xpack.settings.linkWaiting";
+            return certificateRefused ? "xpack.settings.linkCertificate" : "xpack.settings.linkRetry";
+        }
+
         @Override
         public boolean equals(Object o) {
             if (this == o) return true;
             if (!(o instanceof LinkState)) return false;
             LinkState other = (LinkState) o;
-            return java.util.Objects.equals(minecraftName, other.minecraftName) && java.util.Objects.equals(userCode, other.userCode) && java.util.Objects.equals(url, other.url) && java.util.Objects.equals(failed, other.failed);
+            return java.util.Objects.equals(minecraftName, other.minecraftName) && java.util.Objects.equals(userCode, other.userCode) && java.util.Objects.equals(url, other.url) && java.util.Objects.equals(failed, other.failed) && certificateRefused == other.certificateRefused;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(minecraftName, userCode, url, failed);
+            return java.util.Objects.hash(minecraftName, userCode, url, failed, certificateRefused);
         }
 
         @Override
@@ -385,6 +393,10 @@ public final class XPackCore {
     private long pollIntervalMs = 5_000;
     /** XPack complet : dit une seule fois par session de jeu, jamais répété ; rien n'est bloqué. */
     private boolean fullNotified;
+    /** Certificat du serveur refusé au dernier essai de liaison (Java trop ancien, date du PC fausse). */
+    private boolean linkCertificateRefused;
+    /** Message « connexion sécurisée impossible » déjà affiché dans cette session de jeu. */
+    private boolean certificateNotified;
 
     /** Identifiants des mods chargés, comparés à la liste noire (#50). */
     private List<String> loadedMods = J8.listOf();
@@ -833,6 +845,8 @@ public final class XPackCore {
         catalogInFlight = false;
         nextCatalogAt = 0;
         iconQueue.clear();
+        iconsSeen.clear();
+        nextIconAt = 0;
         iconGapsAsked = false;
         iconGapsInFlight = false;
         nextIconGapsAt = 0;
@@ -880,6 +894,10 @@ public final class XPackCore {
             }
             if (!res.ok()) {
                 lastSendFailed = true;
+                if (res.certificateRefused() && !certificateNotified) {
+                    certificateNotified = true;
+                    ui.notify("xpack.certificate");
+                }
                 return;
             }
             JsonObject b = res.body();
@@ -1109,6 +1127,8 @@ public final class XPackCore {
     private void sendCatalogPart(List<JsonArray> parts, int index, String hash, String wid) {
         JsonObject body = new JsonObject();
         body.addProperty("lang", catalogLang);
+        // Les icônes portent la variante de l'objet (ItemKey) : le serveur peut nous demander de dessiner les nôtres.
+        body.addProperty("iconVariants", true);
         body.add("advancements", parts.get(index));
         api.postCatalog(sessionId, body, token).thenAcceptAsync(res -> {
             if (!wid.equals(worldId) || sessionId == null) {
@@ -1129,16 +1149,24 @@ public final class XPackCore {
 
     // ------------------------------------------------------------------ icônes d'objets (#189)
 
-    /** Au plus ce nombre d'objets demandés par partie (un pack n'en a que quelques dizaines à fournir). */
-    static final int MAX_ICON_REQUESTS = 400;
+    /** Au plus ce nombre d'objets dessinés par partie (GT: New Horizons, le plus gros connu : environ 3 200). */
+    static final int MAX_ICON_REQUESTS = 6000;
     static final long ICON_RETRY_MS = 60_000;
+    /** Deux icônes par seconde : le serveur limite les envois, et le jeu ne doit pas s'en apercevoir. */
+    static final long ICON_INTERVAL_MS = 500;
     private final java.util.ArrayDeque<String> iconQueue = new java.util.ArrayDeque<>();
+    /** Objets déjà demandés pendant cette partie : un objet impossible à dessiner n'est pas redemandé en boucle. */
+    private final java.util.Set<String> iconsSeen = new java.util.HashSet<>();
+    private long nextIconAt;
     private boolean iconGapsAsked;
     private boolean iconGapsInFlight;
     private long nextIconGapsAt;
 
-    /** Prochain objet dont le serveur attend l'icône (identifiant « mod:objet »), ou null. Fil du jeu. */
+    /** Prochain objet dont le serveur attend l'icône ({@link ItemKey}), ou null : aucun, ou trop tôt. Fil du jeu. */
     public String nextIconToDraw() {
+        long t = clock.millis();
+        if (iconQueue.isEmpty() || t < nextIconAt) return null;
+        nextIconAt = t + ICON_INTERVAL_MS;
         return iconQueue.poll();
     }
 
@@ -1149,11 +1177,11 @@ public final class XPackCore {
     }
 
     /**
-     * Une fois le catalogue du modpack reçu par le serveur, demande les objets dont l'import n'a pas pu
-     * lire la texture. Une seule demande par partie ; en cas d'échec, une nouvelle plus tard.
+     * Une fois le catalogue du modpack reçu par le serveur, demande les objets dont l'icône manque. Le serveur
+     * répond par lots : une fois un lot dessiné, on demande le suivant, jusqu'à ne plus rien recevoir de nouveau.
      */
     private void tickIcons(long t) {
-        if (iconGapsAsked || iconGapsInFlight || t < nextIconGapsAt || sessionId == null || token == null) return;
+        if (iconGapsAsked || iconGapsInFlight || !iconQueue.isEmpty() || t < nextIconGapsAt || sessionId == null || token == null) return;
         if (catalogHash == null || !catalogHash.equals(catalogSentHash)) return;
         iconGapsInFlight = true;
         String wid = worldId;
@@ -1164,11 +1192,11 @@ public final class XPackCore {
                 nextIconGapsAt = clock.millis() + ICON_RETRY_MS;
                 return;
             }
-            iconGapsAsked = true;
             JsonArray items = res.body().has("items") && res.body().get("items").isJsonArray() ? res.body().getAsJsonArray("items") : new JsonArray();
-            for (int i = 0; i < items.size() && iconQueue.size() < MAX_ICON_REQUESTS; i++) {
-                if (items.get(i).isJsonPrimitive()) iconQueue.add(items.get(i).getAsString());
+            for (int i = 0; i < items.size() && iconsSeen.size() < MAX_ICON_REQUESTS; i++) {
+                if (items.get(i).isJsonPrimitive() && iconsSeen.add(items.get(i).getAsString())) iconQueue.add(items.get(i).getAsString());
             }
+            iconGapsAsked = iconQueue.isEmpty();
         }, mainThread);
     }
 
@@ -2233,13 +2261,14 @@ public final class XPackCore {
         deviceCode = null;
         userCode = null;
         linkFailed = false;
+        linkCertificateRefused = false;
         linkInFlight = false;
     }
 
     /** Liaison en cours, ou null. */
     public LinkState linkState() {
         if (linkUuid == null) return null;
-        return new LinkState(linkName, userCode, userCode == null ? null : linkUrl(userCode), linkFailed);
+        return new LinkState(linkName, userCode, userCode == null ? null : linkUrl(userCode), linkFailed, linkCertificateRefused);
     }
 
     /** Lien direct vers la page de liaison, code prérempli : le joueur n'a plus qu'à confirmer. */
@@ -2262,10 +2291,12 @@ public final class XPackCore {
                 String uc = res.ok() ? text(res.body(), "userCode") : null;
                 long interval = res.ok() ? number(res.body(), "interval") : -1;
                 if (dc == null || uc == null || interval <= 0) {
+                    linkCertificateRefused = res.certificateRefused();
                     linkFailed = true; // API injoignable ou réponse mal formée (portail captif, proxy) : nouvel essai plus tard
                     return;
                 }
                 linkFailed = false;
+                linkCertificateRefused = false;
                 deviceCode = dc;
                 userCode = uc;
                 // Plafond de joueurs actifs atteint côté XPack : la liaison continue, le jeu aussi ; un seul message.

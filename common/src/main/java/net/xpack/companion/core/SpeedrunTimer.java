@@ -102,9 +102,17 @@ public final class SpeedrunTimer {
         return Collections.unmodifiableList(best);
     }
 
+    /** Nom d'une étape sans nom, d'après son numéro. Français par défaut ; le jeu le remplace par sa langue. */
+    static final java.util.function.IntFunction<String> DEFAULT_STEP_NAMES = n -> "Étape " + n;
+    private java.util.function.IntFunction<String> stepNames = DEFAULT_STEP_NAMES;
+
+    public void setStepNames(java.util.function.IntFunction<String> names) {
+        stepNames = names;
+    }
+
     /** Nom de la prochaine étape à valider, ou null quand toutes le sont. */
     public String nextStep() {
-        if (steps.isEmpty()) return "Étape " + (splits.size() + 1);
+        if (steps.isEmpty()) return stepNames.apply(splits.size() + 1);
         return splits.size() < steps.size() ? steps.get(splits.size()) : null;
     }
 

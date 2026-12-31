@@ -137,7 +137,7 @@ public final class SettingsScreen extends XScreen {
                 rebuildWidgets();
             }, x, y, 310, 20));
         } else {
-            Button start = Widgets.button(Texts.tr(link == null ? "xpack.settings.link" : link.failed() ? "xpack.settings.linkRetry" : "xpack.settings.linkWaiting"), b -> {
+            Button start = Widgets.button(Texts.tr(link == null ? "xpack.settings.link" : link.buttonKey()), b -> {
                 core.startLinking(uuid, user.getName());
                 rebuildWidgets();
             }, x, y, 310, 20);

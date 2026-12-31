@@ -47,11 +47,20 @@ public final class LssImport {
     private LssImport() {}
 
     public static Result read(Path file) throws IOException, LssException {
+        return read(file, SpeedrunTimer.DEFAULT_STEP_NAMES);
+    }
+
+    /** {@code stepNames} : nom d'un segment sans nom, dans la langue du jeu. */
+    public static Result read(Path file, java.util.function.IntFunction<String> stepNames) throws IOException, LssException {
         if (Files.size(file) > MAX_BYTES) throw new LssException("too_big");
-        return parse(Files.readAllBytes(file));
+        return parse(Files.readAllBytes(file), stepNames);
     }
 
     public static Result parse(byte[] xml) throws LssException {
+        return parse(xml, SpeedrunTimer.DEFAULT_STEP_NAMES);
+    }
+
+    static Result parse(byte[] xml, java.util.function.IntFunction<String> stepNames) throws LssException {
         Document doc;
         try {
             DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
@@ -74,7 +83,7 @@ public final class LssImport {
             for (int i = 0; i < list.getLength(); i++) {
                 Element seg = (Element) list.item(i);
                 String name = text(first(seg, "Name")).trim();
-                steps.add(name.isEmpty() ? "Étape " + (i + 1) : name);
+                steps.add(name.isEmpty() ? stepNames.apply(i + 1) : name);
                 Long ms = personalBestMs(seg);
                 if (ms == null) bestComplete = false;
                 else best.add(ms / 50);

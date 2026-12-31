@@ -4,6 +4,7 @@ import net.xpack.companion.legacy.Lang;
 import net.xpack.companion.legacy.LocalCommand;
 import net.xpack.companion.legacy.LegacyUi;
 import net.xpack.companion.legacy.PauseBlock;
+import net.xpack.companion.core.ItemKey;
 import net.xpack.companion.core.PauseButtonLayout;
 import net.xpack.companion.legacy.SettingsScreen;
 import net.xpack.companion.legacy.SpeedrunLegacy;
@@ -360,7 +361,7 @@ public final class Client1122 {
             if (d == null) continue;
             ResourceLocation icon = Item.REGISTRY.getNameForObject(d.getIcon().getItem());
             out.add(new XPackCore.AdvancementInfo(a.getId().toString(), a.getParent() == null ? null : a.getParent().getId().toString(), d.getTitle().getUnformattedText(),
-                    d.getDescription().getUnformattedText(), d.getFrame().getName(), icon == null ? "minecraft:air" : icon.toString(), d.isHidden()));
+                    d.getDescription().getUnformattedText(), d.getFrame().getName(), icon == null ? "minecraft:air" : ItemKey.of(icon.toString(), d.getIcon().getHasSubtypes() ? d.getIcon().getMetadata() : 0), d.isHidden()));
         }
         core.onAdvancementCatalog(out, mc.gameSettings.language == null ? "en_us" : mc.gameSettings.language);
     }
@@ -495,7 +496,15 @@ public final class Client1122 {
         if (core != null) core.onPauseMenu();
         // Bouton ⚙ en haut à gauche par défaut, ou où le joueur l'a mis (#78) ; le badge d'état s'affiche à côté.
         PauseButtonLayout.Layout block = PauseBlock.place(event.getGui().width, event.getGui().height);
-        event.getButtonList().add(new GuiButton(PAUSE_BUTTON_ID, block.gear.x, block.gear.y, block.gear.width, 20, "⚙"));
+        event.getButtonList().add(new GuiButton(PAUSE_BUTTON_ID, block.gear.x, block.gear.y, block.gear.width, 20, "") {
+            @Override
+            public void drawButton(Minecraft mc, int mouseX, int mouseY, float partialTicks) {
+                super.drawButton(mc, mouseX, mouseY, partialTicks);
+                if (!visible) return;
+                boolean hovered = mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height;
+                net.xpack.companion.legacy.GearIcon.draw(x, y, width, height, hovered);
+            }
+        });
     }
 
     /** Pastille 🟢 comptabilisé / 🟡 hors-ligne ou non lié / 🔴 non comptabilisé (#39), à droite du bouton ⚙. */

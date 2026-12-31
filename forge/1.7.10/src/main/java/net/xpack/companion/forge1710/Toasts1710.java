@@ -18,6 +18,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.xpack.companion.core.ItemKey;
 import net.xpack.companion.core.ToastLayout;
 import net.xpack.companion.core.Ui;
 import org.lwjgl.opengl.GL11;
@@ -121,8 +122,8 @@ public final class Toasts1710 {
     /** Objet de l'icône ; la fiole d'expérience si l'objet est inconnu en 1.7.10 ; la TNT à la place de la barrière (absente avant la 1.8). */
     private static ItemStack icon(String id) {
         if ("minecraft:barrier".equals(id)) return new ItemStack(Item.getItemFromBlock(Blocks.tnt));
-        Object item = id == null ? null : Item.itemRegistry.getObject(id);
-        return new ItemStack(item instanceof Item ? (Item) item : Items.experience_bottle);
+        Object item = id == null ? null : Item.itemRegistry.getObject(ItemKey.id(id));
+        return item instanceof Item ? new ItemStack((Item) item, 1, ItemKey.damage(id)) : new ItemStack(Items.experience_bottle);
     }
 
     /** Dessine un toast en (0, 0) du repère courant : fond, icône, pastille du nombre, textes de la moitié affichée, barre du temps. */

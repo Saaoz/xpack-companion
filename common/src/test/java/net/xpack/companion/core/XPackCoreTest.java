@@ -1109,6 +1109,7 @@ class XPackCoreTest {
         core.tick();
         assertNull(api.last("/icon-gaps"), "pas avant que le serveur ait le catalogue");
         core.onAdvancementCatalog(List.of(adv("mekanism:root", null, "task")), "fr_fr");
+        assertTrue(api.last("/catalog").body().get("iconVariants").getAsBoolean());
         api.reply(200, "{\"items\":[\"mekanism:jetpack\",\"create:track_signal\"]}");
         core.tick();
         XPackCoreTest.FakeApi.Call ask = api.last("/icon-gaps");
@@ -1116,7 +1117,7 @@ class XPackCoreTest {
         assertEquals("GET", ask.method());
         assertEquals("/v1/sessions/s_1/icon-gaps", ask.path());
         core.tick();
-        assertEquals(1, api.calls.stream().filter(c -> c.path().endsWith("/icon-gaps")).count(), "une seule demande par partie");
+        assertEquals(1, iconAsks(), "pas d'autre demande tant que le lot n'est pas dessiné");
         assertEquals("mekanism:jetpack", core.nextIconToDraw());
         core.submitIcon("mekanism:jetpack", new byte[] {1, 2, 3});
         XPackCoreTest.FakeApi.Call sent = api.last("/icons");
@@ -1124,8 +1125,30 @@ class XPackCoreTest {
         assertEquals("/v1/sessions/s_1/icons", sent.path());
         assertEquals("mekanism:jetpack", sent.body().get("item").getAsString());
         assertEquals("AQID", sent.body().get("png").getAsString());
+        assertNull(core.nextIconToDraw(), "deux icônes par seconde au plus");
+        clock.millis += XPackCore.ICON_INTERVAL_MS;
         assertEquals("create:track_signal", core.nextIconToDraw());
+        clock.millis += XPackCore.ICON_INTERVAL_MS;
         assertNull(core.nextIconToDraw());
+
+        // Lot fini : le suivant. Un objet déjà demandé (impossible à dessiner) n'est pas redessiné.
+        api.reply(200, "{\"items\":[\"create:track_signal\",\"gregtech:gt.metaitem.01@32700\"]}");
+        core.tick();
+        assertEquals(2, iconAsks());
+        assertEquals("gregtech:gt.metaitem.01@32700", core.nextIconToDraw());
+        clock.millis += XPackCore.ICON_INTERVAL_MS;
+        assertNull(core.nextIconToDraw());
+
+        // Plus rien de nouveau : on n'insiste pas.
+        api.reply(200, "{\"items\":[\"create:track_signal\"]}");
+        core.tick();
+        core.tick();
+        assertEquals(3, iconAsks());
+        assertNull(core.nextIconToDraw());
+    }
+
+    private long iconAsks() {
+        return api.calls.stream().filter(c -> c.path().endsWith("/icon-gaps")).count();
     }
 
     @Test
@@ -1617,6 +1640,19 @@ class XPackCoreTest {
         core.tick();
         assertEquals(2, api.calls.size());
         assertEquals(1, ui.notices.stream().filter("xpack.full"::equals).count());
+    }
+
+    @Test
+    void certificatRefuseALaLiaisonDitLaVraieCause() {
+        api.reply(0, "{\"certificateRefused\":true}").reply(0, "{}");
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertTrue(core.linkState().failed());
+        assertEquals("xpack.settings.linkCertificate", core.linkState().buttonKey());
+        // Simple coupure de réseau ensuite : retour au message habituel.
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertEquals("xpack.settings.linkRetry", core.linkState().buttonKey());
     }
 
     @Test

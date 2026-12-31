@@ -55,7 +55,7 @@ public final class Diagnostics {
         m.put("modrinth.index.json", J8.listOf("formatVersion", "game", "dependencies.minecraft", "dependencies.fabric-loader",
                 "dependencies.quilt-loader", "dependencies.forge", "dependencies.neoforge"));
         m.put("profile.json", J8.listOf("metadata.game_version", "metadata.loader", "metadata.loader_version"));
-        m.put("instance.json", J8.listOf("launcher.loaderVersion.type", "launcher.loaderVersion.version"));
+        m.put("instance.json", J8.listOf("launcher.loaderVersion.type", "launcher.loaderVersion.version", "mcVersion", "modLoader"));
         EXTRA_KEYS = Collections.unmodifiableMap(m);
     }
 

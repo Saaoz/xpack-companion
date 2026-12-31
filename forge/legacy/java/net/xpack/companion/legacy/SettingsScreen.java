@@ -149,7 +149,7 @@ public final class SettingsScreen extends LegacyGuiScreen {
             y += step;
             buttonList.add(new GuiButton(CANCEL, x, y, 310, 20, I18n.format("gui.cancel")));
         } else {
-            GuiButton start = new GuiButton(LINK, x, y, 310, 20, Lang.tr(link == null ? "xpack.settings.link" : link.failed() ? "xpack.settings.linkRetry" : "xpack.settings.linkWaiting"));
+            GuiButton start = new GuiButton(LINK, x, y, 310, 20, Lang.tr(link == null ? "xpack.settings.link" : link.buttonKey()));
             start.enabled = link == null || link.failed();
             buttonList.add(start);
         }

@@ -68,6 +68,13 @@ verif(integrite.some((e) => e.reason === "command" && e.detail === "/give"), "é
 verif(!integrite.some((e) => typeof e.detail === "string" && /\s/.test(e.detail)), "aucun détail integrity ne contient d'arguments (pas d'espace)");
 const progres = evenements.filter((e) => e.type === "advancement" && !e.snapshot);
 verif(progres.length > 0, "progrès reçus (advancement hors instantané : " + progres.map((e) => e.key).join(", ") + ")");
+// Icônes dessinées par le jeu : PNG de 64 px, une par objet demandé ; variantes seulement en 1.12.2 et 1.7.10.
+const images = {};
+for (const l of lignes) if (l.methode === "POST" && /^\/v1\/sessions\/[^/]+\/icons$/.test(l.chemin) && l.statut === 200 && l.corps) images[l.corps.item] = Buffer.from(String(l.corps.png), "base64");
+const attendues = ["minecraft:diamond"].concat(process.env.XPACK_ANCIEN ? ["minecraft:dye@1", "minecraft:dye@4", "minecraft:wool@14"] : []);
+verif(attendues.every((i) => images[i] && images[i].toString("latin1", 1, 4) === "PNG" && images[i].readUInt32BE(16) === 64), "icônes dessinées par le jeu : " + Object.keys(images).join(", "));
+verif(new Set(attendues.filter((i) => images[i]).map((i) => images[i].toString("base64"))).size === attendues.length, "chaque icône a sa propre image");
+verif(!images["inconnu:objet"], "aucune image pour un objet inconnu du jeu");
 if (process.argv[3] === "quetes") {
   // Mini-modpack de test (#50) : livre de 3 quêtes (terre, pierre taillée, lingot de netherite) ; le scénario donne les deux
   // premiers objets par commande serveur, jamais le troisième.

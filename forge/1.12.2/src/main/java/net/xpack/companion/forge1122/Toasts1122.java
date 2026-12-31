@@ -23,6 +23,7 @@ import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
+import net.xpack.companion.core.ItemKey;
 import net.xpack.companion.core.ToastLayout;
 import net.xpack.companion.core.Ui;
 
@@ -199,8 +200,8 @@ public final class Toasts1122 {
 
     /** Objet de l'icône ; une fiole d'expérience si l'objet est inconnu dans ce jeu. */
     private static ItemStack icon(String id) {
-        Item item = id == null ? null : Item.getByNameOrId(id);
-        return new ItemStack(item == null || item == Items.AIR ? Items.EXPERIENCE_BOTTLE : item);
+        Item item = id == null ? null : Item.getByNameOrId(ItemKey.id(id));
+        return item == null || item == Items.AIR ? new ItemStack(Items.EXPERIENCE_BOTTLE) : new ItemStack(item, 1, ItemKey.damage(id));
     }
 
     /**

@@ -4,6 +4,7 @@ import net.xpack.companion.legacy.Lang;
 import net.xpack.companion.legacy.LocalCommand;
 import net.xpack.companion.legacy.LegacyUi;
 import net.xpack.companion.legacy.PauseBlock;
+import net.xpack.companion.core.ItemKey;
 import net.xpack.companion.core.PauseButtonLayout;
 import net.xpack.companion.legacy.SettingsScreen;
 import net.xpack.companion.legacy.SpeedrunLegacy;
@@ -435,7 +436,7 @@ public final class Client1710 {
             String id = achievementId(a);
             if (id == null || !seen.add(id)) continue;
             try {
-                String icon = a.theItemStack == null || a.theItemStack.getItem() == null ? null : registryName(a.theItemStack.getItem());
+                String icon = a.theItemStack == null || a.theItemStack.getItem() == null ? null : iconKey(a.theItemStack);
                 // Le nom affiché par le jeu : la clé de traduction n'est pas toujours l'identifiant (HEE : « achievement.hee.3540 » → « achievement.newAdventures »).
                 String title = clean(a.func_150951_e().getUnformattedText());
                 if (title.isEmpty()) title = a.statId;
@@ -496,6 +497,11 @@ public final class Client1710 {
         String id = itemId(stack);
         Integer prev = counts.get(id);
         counts.put(id, (prev == null ? 0 : prev) + stack.stackSize);
+    }
+
+    /** Icône d'une pile : avec sa variante si l'objet en a (pas l'usure d'un outil). */
+    private static String iconKey(ItemStack stack) {
+        return ItemKey.of(registryName(stack.getItem()), stack.getHasSubtypes() ? stack.getItemDamage() : 0);
     }
 
     private static String itemId(ItemStack stack) {
@@ -571,7 +577,15 @@ public final class Client1710 {
         if (core != null) core.onPauseMenu();
         // Bouton ⚙ en haut à gauche par défaut, ou où le joueur l'a mis (#78) ; le badge d'état s'affiche à côté.
         PauseButtonLayout.Layout block = PauseBlock.place(event.gui.width, event.gui.height);
-        event.buttonList.add(new GuiButton(PAUSE_BUTTON_ID, block.gear.x, block.gear.y, block.gear.width, 20, "⚙"));
+        event.buttonList.add(new GuiButton(PAUSE_BUTTON_ID, block.gear.x, block.gear.y, block.gear.width, 20, "") {
+            @Override
+            public void drawButton(Minecraft mc, int mouseX, int mouseY) {
+                super.drawButton(mc, mouseX, mouseY);
+                if (!visible) return;
+                boolean hovered = mouseX >= xPosition && mouseY >= yPosition && mouseX < xPosition + width && mouseY < yPosition + height;
+                net.xpack.companion.legacy.GearIcon.draw(xPosition, yPosition, width, height, hovered);
+            }
+        });
     }
 
     /** Pastille 🟢 comptabilisé / 🟡 hors-ligne ou non lié / 🔴 non comptabilisé (#39), à droite du bouton ⚙. */

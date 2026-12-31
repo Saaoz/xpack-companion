@@ -213,7 +213,7 @@ public final class SpeedrunScreen extends XScreen {
         for (java.nio.file.Path file : files) {
             if (!file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".lss")) continue;
             try {
-                LssImport.Result r = LssImport.read(file);
+                LssImport.Result r = LssImport.read(file, n -> Texts.tr("xpack.speedrun.step", n).getString());
                 List<String> names = r.steps.size() > MAX_STEPS ? r.steps.subList(0, MAX_STEPS) : r.steps;
                 filling = true;
                 for (int i = 0; i < stepBoxes.size(); i++) stepBoxes.get(i).setValue(i < names.size() ? names.get(i) : "");

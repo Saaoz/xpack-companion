@@ -28,6 +28,10 @@ final class SpeedrunClient {
     private static final int RED = 0xFF5555;
 
     private static final SpeedrunTimer TIMER = new SpeedrunTimer(System::currentTimeMillis);
+
+    static {
+        TIMER.setStepNames(n -> Texts.tr("xpack.speedrun.step", n).getString()); // dans la langue du jeu
+    }
     /** Touches maintenues au tick précédent : une pression ne compte qu'une fois. */
     private static final boolean[] HELD = new boolean[5];
     private static boolean loaded;
