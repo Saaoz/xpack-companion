@@ -47,12 +47,14 @@ public final class XPackCore {
         private final String userCode;
         private final String url;
         private final boolean failed;
+        private final boolean certificateRefused;
 
-        public LinkState(String minecraftName, String userCode, String url, boolean failed) {
+        public LinkState(String minecraftName, String userCode, String url, boolean failed, boolean certificateRefused) {
             this.minecraftName = minecraftName;
             this.userCode = userCode;
             this.url = url;
             this.failed = failed;
+            this.certificateRefused = certificateRefused;
         }
 
         public String minecraftName() {
@@ -71,17 +73,23 @@ public final class XPackCore {
             return failed;
         }
 
+        /** Texte du bouton de liaison : la vraie cause de l'échec plutôt que « serveur injoignable » (Java trop ancien). */
+        public String buttonKey() {
+            if (!failed) return "xpack.settings.linkWaiting";
+            return certificateRefused ? "xpack.settings.linkCertificate" : "xpack.settings.linkRetry";
+        }
+
         @Override
         public boolean equals(Object o) {
             if (this == o) return true;
             if (!(o instanceof LinkState)) return false;
             LinkState other = (LinkState) o;
-            return java.util.Objects.equals(minecraftName, other.minecraftName) && java.util.Objects.equals(userCode, other.userCode) && java.util.Objects.equals(url, other.url) && java.util.Objects.equals(failed, other.failed);
+            return java.util.Objects.equals(minecraftName, other.minecraftName) && java.util.Objects.equals(userCode, other.userCode) && java.util.Objects.equals(url, other.url) && java.util.Objects.equals(failed, other.failed) && certificateRefused == other.certificateRefused;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(minecraftName, userCode, url, failed);
+            return java.util.Objects.hash(minecraftName, userCode, url, failed, certificateRefused);
         }
 
         @Override
@@ -385,6 +393,10 @@ public final class XPackCore {
     private long pollIntervalMs = 5_000;
     /** XPack complet : dit une seule fois par session de jeu, jamais répété ; rien n'est bloqué. */
     private boolean fullNotified;
+    /** Certificat du serveur refusé au dernier essai de liaison (Java trop ancien, date du PC fausse). */
+    private boolean linkCertificateRefused;
+    /** Message « connexion sécurisée impossible » déjà affiché dans cette session de jeu. */
+    private boolean certificateNotified;
 
     /** Identifiants des mods chargés, comparés à la liste noire (#50). */
     private List<String> loadedMods = J8.listOf();
@@ -880,6 +892,10 @@ public final class XPackCore {
             }
             if (!res.ok()) {
                 lastSendFailed = true;
+                if (res.certificateRefused() && !certificateNotified) {
+                    certificateNotified = true;
+                    ui.notify("xpack.certificate");
+                }
                 return;
             }
             JsonObject b = res.body();
@@ -2233,13 +2249,14 @@ public final class XPackCore {
         deviceCode = null;
         userCode = null;
         linkFailed = false;
+        linkCertificateRefused = false;
         linkInFlight = false;
     }
 
     /** Liaison en cours, ou null. */
     public LinkState linkState() {
         if (linkUuid == null) return null;
-        return new LinkState(linkName, userCode, userCode == null ? null : linkUrl(userCode), linkFailed);
+        return new LinkState(linkName, userCode, userCode == null ? null : linkUrl(userCode), linkFailed, linkCertificateRefused);
     }
 
     /** Lien direct vers la page de liaison, code prérempli : le joueur n'a plus qu'à confirmer. */
@@ -2262,10 +2279,12 @@ public final class XPackCore {
                 String uc = res.ok() ? text(res.body(), "userCode") : null;
                 long interval = res.ok() ? number(res.body(), "interval") : -1;
                 if (dc == null || uc == null || interval <= 0) {
+                    linkCertificateRefused = res.certificateRefused();
                     linkFailed = true; // API injoignable ou réponse mal formée (portail captif, proxy) : nouvel essai plus tard
                     return;
                 }
                 linkFailed = false;
+                linkCertificateRefused = false;
                 deviceCode = dc;
                 userCode = uc;
                 // Plafond de joueurs actifs atteint côté XPack : la liaison continue, le jeu aussi ; un seul message.

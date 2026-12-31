@@ -43,7 +43,8 @@ public final class ModpackDetector {
         m.put("manifest.json", Arrays.asList("manifestType", "projectID", "name", "version"));
         // Prism / MultiMC : fichier INI, seules ces clés sont lues (les autres lignes sont sautées).
         m.put("instance.cfg", Arrays.asList("ManagedPackType", "ManagedPackID", "ManagedPackName", "ManagedPackVersionID", "ManagedPackVersionName"));
-        m.put("instance.json", Arrays.asList("launcher.pack", "launcher.version")); // ATLauncher
+        // ATLauncher (launcher.*) et FTB App (le reste) : même nom de fichier.
+        m.put("instance.json", Arrays.asList("launcher.pack", "launcher.version", "id", "versionId", "name", "version", "packType", "isImport"));
         // app.db (Modrinth App) n'est pas du JSON : on n'y cherche que la ligne « instance_links »
         // du profil (projet et version du pack), voir modrinthApp.
         WHITELIST = Collections.unmodifiableMap(m);
@@ -113,7 +114,7 @@ public final class ModpackDetector {
     public static ModpackInfo detect(Path gameDir, List<String> loadedModIds) {
         for (Path dir : new Path[] {gameDir, gameDir.getParent()}) {
             if (dir == null) continue;
-            Optional<ModpackInfo> found = J8.or(J8.or(J8.or(J8.or(J8.or(modrinth(dir), () -> modrinthApp(dir)), () -> curseforgeApp(dir)), () -> curseforgeManifest(dir)), () -> prism(dir)), () -> atlauncher(dir));
+            Optional<ModpackInfo> found = J8.or(J8.or(J8.or(J8.or(J8.or(modrinth(dir), () -> modrinthApp(dir)), () -> curseforgeApp(dir)), () -> curseforgeManifest(dir)), () -> prism(dir)), () -> J8.or(atlauncher(dir), () -> ftbApp(dir)));
             if (found.isPresent()) return found.get();
         }
         return ModpackInfo.unknown(modsHash(loadedModIds));
@@ -211,13 +212,19 @@ public final class ModpackDetector {
     /**
      * Instance Prism / MultiMC : {@code instance.cfg} (INI) porte l'identité du pack géré par le lanceur
      * (« Managed pack »). {@code modrinth} et {@code flame} (CurseForge) reprennent les sources connues du serveur.
+     * Prism installe aussi des packs du catalogue d'ATLauncher, de Technic… : leur identifiant ne dit rien au
+     * serveur, qui rapproche alors par le nom.
      */
     static Optional<ModpackInfo> prism(Path dir) {
         return collectIni(dir.resolve("instance.cfg"), WHITELIST.get("instance.cfg")).flatMap(f -> {
             String type = f.get("ManagedPackType"), id = f.get("ManagedPackID");
             if (type == null || id == null) return Optional.empty();
             String source = "flame".equals(type) ? "curseforge" : "modrinth".equals(type) ? "modrinth" : null;
-            if (source == null) return Optional.empty();
+            if (source == null) {
+                String name = f.get("ManagedPackName");
+                if (name == null || name.isEmpty()) return Optional.empty();
+                return Optional.of(new ModpackInfo("atlauncher".equals(type) ? "atlauncher" : "prism", null, null, name, f.get("ManagedPackVersionName")));
+            }
             return Optional.of(new ModpackInfo(source, id, f.get("ManagedPackVersionID"), f.get("ManagedPackName"), f.get("ManagedPackVersionName")));
         });
     }
@@ -227,6 +234,27 @@ public final class ModpackDetector {
         return collect(dir, "instance.json").flatMap(f -> {
             String name = f.get("launcher.pack");
             return name == null ? Optional.empty() : Optional.of(new ModpackInfo("atlauncher", null, null, name, f.get("launcher.version")));
+        });
+    }
+
+    /**
+     * « Packs » de la FTB App qui ne sont qu'un loader (instance vide créée par le joueur) : Vanilla, Forge,
+     * Fabric, NeoForge. Les reconnaître mettrait toutes les instances maison sous une même fiche.
+     */
+    private static final List<String> FTB_LOADER_IDS = Collections.unmodifiableList(Arrays.asList("81", "104", "105", "116"));
+
+    /**
+     * Instance de la FTB App ({@code instance.json}, champs à la racine). {@code packType} 0 = pack FTB, dont
+     * {@code id} est le numéro sur feed-the-beast.com. Pack d'une autre origine ou importé : le nom seulement.
+     */
+    static Optional<ModpackInfo> ftbApp(Path dir) {
+        return collect(dir, "instance.json").flatMap(f -> {
+            String id = f.get("id"), name = f.get("name"), type = f.get("packType");
+            if (id == null || type == null || !id.matches("-?[0-9]{1,9}") || FTB_LOADER_IDS.contains(id)) return Optional.empty();
+            if ("0".equals(type) && !"true".equals(f.get("isImport")) && id.matches("[1-9][0-9]*")) {
+                return Optional.of(new ModpackInfo("ftb", id, f.get("versionId"), name, f.get("version")));
+            }
+            return name == null || name.isEmpty() ? Optional.empty() : Optional.of(new ModpackInfo("ftbapp", null, null, name, f.get("version")));
         });
     }
 

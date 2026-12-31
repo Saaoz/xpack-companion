@@ -1,0 +1,16 @@
+{
+  "id": 136,
+  "versionId": 100679,
+  "name": "FTB Continuum 2",
+  "version": "1.2.0",
+  "mcVersion": "1.21.1",
+  "embeddedJre": true,
+  "modLoader": "neoforge-21.1.268",
+  "isModified": false,
+  "isImport": false,
+  "installComplete": true,
+  "releaseChannel": "unset",
+  "locked": true,
+  "packType": 0,
+  "_private": false
+}

@@ -1620,6 +1620,19 @@ class XPackCoreTest {
     }
 
     @Test
+    void certificatRefuseALaLiaisonDitLaVraieCause() {
+        api.reply(0, "{\"certificateRefused\":true}").reply(0, "{}");
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertTrue(core.linkState().failed());
+        assertEquals("xpack.settings.linkCertificate", core.linkState().buttonKey());
+        // Simple coupure de réseau ensuite : retour au message habituel.
+        core.startLinking(UUID, "Steve");
+        core.tick();
+        assertEquals("xpack.settings.linkRetry", core.linkState().buttonKey());
+    }
+
+    @Test
     void sansFullOuAvecUnFullQuiNEstPasUnBooleenAucunMessage() {
         api.reply(201, "{\"deviceCode\":\"dc\",\"userCode\":\"K7Q-2MX\",\"expiresIn\":600,\"interval\":5,\"full\":\"true\"}");
         core.startLinking(UUID, "Steve");

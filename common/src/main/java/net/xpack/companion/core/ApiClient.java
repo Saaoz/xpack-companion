@@ -46,6 +46,11 @@ public final class ApiClient implements Backend {
             return "Response[" + "status=" + status + ", body=" + body + "]";
         }
 
+        /** Certificat du serveur refusé par Java (voir {@link Tls#isCertificateRefused}) : pas une coupure de réseau. */
+        public boolean certificateRefused() {
+            return status == 0 && body != null && body.has(CERTIFICATE_REFUSED);
+        }
+
         public boolean ok() {
             return status >= 200 && status < 300;
         }
@@ -55,6 +60,14 @@ public final class ApiClient implements Backend {
     /** Couche transport, remplaçable dans les tests. */
     public interface Transport {
         CompletableFuture<Response> send(String method, String path, JsonObject body, String token);
+    }
+
+    private static final String CERTIFICATE_REFUSED = "certificateRefused";
+
+    static Response certificateRefusedResponse() {
+        JsonObject body = new JsonObject();
+        body.addProperty(CERTIFICATE_REFUSED, true);
+        return new Response(0, body);
     }
 
     private static final Gson GSON = new Gson();
@@ -86,6 +99,9 @@ public final class ApiClient implements Backend {
                 // Défense en profondeur : jamais d'envoi vers une adresse qui n'est pas un serveur XPack connu.
                 if (!Config.isAllowedApi(base)) return new Response(0, new JsonObject());
                 con = (java.net.HttpURLConnection) new java.net.URL(base + path).openConnection();
+                if (con instanceof javax.net.ssl.HttpsURLConnection && Tls.socketFactory() != null) {
+                    ((javax.net.ssl.HttpsURLConnection) con).setSSLSocketFactory(Tls.socketFactory());
+                }
                 // Serveur local : il répond tout de suite ou pas du tout.
                 con.setConnectTimeout(Config.LOCAL_API.equals(base) ? 1_500 : 8_000);
                 con.setReadTimeout(15_000);
@@ -105,7 +121,7 @@ public final class ApiClient implements Backend {
                 return new Response(status, parse(in == null ? null : readAll(in)));
             } catch (java.io.IOException | RuntimeException e) {
                 XLog.warn("appel à l'API XPack impossible", e);
-                return new Response(0, new JsonObject());
+                return Tls.isCertificateRefused(e) ? certificateRefusedResponse() : new Response(0, new JsonObject());
             } finally {
                 if (con != null) con.disconnect();
             }
