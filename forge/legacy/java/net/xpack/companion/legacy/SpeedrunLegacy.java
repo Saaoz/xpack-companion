@@ -45,6 +45,10 @@ public final class SpeedrunLegacy {
     public static final long SNAPSHOT_EVERY_MS = 30_000L;
 
     private static final SpeedrunTimer TIMER = new SpeedrunTimer(System::currentTimeMillis);
+
+    static {
+        TIMER.setStepNames(n -> Lang.tr("xpack.speedrun.step", n)); // dans la langue du jeu
+    }
     /** Touches maintenues au tick précédent : une pression ne compte qu'une fois. */
     private static final boolean[] HELD = new boolean[5];
     /** Pavé numérique par défaut : 0 départ, 1 pause, 2 étape, 3 fin, 4 remise à zéro (même ordre que les versions récentes). */
