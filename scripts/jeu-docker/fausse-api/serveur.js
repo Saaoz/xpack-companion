@@ -23,6 +23,9 @@ const sessions = new Map(); // sessionId -> { worldId }
 const mondesSignales = new Map(); // worldId -> date ISO du signalement
 let compteurSessions = 0;
 let demandesSupport = 0;
+// Icônes demandées au jeu : un objet inconnu (ne doit bloquer personne), un objet simple, et des variantes (« @n »), que
+// seuls Minecraft 1.12.2 et 1.7.10 connaissent.
+const icones = new Set(["inconnu:objet", "minecraft:diamond", "minecraft:dye@1", "minecraft:dye@4", "minecraft:wool@14"]);
 
 function enregistrer(entree) {
   try {
@@ -72,8 +75,8 @@ function repondre(methode, chemin, corps, jeton) {
     })(sessions.get(m[1])));
   }
   if ((m = /^\/v1\/sessions\/([^/]+)\/catalog$/.exec(chemin)) && methode === "POST") return nonAuth([200, {}]);
-  if ((m = /^\/v1\/sessions\/([^/]+)\/icon-gaps$/.exec(chemin)) && methode === "GET") return nonAuth([200, { items: [] }]);
-  if ((m = /^\/v1\/sessions\/([^/]+)\/icons$/.exec(chemin)) && methode === "POST") return nonAuth([200, {}]);
+  if ((m = /^\/v1\/sessions\/([^/]+)\/icon-gaps$/.exec(chemin)) && methode === "GET") return nonAuth([200, { items: [...icones] }]);
+  if ((m = /^\/v1\/sessions\/([^/]+)\/icons$/.exec(chemin)) && methode === "POST") return nonAuth(corps && icones.delete(corps.item) ? [200, { accepted: true }] : [403, { error: "icon_not_wanted" }]);
   if (methode === "POST" && chemin === "/v1/support/reports") {
     if (CAS.has("support_429_retry")) return [429, { error: "too_many_reports", retryAfter: 3600 }];
     if (CAS.has("support_429_sans_retry")) return [429, { error: "too_many_reports" }];
