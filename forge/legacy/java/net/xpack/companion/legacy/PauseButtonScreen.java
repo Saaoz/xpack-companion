@@ -154,7 +154,8 @@ public final class PauseButtonScreen extends LegacyGuiScreen {
             Gui.drawRect(l.x - 2, l.y - 2, l.x - 1, l.y + 22, color);
             Gui.drawRect(l.x + l.width + 1, l.y - 2, l.x + l.width + 2, l.y + 22, color);
         }
-        fakeButton(l.gear.x, l.gear.y, l.gear.width, "⚙", true);
+        fakeButton(l.gear.x, l.gear.y, l.gear.width, "", true);
+        GearIcon.draw(l.gear.x, l.gear.y, l.gear.width, 20, false);
         if (core.config().badge && l.badge != null) PauseBlock.draw(l.badge, PauseButtonLayout.position(core.config()).corner.right(), core.status());
     }
 }

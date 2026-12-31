@@ -495,7 +495,15 @@ public final class Client1122 {
         if (core != null) core.onPauseMenu();
         // Bouton ⚙ en haut à gauche par défaut, ou où le joueur l'a mis (#78) ; le badge d'état s'affiche à côté.
         PauseButtonLayout.Layout block = PauseBlock.place(event.getGui().width, event.getGui().height);
-        event.getButtonList().add(new GuiButton(PAUSE_BUTTON_ID, block.gear.x, block.gear.y, block.gear.width, 20, "⚙"));
+        event.getButtonList().add(new GuiButton(PAUSE_BUTTON_ID, block.gear.x, block.gear.y, block.gear.width, 20, "") {
+            @Override
+            public void drawButton(Minecraft mc, int mouseX, int mouseY, float partialTicks) {
+                super.drawButton(mc, mouseX, mouseY, partialTicks);
+                if (!visible) return;
+                boolean hovered = mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height;
+                net.xpack.companion.legacy.GearIcon.draw(x, y, width, height, hovered);
+            }
+        });
     }
 
     /** Pastille 🟢 comptabilisé / 🟡 hors-ligne ou non lié / 🔴 non comptabilisé (#39), à droite du bouton ⚙. */
